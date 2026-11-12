@@ -331,38 +331,60 @@
   // Backend helpers
   // ---------------------------------------------------------------------
 
-  // Posts as text/plain so browsers skip the CORS preflight that Apps Script
-  // cannot answer, then retries opaquely for endpoints without CORS headers.
-  async function postToBackend(payload) {
+  // Apps Script cannot answer a CORS preflight and its sandbox strips the
+  // headers a cross-origin read needs, so this file uses two tricks:
+  //   writes -> a same-window form post. The browser leaves the invitation,
+  //             the script stores the row and hands back a page that returns
+  //             the guest to ?sent=1 (and repaints their answers). A pop-up
+  //             target was tried first and never reached the script at all.
+  //   reads  -> JSONP for wishes, which needs no CORS.
+  // A form post cannot hand back a response, so the sheet stays the source of
+  // truth; the invitation reports success from the round trip, not a promise.
+  function buildRelay(action, payload) {
+    const relay = document.createElement('form');
+    relay.method = 'POST';
+    relay.action = action;
+    relay.style.display = 'none';
+
+    const field = document.createElement('textarea');
+    field.name = 'payload';
+    field.value = JSON.stringify(payload);
+    relay.append(field);
+    return relay;
+  }
+
+  // `type` lets the return page reopen the right form and restate the answer.
+  const PENDING_KEY = 'richard-natasha-forming';
+
+  function rememberDraft(payload) {
+    try { window.sessionStorage.setItem(PENDING_KEY, JSON.stringify(payload)); } catch {}
+  }
+
+  function postToBackend(payload) {
     const endpoint = backendEndpoint();
     if (!endpoint) return {ok: false, reason: 'unconfigured'};
 
-    const body = JSON.stringify(payload);
+    const separator = endpoint.includes('?') ? '&' : '?';
     try {
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {'Content-Type': 'text/plain;charset=utf-8'},
-        body
-      });
-      if (response.ok) {
-        let result = null;
-        try { result = await response.json(); } catch {}
-        if (!result || result.ok !== false) return {ok: true};
-      }
-    } catch {}
-
-    try {
-      await fetch(endpoint, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: {'Content-Type': 'text/plain;charset=utf-8'},
-        body,
-        keepalive: true
-      });
-      return {ok: true, opaque: true};
+      rememberDraft(payload);
+      const relay = buildRelay(`${endpoint}${separator}type=${encodeURIComponent(payload.type || 'rsvp')}`, payload);
+      document.body.append(relay);
+      relay.submit();
+      return {ok: true, leaving: true};
     } catch {
       return {ok: false, reason: 'network'};
     }
+  }
+
+  // The script's return page arrives with ?sent=1&type=...; show the answer and
+  // put the guest's own words back so the form is not blank.
+  function readReturnTicket() {
+    if (params.get('sent') !== '1') return null;
+
+    let draft = null;
+    try { draft = JSON.parse(window.sessionStorage.getItem(PENDING_KEY) || 'null'); } catch {}
+    window.sessionStorage.removeItem(PENDING_KEY);
+    return {type: params.get('type') || 'rsvp', draft};
   }
 
   // Apps Script cannot set CORS headers reliably, so wishes are read with
@@ -457,16 +479,11 @@
     submitButton.textContent = 'Sending…';
     setStatus(formStatus, 'Sending your RSVP…', 'pending');
 
-    const result = await postToBackend(payload);
+    const result = postToBackend(payload);
+    if (result.ok) return; // the page is navigating to the script now
 
     submitButton.disabled = false;
     submitButton.textContent = label;
-
-    if (result.ok) {
-      saveResponse(payload);
-      setStatus(formStatus, 'Thank you, your RSVP has been received. We can’t wait to celebrate with you!', 'success');
-      return;
-    }
 
     if (result.reason === 'unconfigured') {
       setStatus(formStatus, 'Preview only: RSVP was not sent or saved. Add your Google Apps Script URL to config.js to start receiving responses.', 'error');
@@ -484,6 +501,24 @@
       formStatus.append(' ', link);
     }
   });
+
+  // The guest is back from the script: repaint their RSVP, then confirm it.
+  const returnTicket = readReturnTicket();
+  if (returnTicket && returnTicket.type !== 'wish') {
+    const draft = returnTicket.draft;
+    if (draft) {
+      if (draft.name) guestNameInput.value = draft.name;
+      if (draft.message) guestMessageInput.value = draft.message;
+      if (draft.guests) guestCountSelect.value = String(clampSeats(Number(draft.guests) || 1));
+      const input = form.querySelector(`input[name="attendance"][value="${draft.attendance}"]`);
+      if (input) {
+        input.checked = true;
+        syncAttendance();
+      }
+      saveResponse(draft);
+    }
+    setStatus(formStatus, 'Thank you, your RSVP has been received. We can’t wait to celebrate with you!', 'success');
+  }
 
   // ---------------------------------------------------------------------
   // Wishes / guestbook
@@ -574,18 +609,11 @@
     wishSubmit.textContent = 'Sending your wish…';
     setStatus(wishStatus, 'Sending your wish…', 'pending');
 
-    const result = await postToBackend(wish);
+    const result = postToBackend(wish);
+    if (result.ok) return; // the page is navigating to the script now
 
     wishSubmit.disabled = false;
     wishSubmit.textContent = label;
-
-    if (result.ok) {
-      const local = saveLocalWish(wish);
-      renderWishes([...local, ...(await fetchWishes())]);
-      wishMessageInput.value = '';
-      setStatus(wishStatus, 'Thank you, your wish has been added to our letter.', 'success');
-      return;
-    }
 
     if (result.reason === 'unconfigured') {
       const local = saveLocalWish(wish);
@@ -597,6 +625,17 @@
 
     setStatus(wishStatus, 'We couldn’t send your wish. Please try again in a moment.', 'error');
   });
+
+  // Back from the script after a wish: keep the words visible and say thanks.
+  if (returnTicket && returnTicket.type === 'wish') {
+    const draft = returnTicket.draft;
+    if (draft && draft.message) {
+      saveLocalWish({name: draft.name, message: draft.message, submittedAt: draft.submittedAt});
+      wishNameInput.value = draft.name || wishNameInput.value;
+      wishMessageInput.value = '';
+    }
+    setStatus(wishStatus, 'Thank you, your wish has been added to our letter.', 'success');
+  }
 
   loadWishes();
 })();

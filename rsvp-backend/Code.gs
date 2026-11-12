@@ -11,7 +11,13 @@
  *        Who has access: Anyone
  *   6. Copy the /exec URL into rsvpEndpoint in config.js.
  *
- * Two tabs are used:
+ * Transport: Apps Script cannot answer a CORS preflight, so the browser never
+ * fetches this script cross-origin.
+ *   Writes arrive as a plain form post (main.js builds a hidden <form> into a
+ *   pop-up window). Each request must reply by closing that window.
+ *   Reads for the guestbook use JSONP: ?action=wishes&callback=name.
+ *
+ * Tabs:
  *   RSVP   - one row per guest (re-submitting updates the row)
  *   Wishes - one row per guestbook message; delete a row to hide a wish
  */
@@ -40,17 +46,15 @@ function setup() {
 }
 
 function doGet(e) {
-  const wishes = readWishes_();
-  const payload = {ok: true, message: 'RSVP endpoint is live.', wishes: wishes};
-  const callback = e && e.parameter ? String(e.parameter.callback || '') : '';
+  const parameter = (e && e.parameter) || {};
 
-  if (callback && /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/.test(callback)) {
-    return ContentService
-      .createTextOutput(`${callback}(${JSON.stringify(payload)})`)
-      .setMimeType(ContentService.MimeType.JAVASCRIPT);
+  // A guestbook read from the invitation.
+  const callback = String(parameter.callback || '');
+  if (callback) {
+    return jsonp_(callback, {ok: true, wishes: readWishes_()});
   }
 
-  return json_(payload);
+  return json_({ok: true, message: 'RSVP endpoint is live.', wishes: readWishes_()});
 }
 
 function doPost(e) {
@@ -58,21 +62,35 @@ function doPost(e) {
   try {
     lock.tryLock(10000);
     const data = parseBody_(e);
+    const isWish = String(data.type || 'rsvp') === 'wish';
+    const result = isWish ? saveWish_(data) : saveRsvp_(data);
 
-    if (String(data.type || 'rsvp') === 'wish') {
-      return saveWish_(data);
+    // The post replaced the invitation in the browser, so hand the guest back
+    // with ?sent=1: main.js repaints their answers and confirms on arrival.
+    const back = clean_(data.page, 300);
+    if (result.ok && /^https?:\/\//i.test(back)) {
+      return redirect_(appendTicket_(back, isWish ? 'wish' : 'rsvp'));
     }
-    return saveRsvp_(data);
+    return closePage_(result.ok ? 'Your response is recorded.' : 'Please try again.');
   } catch (error) {
-    return json_({ok: false, error: String(error)});
+    return closePage_('Please try again.');
   } finally {
     lock.releaseLock();
   }
 }
 
+// Adds the return marker without losing an existing query or fragment.
+function appendTicket_(url, type) {
+  const hash = url.indexOf('#');
+  const base = hash === -1 ? url : url.slice(0, hash);
+  const fragment = hash === -1 ? '' : url.slice(hash);
+  const separator = base.indexOf('?') === -1 ? '?' : '&';
+  return `${base}${separator}sent=1&type=${encodeURIComponent(type)}${fragment}`;
+}
+
 function saveRsvp_(data) {
   const name = clean_(data.name, 100);
-  if (!name) return json_({ok: false, error: 'Missing name'});
+  if (!name) return {ok: false, error: 'Missing name'};
 
   const sheet = getSheet_(RSVP_SHEET, RSVP_HEADERS);
   const row = [
@@ -93,17 +111,17 @@ function saveRsvp_(data) {
     sheet.appendRow(row);
   }
 
-  return json_({ok: true, updated: Boolean(existingRow)});
+  return {ok: true, updated: Boolean(existingRow)};
 }
 
 function saveWish_(data) {
   const name = clean_(data.name, 60);
   const message = clean_(data.message, 300);
-  if (!name || !message) return json_({ok: false, error: 'Missing name or message'});
+  if (!name || !message) return {ok: false, error: 'Missing name or message'};
 
   const sheet = getSheet_(WISHES_SHEET, WISHES_HEADERS);
   sheet.appendRow([new Date(), name, message]);
-  return json_({ok: true});
+  return {ok: true};
 }
 
 function readWishes_() {
@@ -124,12 +142,24 @@ function readWishes_() {
 }
 
 function parseBody_(e) {
-  if (!e || !e.postData || !e.postData.contents) return {};
-  try {
-    return JSON.parse(e.postData.contents);
-  } catch {
-    return e.parameter || {};
+  if (!e) return {};
+
+  // A normal form post sends every field in `parameter`, including `payload`.
+  const parameter = e.parameter || {};
+  if (parameter.payload) {
+    try {
+      return JSON.parse(parameter.payload);
+    } catch {}
   }
+  if (parameter.name || parameter.message) return parameter;
+
+  // JSON clients post a JSON body instead; keep that working for curl tests.
+  if (e.postData && e.postData.contents) {
+    try {
+      return JSON.parse(e.postData.contents);
+    } catch {}
+  }
+  return parameter;
 }
 
 function findRowByName_(sheet, name, nameColumn, startRow) {
@@ -169,4 +199,39 @@ function json_(payload) {
   return ContentService
     .createTextOutput(JSON.stringify(payload))
     .setMimeType(ContentService.MimeType.JSON);
+}
+
+// The browser is sitting on a form post, so answer with a page that sends it
+// back to the invitation. Apps Script has no HTTP redirect response.
+function redirect_(location) {
+  return HtmlService
+    .createHtmlOutput(
+      '<!doctype html><meta charset="utf-8"><title>Thank you</title>' +
+      '<script>location.replace(' + JSON.stringify(location) + ');</script>' +
+      '<p style="font-family:Georgia,serif;color:#3C2B2A;padding:24px">Returning to the invitation…</p>'
+    )
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+// Wrapped response for the invitation's <script> tag. The name is validated so
+// a crafted callback cannot inject script into the page.
+function jsonp_(callback, payload) {
+  const safe = /^[A-Za-z_$][A-Za-z0-9_$]*(\.[A-Za-z_$][A-Za-z0-9_$]*)*$/.test(callback)
+    ? callback
+    : 'callback';
+  return ContentService
+    .createTextOutput(`${safe}(${JSON.stringify(payload)})`)
+    .setMimeType(ContentService.MimeType.JAVASCRIPT);
+}
+
+// The form post opens a window; this page closes it, and shows a line only when
+// the browser refuses to close a window it did not script-open.
+function closePage_(message) {
+  return HtmlService
+    .createHtmlOutput(
+      '<!doctype html><meta charset="utf-8"><title>Thank you</title>' +
+      '<p style="font-family:Georgia,serif;color:#3C2B2A;padding:24px">' + message + '</p>' +
+      '<script>setTimeout(function(){try{window.close();}catch(e){}},200);</script>'
+    )
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }

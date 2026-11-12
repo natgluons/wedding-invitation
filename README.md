@@ -8,6 +8,16 @@ Open `index.html` in a browser (or serve the repo root with any static server). 
 
 For best results, from the repo root run: `python -m http.server 8000` and open `http://localhost:8000/`.
 
+### Backend in five lines
+
+1. Paste `rsvp-backend/Code.gs` into a new Apps Script project.
+2. Put your Google Sheet ID in `SHEET_ID` at the top.
+3. Run `setup` once and approve the prompt.
+4. Deploy → New deployment → Web app (Execute as **Me**, access **Anyone**).
+5. Paste the `/exec` URL into `rsvpEndpoint` in `config.js`.
+
+The RSVP form and the guestbook then both work, with no server of your own. Details, including how the browser posts around CORS, are in [RSVP backend](#rsvp-backend-google-sheets).
+
 ## Current invitation
 
 - **Couple:** Richard Putra, S.Kom. & Kristy Natasha Yohanes, S.Si., M.Sc. (shown as **Richard & Natasha**)
@@ -57,18 +67,18 @@ Duplicate names are skipped, names with commas/quotes/`&` are encoded correctly,
 
 ## RSVP backend (Google Sheets)
 
-The form in `index.html` posts to a Google Apps Script Web App which appends each response to a Google Sheet. Nothing is sent until you complete this setup.
+Both the RSVP form and the guestbook are stored in one Google Sheet by a Google Apps Script Web App. Nothing is sent until you complete these six steps.
 
-1. Create a new Google Sheet and copy the long ID from its URL:
+1. Create a Google Sheet and copy the long ID from its URL:
    `https://docs.google.com/spreadsheets/d/`**`THIS_PART`**`/edit`
-2. Open <https://script.google.com> → **New project**, replace the default code with `rsvp-backend/Code.gs`.
-3. Paste the sheet ID into `const SHEET_ID = '...'` at the top of `Code.gs`.
-4. Run the `setup` function once (choose the function in the toolbar → **Run**) and approve the permission prompt. This creates the `RSVP` tab and its headers.
+2. Open <https://script.google.com> → **New project**, and replace the default code with the whole of `rsvp-backend/Code.gs`.
+3. Paste the sheet ID into `const SHEET_ID = '...'` at the top of the script.
+4. Pick `setup` in the function dropdown → **Run**, and approve the permission prompt. This creates the `RSVP` and `Wishes` tabs with headers.
 5. **Deploy → New deployment → Web app**:
    - Description: `RSVP`
    - Execute as: **Me**
    - Who has access: **Anyone**
-6. Copy the deployment URL that ends in `/exec` and paste it into `rsvpEndpoint` in `config.js`:
+6. Copy the `/exec` URL and paste it into `rsvpEndpoint` in `config.js`:
 
 ```js
 window.WEDDING_CONFIG = {
@@ -78,21 +88,36 @@ window.WEDDING_CONFIG = {
 };
 ```
 
+Reload the invitation. The form leaves preview mode as soon as `rsvpEndpoint` is set.
+
 The sheet records: submitted time (Asia/Jakarta), name, attendance, guest count, message, the name from the personalised link, and the page URL. A guest who submits again updates their existing row instead of creating a duplicate.
 
-If the request fails, the form offers a WhatsApp fallback when `contactWhatsApp` is set. If `rsvpEndpoint` is blank the form stays in preview mode and tells you so.
+### How the browser reaches Apps Script
 
-Because Apps Script does not answer CORS preflight requests, `main.js` sends the body as `text/plain` (a "simple" request) and retries with `mode: 'no-cors'` if needed. The sheet is the source of truth; do not expect the browser to read a JSON response in every case.
+Apps Script cannot answer a CORS preflight and its sandbox strips the headers a cross-origin read needs, so the invitation never fetches the script for a write:
+
+- **Writes** go through a hidden form, which posts `payload` as JSON and replaces the page. The script saves the row, then returns a page that sends the browser back to the invitation with `?sent=1&type=rsvp` (or `type=wish`). `main.js` then repaints the guest's own answers and shows the confirmation. This is the only write path that reliably lands; a pop-up target was tested and silently dropped the submission.
+- **Reads** for the guestbook use JSONP (`?action=wishes&callback=...`), which needs no CORS at all.
+
+The sheet is the source of truth. Because a form post cannot return data, the invitation confirms from the round trip rather than from a JSON response; if the script is misconfigured the guest lands back with `sent=1` and the row is simply missing.
+
+If the browser cannot post at all, the form offers a WhatsApp fallback when `contactWhatsApp` is set. With `rsvpEndpoint` blank the form stays in preview mode and says so.
+
+Two limits worth knowing: the free Apps Script quota is about 20,000 URL fetches a day (far more than a wedding needs), and `/exec` URLs are public by design, so anyone with the link can submit. The backend cleans cells against formula injection and clamps input lengths, but it does not rate-limit.
+
+### Updating the script later
+
+If you change `Code.gs`, redeploy: **Manage deployments → edit the existing deployment → Version: New version → Deploy**. The `/exec` URL stays the same.
 
 ## Guestbook (Words of Love)
 
 The **Words of Love** section above the closing screen lets guests leave a wish. Wishes are stored in the `Wishes` tab of the same Google Sheet and shown back in the invitation, newest first.
 
-- A wish is sent with the same `rsvpEndpoint`; no extra configuration is needed.
-- Apps Script cannot return CORS headers reliably, so the page reads wishes with JSONP (`?action=wishes&callback=...`). The backend supports this automatically.
-- To remove an inappropriate wish, delete its row in the `Wishes` tab.
+- A wish is sent through the same `rsvpEndpoint`; no extra configuration is needed.
+- Wishes are read with JSONP (`?action=wishes&callback=...`), which needs no CORS. The backend supports this automatically.
+- To remove an inappropriate wish, delete its row in the `Wishes` tab; it disappears on the next page load.
 - Before the backend is connected, wishes are saved in the guest's browser only and a notice explains that. This makes the section testable without a backend.
-- If you change `Code.gs`, update the deployment: **Manage deployments → edit the existing deployment → Version: New version → Deploy**.
+- Wishes are public to anyone with the invitation link, so delete anything you would not want read aloud.
 
 ## Folder layout
 
@@ -165,7 +190,7 @@ The opening crossfades into the invitation instead of unmounting the cover abrup
 
 - Replace all placeholder copy and date, venue address, map URL, and real photos.
 - **Replace the bank placeholders** in the Wedding Gift section: domestic account number, international account number, SWIFT/BIC, account name, and bank address.
-- **Wire RSVP to a backend.** The invitation deliberately does not save or submit guest data.
+- **Wire RSVP to a backend.** Follow "RSVP backend (Google Sheets)" above; until `rsvpEndpoint` is set, both forms stay in preview mode and nothing is saved.
 - **Replace the background song** if needed: keep the path `assets/bgsong/a-heartbeats-turn.mp3` or update the `<audio>` source in `index.html`. Confirm you have permission to use the track, and compress it for mobile (the current file is about 2.6 MB).
 - Prefer SVG layers over giant exported layouts to keep text crisp and language-neutral.
 - Consider image compression and lazy loading for mobile users.
