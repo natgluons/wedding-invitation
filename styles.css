@@ -678,7 +678,7 @@ section, footer { scroll-margin-top: 66px; }
 
   .rsvp-section { background:#f7f1e6 url('assets/svg/silk-grain.svg') repeat; }
   .gift-section { background:url('assets/images/branch-right.webp') right -6px top -12px/80px auto no-repeat,url('assets/svg/silk-grain.svg') repeat,#f3e6d5; }
-  .gift-card { background:#45232c url('assets/svg/wave-pattern.svg') repeat; color:#fff4e4; border:1px solid #b99566; padding:26px 22px; box-shadow:0 8px 20px #51362b18; }
+  .gift-card { background:#45232c url('assets/svg/cloud-pattern.svg') repeat; color:#fff4e4; border:1px solid #b99566; padding:26px 22px; box-shadow:0 8px 20px #51362b18; }
   .gift-card .gift-bank, .gift-card .gift-number { color:#fff4e4; }
   .gift-card .gift-tag, .gift-card .gift-owner, .gift-card .gift-note, .gift-card .gift-details dd { color:#ecd8bd; }
   .gift-card .gift-details dt { color:#d9b47b; }
@@ -826,8 +826,8 @@ body { text-wrap:pretty; }
 .gift-method-tabs button[aria-selected="true"] { border-bottom-color:var(--gold); opacity:1; }
 .gift-method-tabs button:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
 .gift-network { margin:0 0 18px; }
-.gift-currencies { margin:-10px 0 18px; font-size:13px; opacity:.75; }
-.gift-currencies-label { text-transform:uppercase; letter-spacing:.08em; font-size:11px; opacity:.8; }
+.gift-currencies { margin:6px 0 20px; font-size:15px; line-height:1.5; opacity:.9; }
+.gift-currencies-label { display:block; text-transform:uppercase; letter-spacing:.1em; font-size:11.5px; opacity:.75; margin-bottom:2px; }
 .gift-details dd { display:flex; align-items:flex-start; gap:10px; justify-content:space-between; min-width:0; }
 .gift-details dd > span { min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; }
 .gift-copy-inline { flex:none; margin:0; padding:5px 9px; font-size:11px; line-height:1.4; }
