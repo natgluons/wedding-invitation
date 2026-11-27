@@ -98,15 +98,15 @@ const sheets = {
   Wishes: sheet(wishes)
 };
 sheets.Gifts = sheet([
-  ['ID','Group','Method','Label','Network','Account','Account name','Details','Link','Memo','Hide','SWIFT / BIC','Bank address'],
-  ['bca','domestic','bca','BCA','','123456','Alice','','','',false],
+  ['ID','Group','Method','Label','Network','Account','Account name','Details','Link','Memo','Hide','SWIFT / BIC','Bank address','Currency'],
+  ['bca','domestic','bca','BCA','','123456','Alice','','','',false,'','','IDR'],
   ['jago','domestic','jago','Jago','','654321','Alice','','','',true],
   ['paypal','international','paypal','PayPal','','alice@example.test','Alice','','https://paypal.me/example','',false],
   ['base','international','crypto','Base','Base','0xTest','','','','',false],
   ['empty','international','crypto','Solana','Solana','','','','','',false],
   ['unsafe','international','paypal','Unsafe','','','','','javascript:alert(1)','',false],
   // A SEPA row with no IBAN is unusable, and a domestic SEPA row is invalid.
-  ['sepa','international','sepa','SEPA transfer','','DE89370400440532013000','Alice','','','',false,'COBADEFFXXX'],
+  ['sepa','international','sepa','SEPA transfer','','DE89370400440532013000','Alice','','','',false,'COBADEFFXXX','','ud, eur, USD, notes here'],
   ['sepa-empty','international','sepa','SEPA empty','','','Alice','','','',false,''],
   ['sepa-wrong-group','domestic','sepa','SEPA domestic','','DE89370400440532013001','Alice','','','',false]
 ]);
@@ -250,6 +250,9 @@ const sepaGift = gifts.find(gift=>gift.id==='sepa');
 assert.equal(sepaGift.group,'international');
 assert.equal(sepaGift.account,'DE89370400440532013000');
 assert.equal(sepaGift.swift,'COBADEFFXXX');
+// The Currency cell is free text from the sheet, so only 3-letter codes survive:
+// trimmed, upper-cased, de-duplicated, and with stray words dropped.
+assert.equal(JSON.stringify(sepaGift.currencies),'["EUR","USD"]','a messily typed currency cell is cleaned');
 assert.equal(gifts.some(gift=>gift.id==='sepa-empty'),false,'a SEPA row without an IBAN is dropped');
 assert.equal(gifts.some(gift=>gift.id==='sepa-wrong-group'),false,'SEPA is international only');
 sheets.Gifts.rows.forEach((row,i)=>row.splice(2,0,i===0?'Private admin notes':'Never expose this'));
@@ -355,6 +358,8 @@ const configuredGifts = sheets.Gifts;
 sheets.Gifts = sheet([['ID','Group','Method','Label','Network','Account','Account name','Details','Link','Memo','Hide']]);
 run('setupGifts_()');
 assert.equal(sheets.Gifts.rows.length,11);
+// Setup writes the Currency column even on a sheet created before it existed.
+assert.equal(sheets.Gifts.rows[0].includes('Currency'),true);
 assert.equal(sheets.Gifts.rows[1][5],'YOUR_BCA_ACCOUNT_NUMBER');
 assert.equal(run('readGifts_().every(gift => gift.example)'),true);
 assert.equal(run('readGifts_().find(gift => gift.method === "bank").swift'), 'YOUR_SWIFT_BIC');
@@ -368,6 +373,12 @@ assert.equal(sepa.swift, 'YOUR_BIC', 'the SEPA row carries its BIC');
 assert.equal(sepa.group, 'international');
 assert.equal(run('readGifts_().find(gift => gift.id === "international-sepa").group'), 'international');
 assert.equal(run('GIFT_HEADERS.indexOf("SWIFT / BIC") > 0'), true);
+// Starter rows ship with the currencies they accept, and the header sits last so
+// existing positional rows are not shifted by its arrival.
+assert.equal(run('GIFT_HEADERS[GIFT_HEADERS.length - 1]'), 'Currency');
+assert.equal(JSON.stringify(run('readGifts_().find(gift => gift.id === "international-bank").currencies')), '["USD","EUR"]');
+assert.equal(JSON.stringify(run('readGifts_().find(gift => gift.method === "sepa").currencies')), '["EUR"]');
+assert.equal(JSON.stringify(run('readGifts_().find(gift => gift.method === "crypto").currencies')), '[]', 'a blank cell yields no currencies');
 sheets.Gifts.rows[1][5]='001234567890';
 sheets.Gifts.rows[2][10]=true;
 run('setupGifts_()');

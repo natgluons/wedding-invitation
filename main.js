@@ -149,6 +149,7 @@
       "gift.bankTransfer": "Bank transfer",
       "gift.sepa": "SEPA",
       "gift.iban": "IBAN",
+      "gift.currencies": "Accepts",
       "gift.bic": "BIC",
       "gift.swift": "SWIFT / BIC",
       "gift.accountNumber": "Account number",
@@ -354,6 +355,7 @@
       "gift.bankTransfer": "Transfer bank",
       "gift.sepa": "SEPA",
       "gift.iban": "IBAN",
+      "gift.currencies": "Menerima",
       "gift.bic": "BIC",
       "gift.swift": "SWIFT / BIC",
       "gift.accountNumber": "Nomor rekening",
@@ -1227,6 +1229,13 @@
         content.append(label, select);
       }
       content.append(giftText('p', account.method === 'crypto' ? account.network : account.label, 'gift-bank'));
+      // Which money the account takes, read from the sheet's Currency cell.
+      // Omitted entirely when the cell is blank, so older rows look unchanged.
+      if (Array.isArray(account.currencies) && account.currencies.length) {
+        const line = document.createElement('p'); line.className = 'gift-currencies';
+        line.append(giftText('span', t('gift.currencies') + ' ', 'gift-currencies-label'), giftText('span', account.currencies.join(' · ')));
+        content.append(line);
+      }
       const list = document.createElement('dl'); list.className = 'gift-details';
       const id = 'gift-value-' + account.id + '-';
       if (account.method === 'crypto') giftField(list, 'gift.network', account.network, id + 'network');

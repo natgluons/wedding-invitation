@@ -826,6 +826,8 @@ body { text-wrap:pretty; }
 .gift-method-tabs button[aria-selected="true"] { border-bottom-color:var(--gold); opacity:1; }
 .gift-method-tabs button:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
 .gift-network { margin:0 0 18px; }
+.gift-currencies { margin:-10px 0 18px; font-size:13px; opacity:.75; }
+.gift-currencies-label { text-transform:uppercase; letter-spacing:.08em; font-size:11px; opacity:.8; }
 .gift-details dd { display:flex; align-items:flex-start; gap:10px; justify-content:space-between; min-width:0; }
 .gift-details dd > span { min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; }
 .gift-copy-inline { flex:none; margin:0; padding:5px 9px; font-size:11px; line-height:1.4; }

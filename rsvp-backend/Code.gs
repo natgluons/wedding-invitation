@@ -26,7 +26,7 @@ const GUESTS_SHEET = 'Guests';
 const GUEST_HEADERS = ['Name', 'Max guests', 'Revoke', 'Code', 'Invitation link'];
 const SETTINGS_SHEET = 'Settings';
 const GIFTS_SHEET = 'Gifts';
-const GIFT_HEADERS = ['ID', 'Group', 'Method', 'Label', 'Network', 'Account', 'Account name', 'Details', 'Link', 'Memo', 'Hide', 'SWIFT / BIC', 'Bank address'];
+const GIFT_HEADERS = ['ID', 'Group', 'Method', 'Label', 'Network', 'Account', 'Account name', 'Details', 'Link', 'Memo', 'Hide', 'SWIFT / BIC', 'Bank address', 'Currency'];
 const RSVP_HEADERS = ['Submitted at', 'Name', 'Attendance', 'Guests', 'Message', 'Invited as', 'Page', 'Events', 'Guest code'];
 const RSVP_HISTORY = 'RSVP History';
 const HISTORY_HEADERS = ['Submitted at', 'Guest code', 'Request ID', 'Action', 'Name', 'Attendance', 'Guests', 'Events', 'Private note', 'Invited as', 'Page'];
@@ -146,9 +146,9 @@ function setupGifts_() {
   const examples = [
     ['bca', 'domestic', 'bca', 'Bank Central Asia (BCA)', '', 'YOUR_BCA_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false],
     ['jago', 'domestic', 'jago', 'Bank Jago', '', 'YOUR_JAGO_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false],
-    ['international-bank', 'international', 'bank', 'Bank Central Asia (BCA)', '', 'YOUR_INTERNATIONAL_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false, 'YOUR_SWIFT_BIC', 'YOUR_BANK_ADDRESS'],
-    ['international-sepa', 'international', 'sepa', 'SEPA transfer', '', 'YOUR_IBAN', 'YOUR_ACCOUNT_NAME', '', '', '', false, 'YOUR_BIC'],
-    ['paypal', 'international', 'paypal', 'PayPal', '', 'YOUR_PAYPAL_EMAIL', 'YOUR_ACCOUNT_NAME', '', '', '', false],
+    ['international-bank', 'international', 'bank', 'Bank Central Asia (BCA)', '', 'YOUR_INTERNATIONAL_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false, 'YOUR_SWIFT_BIC', 'YOUR_BANK_ADDRESS', 'USD, EUR'],
+    ['international-sepa', 'international', 'sepa', 'SEPA transfer', '', 'YOUR_IBAN', 'YOUR_ACCOUNT_NAME', '', '', '', false, 'YOUR_BIC', '', 'EUR'],
+    ['paypal', 'international', 'paypal', 'PayPal', '', 'YOUR_PAYPAL_EMAIL', 'YOUR_ACCOUNT_NAME', '', '', '', false, '', '', 'USD, EUR'],
     ...['Ethereum', 'Base', 'Solana', 'Tron', 'Bitcoin'].map(network =>
       ['crypto-' + network.toLowerCase(), 'international', 'crypto', network, network, 'YOUR_' + network.toUpperCase() + '_ADDRESS', '', '', '', '', false])
   ];
@@ -202,8 +202,16 @@ function readGifts_() {
     return [{id, group, method, example: /^YOUR_/i.test(account), label:String(get('Label') || method).trim(), network,
       account, accountName:String(get('Account name') || '').trim(), details:String(get('Details') || '').trim(),
       link:safeLink, memo:String(get('Memo') || '').trim(),
-      swift:String(get('SWIFT / BIC') || '').trim(), bankAddress:String(get('Bank address') || '').trim()}];
+      swift:String(get('SWIFT / BIC') || '').trim(), bankAddress:String(get('Bank address') || '').trim(),
+      currencies:readCurrencies_(get('Currency'))}];
   });
+}
+
+// The Currency cell takes one code or a comma list ("USD, EUR"). Keep only
+// well-formed codes so a stray note in the cell never reaches the page.
+function readCurrencies_(value) {
+  const codes = String(value || '').split(/[,\n]+/).map(code => code.trim().toUpperCase()).filter(code => /^[A-Z]{3}$/.test(code));
+  return [...new Set(codes)];
 }
 
 function receiptKey_(code, requestId) {

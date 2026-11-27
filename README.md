@@ -225,12 +225,12 @@ After pasting the updated `rsvp-backend/Code.gs`, run `setup()` once and redeplo
 
 The Gifts headers are:
 
-**ID | Group | Method | Label | Network | Account | Account name | Details | Link | Memo | Hide | SWIFT / BIC | Bank address**
+**ID | Group | Method | Label | Network | Account | Account name | Details | Link | Memo | Hide | SWIFT / BIC | Bank address | Currency**
 
 | Column | Enter |
 | --- | --- |
 | ID | Unique stable ID, e.g. `bca`, `paypal`, `crypto-base`. Letters, digits, `_`, and `-` only. |
-| Group | `domestic` for BCA/Jago; `international` for Bank transfer/PayPal/Crypto. |
+| Group | `domestic` for BCA/Jago; `international` for Bank transfer/SEPA/PayPal/Crypto. |
 | Method | `bca`, `jago`, `bank` (international bank transfer by SWIFT), `sepa` (international transfer by IBAN), `paypal`, or `crypto`. |
 | Label | Display title, e.g. Bank Jago. For multiple bank accounts, use distinct labels. |
 | Network | Crypto network, e.g. Base or Solana. Leave blank for banks/PayPal. |
@@ -242,6 +242,7 @@ The Gifts headers are:
 | Hide | `TRUE` hides this row; blank or `FALSE` allows it. |
 | SWIFT / BIC | International bank routing code; displayed with Copy. |
 | Bank address | International bank address; displayed with Copy. |
+| Currency | Currencies the account accepts, e.g. `USD` or `USD, EUR`. Shown as `Accepts USD · EUR` under the bank name, without a copy button. Only three-letter codes are kept, comma or newline separated, so other words in the cell are ignored. Leave blank to hide the line. |
 
 Fill the account details, then set Hide to FALSE for the rows you want to offer. Bank methods require an account number. PayPal requires an email/account or HTTPS link. Crypto requires a network and receiving address; no token restriction is displayed. Enter each network's receiving address independently. A method with no visible, complete rows disappears; if a group has no methods its tab disappears, and if all options are hidden the section displays a details-coming-soon message.
 
