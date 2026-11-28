@@ -977,9 +977,3 @@ body { text-wrap:pretty; }
 .camera-grid img,.camera-queue img { display:block; width:100%; aspect-ratio:1; object-fit:cover; border-radius:.6rem; }
 .camera-gallery { margin-top:3rem; padding-top:1.5rem; border-top:1px solid #d7c6a7; }
 .camera-gallery h3 { font:italic 2rem 'Cormorant Garamond',Georgia,serif; }
-.camera-admin { margin:2rem auto 0; max-width:42rem; text-align:left; color:#806b50; }
-.camera-admin summary { cursor:pointer; }
-.camera-admin input { width:100%; margin:.5rem 0 1rem; padding:.7rem; border:1px solid #c4a16a; border-radius:.5rem; }
-.camera-review-card { display:grid; gap:.5rem; }
-.camera-review-card img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:.6rem; }
-.camera-review-card button { padding:.6rem; border:0; border-radius:2rem; background:#62643c; color:#fffaf0; cursor:pointer; }
