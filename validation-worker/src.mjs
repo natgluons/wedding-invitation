@@ -2,7 +2,7 @@ const headers = {
   'Content-Type':'application/json; charset=utf-8',
   'Cache-Control':'no-store', 'Access-Control-Allow-Origin':'*',
   'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers':'Content-Type, Authorization',
+  'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Invitation-Code',
   'X-Content-Type-Options':'nosniff'
 };
 const reply = (body, status=200) => Response.json(body,{status,headers});
@@ -109,7 +109,13 @@ export default {
         if(!/^[a-f0-9-]{36}$/.test(id))return reply({ok:false,error:'Not found'},404);
         const admin=await authorized(request,env.CAMERA_ADMIN_SECRET);
         if(!admin&&!/^[a-zA-Z0-9]{8,64}$/.test(code))return reply({ok:false,error:'Not found'},404);
-        const hash=await sha256(code),state=await env.DB.prepare('SELECT revealed FROM camera_state WHERE id=1').first();
+        const hash=await sha256(code);
+        if(!admin){
+          const guest=await env.DB.prepare('SELECT g.revoked,s.synced_at FROM guests g JOIN sync_state s ON s.id=1 WHERE g.code_hash=?').bind(hash).first();
+          if(!guest||guest.revoked)return reply({ok:false,error:'Invalid invitation'},403);
+          if(Date.now()-guest.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,error:'Invitation data unavailable'},503);
+        }
+        const state=await env.DB.prepare('SELECT revealed FROM camera_state WHERE id=1').first();
         const photo=await env.DB.prepare(`SELECT object_key,content_type FROM camera_photos WHERE id=? AND (${admin?'1=1':state?.revealed?"(code_hash=? OR status='approved')":"code_hash=? AND status!='rejected'"})`).bind(...(admin?[id]:[id,hash])).first();
         if(!photo)return reply({ok:false,error:'Not found'},404);
         const object=await env.PHOTOS.get(photo.object_key);if(!object)return reply({ok:false,error:'Not found'},404);

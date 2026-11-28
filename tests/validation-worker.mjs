@@ -25,6 +25,8 @@ let response=await call('/validate',{code});
 assert.deepEqual(await response.json(),{ok:true,guest:{name:'Guest & Family',maxGuests:4}});
 assert.equal(response.headers.get('Access-Control-Allow-Origin'),'*');
 assert.equal(response.headers.get('Cache-Control'),'no-store');
+const preflight=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'OPTIONS',headers:{Origin:'https://invitation.invalid','Access-Control-Request-Headers':'content-type,x-invitation-code'}}),env);
+assert.match(preflight.headers.get('Access-Control-Allow-Headers'),/X-Invitation-Code/i);
 assert.equal((await call('/validate',{code:other})).status,403);
 assert.equal((await call('/validate',{code:'UNKNOWN123'})).status,403);
 // The edge mirror serves the whole page in one call, with ownership by hash.
@@ -60,8 +62,14 @@ camera=await call('/camera/state?code='+code);assert.equal((await camera.json())
 const reveal=await worker.fetch(new Request('https://test.invalid/camera/reveal',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({action:'open'})}),env);
 assert.equal(reveal.status,200);camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).revealed,true);
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([9])}),env)).status,409,'camera closes after album reveal');
-const privatePhoto=await call('/camera/photo/'+uploaded.id+'?code='+other);assert.equal(privatePhoto.status,200,'approved photos become visible to verified guests after gallery reveal');
-const secretPhoto=await worker.fetch(new Request('https://test.invalid/camera/photo/'+uploaded.id+'?code='+other),env);assert.equal(secretPhoto.status,200,'approved photos become visible after reveal');
+assert.equal((await call('/camera/photo/'+uploaded.id+'?code=UNKNOWN123')).status,403,'unknown invitations cannot view revealed photos');
+assert.equal((await call('/camera/photo/'+uploaded.id+'?code='+other)).status,403,'revoked invitations cannot view revealed photos');
+await sqlite.prepare('UPDATE guests SET revoked=0 WHERE code_hash=?').run(await sha256(other));
+assert.equal((await call('/camera/photo/'+uploaded.id+'?code='+other)).status,200,'valid invitations can view approved photos');
+await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now()-901000);
+assert.equal((await call('/camera/photo/'+uploaded.id+'?code='+other)).status,503,'stale invitation data cannot authorize photo access');
+await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
+await sqlite.prepare('UPDATE guests SET revoked=1 WHERE code_hash=?').run(await sha256(other));
 const pendingGuest=await worker.fetch(new Request('https://test.invalid/camera/photo/'+secondPhoto.id+'?code='+code),env);assert.equal(pendingGuest.status,404,'rejected photos are never guest-visible');
 const ownPhoto=await call('/camera/photo/'+uploaded.id+'?code='+code);assert.equal(ownPhoto.status,200);assert.equal(ownPhoto.headers.get('Content-Type'),'image/jpeg');
 // The wishlist claim belongs to `other`, so it must not read as `mine` for

@@ -17,6 +17,8 @@ For best results, from the repo root run: `python -m http.server 8000` and open 
 - **Venue:** Grand Mercure Kemayoran, Magnolia Ballroom, Jakarta, Indonesia
 - **RSVP deadline:** 3 January 2027
 - **Through Your Eyes camera:** the invitation includes a no-account wedding camera. Each RSVP-confirmed person in the party receives 12 photos. Uploads open 30 minutes before the celebration, go to private R2 storage, and stay hidden until the album is revealed. Open `#wedding-camera` from a personal invitation link. The couple's private review/reveal API is not exposed in guest UI. Camera access is checked server-side against RSVP status, time, and party quota.
+
+Camera review fixes (2026-11-28): downloads reject unknown, revoked and stale invitations; upload preflight allows the invitation header. Capture closes at reveal and is keyboard-accessible. Icons are a local Lucide 0.468.0 subset. Device queues are scoped to their invitation and retain rejected uploads. Legacy queue entries without an invitation remain untouched in IndexedDB and are not automatically assigned or uploaded. Run `node tests/camera-behavior.cjs` for client state and queue checks. Exact mockup copy/visual matching remains unverified because the current image reader cannot render the reference.
 - **Story:** first met April 2021; first date 1 June 2023 at Mall Kelapa Gading (MKG); engaged 2 June 2025; long-distance while Natasha studies abroad at Imperial College London; wedding day 17 January 2027.
 
 The event start used by the countdown and late RSVP notice is configured as `weddingDate` in `config.js` (`2027-01-17T18:00:00+07:00`, Asia/Jakarta).

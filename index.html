@@ -28,7 +28,7 @@
   <script defer src="config.js?v=20261114-matrimony-time-44"></script>
   <script defer src="main.js?v=pattern-2"></script>
   <script defer src="vowfable-outro.js?v=20261115-vowfable-4"></script>
-  <script defer src="camera.js?v=20261128-10"></script>
+  <script defer src="camera.js?v=20261128-11"></script>
 </head>
 <body>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P5433RT2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -278,23 +278,23 @@
           <p class="camera-intro">Help us remember the moments we might miss.</p>
           <div class="camera-visual"><img class="camera-device" src="assets/images/vintage-wedding-camera.webp" alt="Illustrated vintage wedding camera" loading="lazy" /></div>
           <div class="camera-roll-card" id="cameraRollCard" hidden>
-            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg><strong id="cameraExposureCount">Checking your film roll…</strong><span id="cameraUploadCount" class="camera-upload-count"></span>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#images"/></svg><strong id="cameraExposureCount">Checking your film roll…</strong><span id="cameraUploadCount" class="camera-upload-count"></span>
           </div>
-          <a id="cameraRsvpLink" class="camera-rsvp-link" href="#rsvp"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18m5 5 2 2 4-4"/></svg> RSVP to Access</a>
+          <a id="cameraRsvpLink" class="camera-rsvp-link" href="#rsvp"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#calendar-check"/></svg> RSVP to Access</a>
           <div class="camera-lock-card" id="cameraLockCard" hidden>
-            <svg class="camera-calendar-icon" aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+            <svg class="camera-calendar-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#calendar-check"/></svg>
             <div><strong id="cameraLockTitle"></strong><span id="cameraLockNote"></span></div>
           </div>
           <div class="camera-actions" id="cameraActions" hidden>
-            <label class="camera-primary" for="cameraInput"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 5h-4L8 8H4a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-4z"/><circle cx="12" cy="14" r="3"/></svg> Take a Photo</label>
+            <button id="cameraTakePhoto" class="camera-primary" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#camera"/></svg> Take a Photo</button>
             <input id="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden />
-            <button id="cameraChoosePhoto" class="camera-secondary" type="button"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></svg> Choose Photo</button>
+            <button id="cameraChoosePhoto" class="camera-secondary" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#images"/></svg> Choose Photo</button>
             <input id="cameraFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
           </div>
           <p id="cameraStatus" class="camera-status" role="status" aria-live="polite">Your photos stay private until the album opens.</p>
           <div id="cameraQueue" class="camera-queue" aria-live="polite"></div>
           <section class="camera-gallery" id="cameraAlbum" aria-labelledby="camera-gallery-title">
-            <h3 id="camera-gallery-title"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 3 9 3v13l-9 2-9-2V6zM3 6l9 3 9-3M12 9v12"/></svg> Wedding Album <span aria-hidden="true">›</span></h3>
+            <h3 id="camera-gallery-title"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#book-image"/></svg> Wedding Album</h3>
             <p id="cameraGalleryStatus">Available during the celebration.</p>
             <div id="cameraGallery" class="camera-grid"></div>
           </section>
