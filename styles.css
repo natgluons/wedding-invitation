@@ -966,35 +966,31 @@ body { text-wrap:pretty; }
 .camera-shell h2 { margin:0;color:#792a32;font:italic clamp(2.6rem,9vw,3.6rem)/1 'Cormorant Garamond',Georgia,serif; }
 .camera-intro { max-width:19rem;margin:.65rem auto 1.5rem;font:1.25rem/1.2 'Cormorant Garamond',Georgia,serif;color:#694d32; }
 .camera-visual { position:relative;height:13.2rem;margin:1.8rem 0 1.2rem;display:grid;place-items:center; }
-.camera-photo-stack { position:absolute;left:15%;top:-1rem;width:6.6rem;height:7.9rem;padding:.45rem .45rem 1.25rem;background:#fffdf8;box-shadow:0 .5rem 1.3rem #38271926;transform:rotate(-9deg); }
-.camera-photo-stack img { width:100%;height:100%;object-fit:cover; }
-.camera-device { position:relative;width:min(19rem,82%);height:9.1rem;border-radius:1.3rem;background:linear-gradient(145deg,#f8dfb9,#efcf9d);box-shadow:0 .7rem 1rem #38271927,inset 0 2px #fff8e6;transform:translateY(1.8rem); }
-.camera-corner { position:absolute;left:0;top:0;width:30%;height:100%;border-radius:1.3rem 0 0 1.3rem;background:#62643c;clip-path:polygon(0 0,100% 0,86% 14%,73% 43%,100% 55%,100% 100%,0 100%); }
-.camera-lens { position:absolute;left:41%;top:28%;width:4.6rem;aspect-ratio:1;border:.65rem solid #25251f;border-radius:50%;background:radial-gradient(circle at 40% 35%,#65665c,#1f211f 52%,#0c0d0c 70%);box-shadow:0 0 0 .2rem #655b48; }
-.camera-lens i { position:absolute;inset:28%;border:1px solid #8a8875;border-radius:50%; }
-.camera-flash,.camera-view { position:absolute;top:12%;width:2.4rem;height:1.2rem;border:3px solid #34332d;border-radius:.2rem;background:#e6dfca; }
-.camera-flash {right:7%;}.camera-view {right:34%;width:1.8rem;background:#21211d;}
-.camera-heart {position:absolute;right:8%;bottom:20%;color:#792a32;font-size:2.5rem;line-height:1;}
+.camera-device {display:block;width:min(23rem,96%);height:auto;max-height:12rem;object-fit:contain;filter:drop-shadow(0 .6rem .6rem #38271926);}
 .camera-roll-card { display:flex;align-items:center;justify-content:center;gap:.6rem;max-width:18rem;min-height:2.7rem;margin:1rem auto;padding:.4rem 1rem;border-radius:2rem;background:#f2e8d9;color:#382719;font:600 1rem 'Cormorant Garamond',Georgia,serif; }
+.camera-roll-card>svg {width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.camera-roll-card strong {white-space:pre-line;}
 .camera-lock-card {display:flex;align-items:center;gap:1rem;min-height:5.2rem;margin:1.5rem auto;padding:.8rem 1.2rem;border-radius:1rem;background:#f2e8d9;text-align:left;}
-.camera-calendar-icon {font-size:2rem;color:#62643c;}.camera-lock-card strong,.camera-lock-card span:not(.camera-calendar-icon){display:block;}
+.camera-calendar-icon {width:2rem;height:2rem;flex:none;fill:none;stroke:#62643c;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}.camera-lock-card strong,.camera-lock-card span:not(.camera-calendar-icon){display:block;}
 .camera-lock-card strong {white-space:pre-line;font:700 1.25rem/1.1 'Cormorant Garamond',Georgia,serif;}.camera-lock-card div span {margin-top:.3rem;font:1rem 'Cormorant Garamond',Georgia,serif;}
 .camera-actions { display:flex;justify-content:center;gap:.55rem;margin:1rem 0 1.4rem; }
+.camera-actions[hidden],.camera-rsvp-link[hidden],.camera-lock-card[hidden],.camera-roll-card[hidden] {display:none!important;}
+.camera-rsvp-link {display:flex;align-items:center;justify-content:center;gap:.65rem;min-height:3.4rem;margin:2.7rem .4rem 2.2rem;border-radius:2rem;background:#62643c;color:#fffaf0;text-decoration:none;font:600 1.2rem 'Cormorant Garamond',Georgia,serif;}
 .camera-primary,.camera-secondary {display:flex;flex:1;align-items:center;justify-content:center;gap:.5rem;min-height:3.25rem;padding:.55rem .8rem;border:1px solid #62643c;border-radius:2rem;font:600 1rem 'Cormorant Garamond',Georgia,serif;cursor:pointer;}
+.camera-primary svg,.camera-secondary svg,.camera-rsvp-link svg,.camera-roll-card svg,.camera-gallery h3 svg {width:1.35rem;height:1.35rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .camera-primary {background:#62643c;color:#fffaf0;}.camera-secondary {background:#fcf7ef;color:#382719;}
 .camera-primary:disabled,.camera-secondary:disabled {opacity:.5;cursor:not-allowed;}
 .camera-status {margin:.5rem 0;color:#72583d;font-size:.95rem;}.camera-queue,.camera-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(6rem,1fr));gap:.6rem;margin-top:1rem;}
 .camera-queue:empty,.camera-grid:empty {display:none;}.camera-grid img,.camera-queue img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.5rem;}
 .camera-gallery {display:grid;grid-template-columns:2.5rem 1fr;align-items:center;column-gap:.7rem;margin-top:1.5rem;padding-top:1.2rem;border-top:1px solid #dfd1bd;text-align:left;}
-.camera-gallery h3 {grid-column:2;margin:0;font:italic 1.5rem 'Cormorant Garamond',Georgia,serif;}.camera-gallery h3>span:first-child {position:absolute;left:1.1rem;font-size:2rem;color:#977c53;}.camera-gallery h3>span:last-child {margin-left:.4rem;font-style:normal;}
+.camera-gallery h3 {grid-column:2;display:flex;align-items:center;gap:.5rem;margin:0;font:italic 1.5rem 'Cormorant Garamond',Georgia,serif;}.camera-gallery h3 svg {position:absolute;left:1.1rem;width:2rem;height:2rem;color:#977c53;}.camera-gallery h3>span:last-child {margin-left:.1rem;font-style:normal;}
 .camera-gallery>p {grid-column:2;margin:.15rem 0 0;color:#72583d;font:1rem 'Cormorant Garamond',Georgia,serif;}.camera-gallery>p::before {content:"";display:none;}.camera-gallery[data-live="true"]>p::before {display:inline-block;width:.55rem;height:.55rem;margin-right:.3rem;border-radius:50%;background:#577438;content:"";}
 .camera-gallery[data-live="true"] h3::after {content:"";}
 @media (max-width:520px) {
   .camera-section {padding:2rem .75rem;}
   .camera-shell {min-height:47rem;padding:2.4rem 1.2rem 1.3rem;}
   .camera-visual {height:12rem;margin-top:1.2rem;}
-  .camera-device {width:min(17rem,85%);height:8.2rem;}
-  .camera-lens {width:4rem;}
+  .camera-device {width:min(21rem,100%);max-height:11rem;}
   .camera-actions {gap:.4rem;}
   .camera-primary,.camera-secondary {padding:.45rem .5rem;font-size:.94rem;}
 }
