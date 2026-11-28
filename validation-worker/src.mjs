@@ -6,6 +6,8 @@ const headers = {
   'X-Content-Type-Options':'nosniff'
 };
 const reply = (body, status=200) => Response.json(body,{status,headers});
+const WEDDING_START = Date.parse('2027-01-17T19:00:00+07:00');
+const CAMERA_UNLOCK_AT = WEDDING_START - 30*60*1000;
 export async function sha256(value) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))), b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -47,11 +49,13 @@ export default {
         const hash=await sha256(code);
         let row;
         try{row=await env.DB.prepare('SELECT g.max_guests,g.revoked,g.camera_exposures AS exposures,s.synced_at FROM guests g JOIN sync_state s ON s.id=1 WHERE g.code_hash=?').bind(hash).first();}catch{return reply({ok:false,unavailable:true},503);}
-        if(!row||Date.now()-row.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,unavailable:true},503);
+        if(!row){const sync=await env.DB.prepare('SELECT synced_at FROM sync_state WHERE id=1').first();if(!sync||Date.now()-sync.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,unavailable:true},503);return reply({ok:false,error:'Invalid invitation'},403);}
+        if(Date.now()-row.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,unavailable:true},503);
         if(row.revoked)return reply({ok:false,error:'Invalid invitation'},403);
         const state=await env.DB.prepare('SELECT revealed FROM camera_state WHERE id=1').first();
         const photos=await env.DB.prepare(`SELECT id,created_at AS createdAt,status FROM camera_photos WHERE ${state?.revealed?"status='approved'":"code_hash=? AND status!='rejected'"} ORDER BY created_at DESC`).bind(...(state?.revealed?[]:[hash])).all();
-        return reply({ok:true,exposures:row.exposures||0,used:(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE code_hash=? AND status!='rejected'").bind(hash).first()).n,revealed:Boolean(state?.revealed),photos:photos.results||[]});
+        const unlocked=Date.now()>=CAMERA_UNLOCK_AT;
+        return reply({ok:true,guest:{maxGuests:row.max_guests},confirmed:Boolean(row.exposures),exposures:row.exposures||0,used:(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE code_hash=? AND status!='rejected'").bind(hash).first()).n,revealed:Boolean(state?.revealed),unlocked,unlockAt:new Date(CAMERA_UNLOCK_AT).toISOString(),photos:photos.results||[]});
       }
       if(path==='/camera/reveal'&&request.method==='POST'){
         const body=await request.json().catch(()=>null);
@@ -84,6 +88,8 @@ export default {
         const hash=await sha256(code),guest=await env.DB.prepare('SELECT g.camera_exposures,g.revoked,s.synced_at FROM guests g JOIN sync_state s ON s.id=1 WHERE g.code_hash=?').bind(hash).first();
         if(!guest||Date.now()-guest.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,error:'Invitation data unavailable'},503);
         if(guest.revoked)return reply({ok:false,error:'Invalid invitation'},403);
+        if(Date.now()<CAMERA_UNLOCK_AT)return reply({ok:false,error:'The wedding camera opens 30 minutes before the celebration'},423);
+        if(!guest.camera_exposures)return reply({ok:false,error:'RSVP required before using the camera'},403);
         const cameraState=await env.DB.prepare('SELECT revealed FROM camera_state WHERE id=1').first();
         if(cameraState?.revealed)return reply({ok:false,error:'The wedding camera is closed'},409);
         const type=request.headers.get('Content-Type')||'';
