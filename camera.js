@@ -50,7 +50,7 @@
   async function state() {
     const response = await fetch(`${endpoint}/camera/state?code=${encodeURIComponent(code)}`, {cache:'no-store'});
     const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Camera is unavailable');
-    exposureLimit = data.exposures; used = data.used; confirmed = data.confirmed; unlocked = data.unlocked;
+    exposureLimit = data.exposures; used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
     counter.textContent = !confirmed ? 'RSVP to unlock your film roll' : !unlocked ? `Camera opens ${new Date(data.unlockAt).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}` : `${Math.max(0, exposureLimit-used)} of ${exposureLimit} photos left`;
     usedLabel.textContent = `${used} uploaded`;
     document.querySelectorAll('.camera-actions input, .camera-actions button').forEach(input => { input.disabled = !confirmed || !unlocked || used >= exposureLimit; });
