@@ -51,15 +51,26 @@
     const response = await fetch(`${endpoint}/camera/state?code=${encodeURIComponent(code)}`, {cache:'no-store'});
     const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Camera is unavailable');
     exposureLimit = data.exposures; used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
-    counter.textContent = !confirmed ? 'RSVP to unlock your film roll' : !unlocked ? `Camera opens ${new Date(data.unlockAt).toLocaleString([], {dateStyle:'medium',timeStyle:'short'})}` : `${Math.max(0, exposureLimit-used)} of ${exposureLimit} photos left`;
+    const releaseDate = new Date(data.unlockAt);
+    const releaseLabel = new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(releaseDate);
+    const releaseTime = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(releaseDate);
+    document.getElementById('cameraLockCard').hidden = !confirmed || unlocked;
+    document.getElementById('cameraRollCard').hidden = !unlocked;
+    document.getElementById('cameraActions').hidden = !unlocked || used >= exposureLimit;
+    document.getElementById('cameraLockTitle').textContent = `Camera opens\n${releaseLabel}`;
+    document.getElementById('cameraLockNote').textContent = '(30 minutes before the celebration)';
+    counter.textContent = !confirmed ? 'RSVP to Access' : !unlocked ? `Opens ${releaseTime} WIB` : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
     usedLabel.textContent = `${used} uploaded`;
     document.querySelectorAll('.camera-actions input, .camera-actions button').forEach(input => { input.disabled = !confirmed || !unlocked || used >= exposureLimit; });
     fileInputs.forEach(input => { input.disabled = !confirmed || !unlocked || used >= exposureLimit; });
     gallery.replaceChildren();
-    galleryStatus.textContent = data.revealed ? `${data.photos.length} photos in the wedding album` : 'The album is still developing.';
-    if (!confirmed) setStatus('RSVP “attending” to receive 12 photos per confirmed guest. Your film roll will be ready 30 minutes before the celebration.');
-    else if (!unlocked) setStatus('Your film roll is ready. You can take photos starting 30 minutes before the celebration.');
+    galleryStatus.textContent = data.revealed ? `${data.photos.length} photos in the wedding album` : 'Available during the celebration.';
+    if (!confirmed) setStatus('RSVP “attending” to receive 12 photos per confirmed guest.');
+    else if (!unlocked) setStatus(`Your film roll is ready. It opens ${releaseLabel} (${releaseTime} WIB).`);
     else setStatus('Take candid moments during the celebration. Your photos upload privately and join the shared album when it is revealed.');
+    if (unlocked && used >= exposureLimit) setStatus('Your film roll is full. Enjoy the moments you captured.');
+    galleryStatus.textContent = data.revealed ? 'Live now · See photos as they’re added.' : 'Available during the celebration.';
+    document.getElementById('cameraAlbum').dataset.live = String(data.revealed);
     for (const photo of data.photos) {
       const link = document.createElement('a'); link.href=photoUrl(photo);link.download=`wedding-photo-${photo.id}`;link.setAttribute('aria-label','Download photo');
       addImage(link, photoUrl(photo), 'A moment from the wedding'); gallery.append(link);
@@ -69,7 +80,7 @@
     if (!file) return;
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024) { setStatus('Choose a JPEG, PNG or WebP photo under 12 MB.'); return; }
     if (!confirmed) { setStatus('RSVP “attending” to unlock your film roll.'); return; }
-    if (!unlocked) { setStatus('The camera opens 30 minutes before the celebration.'); return; }
+    if (!unlocked) { setStatus('Your film roll is ready. It opens 30 minutes before the celebration.'); return; }
     if (used + (await allQueued()).length >= exposureLimit) { setStatus('Your film roll is full.'); return; }
     await transact('readwrite', store => store.add({blob:file,type:file.type,createdAt:Date.now()}));
     await drawQueue(); setStatus('Photo saved on this device. Uploading when there is a connection…'); await flushQueue();
@@ -92,6 +103,11 @@
   addEventListener('online',flushQueue);
   if (!/^[a-zA-Z0-9]{8,64}$/.test(code) || !endpoint) {
     counter.textContent='Open this camera from your personal invitation link.';
+    document.getElementById('cameraLockCard').hidden = false;
+    document.getElementById('cameraLockTitle').textContent = 'Your invitation unlocks your film roll';
+    document.getElementById('cameraLockNote').textContent = 'Open this page from your personal invite.';
+    document.getElementById('cameraAlbum').hidden = true;
+    document.getElementById('cameraLockCard').hidden = false;
     for(const input of fileInputs)input.disabled=true;
   } else {
     Promise.all([state(),drawQueue()]).then(flushQueue).catch(()=>{counter.textContent='Camera unavailable. Please try again later.';setStatus('We could not load your private film roll.');});

@@ -28,7 +28,7 @@
   <script defer src="config.js?v=20261114-matrimony-time-44"></script>
   <script defer src="main.js?v=pattern-2"></script>
   <script defer src="vowfable-outro.js?v=20261115-vowfable-4"></script>
-  <script defer src="camera.js?v=20261128-4"></script>
+  <script defer src="camera.js?v=20261128-6"></script>
 </head>
 <body>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P5433RT2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -274,25 +274,30 @@
 
       <section class="camera-section" id="wedding-camera" aria-labelledby="camera-title">
         <div class="camera-shell">
-          <p class="camera-eyebrow">THE WEDDING CAMERA</p>
           <h2 id="camera-title">Through Your Eyes</h2>
-          <p class="camera-intro">Capture candid moments with your wedding-day film roll. It unlocks when you RSVP, then opens 30 minutes before the celebration.</p>
-          <div class="camera-roll-card">
-            <span class="camera-roll-icon" aria-hidden="true">▤</span>
-            <strong id="cameraExposureCount">Checking your film roll…</strong>
-            <span id="cameraUploadCount" class="camera-upload-count"></span>
+          <p class="camera-intro">Help us remember the moments we might miss.</p>
+          <div class="camera-visual" aria-hidden="true">
+            <div class="camera-photo-stack"><img src="assets/before-prewed/502737586_18483465451067188_7855030166555426316_n.webp" alt="" loading="lazy" /></div>
+            <div class="camera-device" aria-hidden="true"><span class="camera-corner"></span><span class="camera-lens"><i></i></span><span class="camera-flash"></span><span class="camera-view"></span><span class="camera-heart">♡</span></div>
           </div>
-          <div class="camera-actions">
-            <label class="camera-primary" for="cameraInput">Take a photo</label>
+          <div class="camera-roll-card" id="cameraRollCard" hidden>
+            <span aria-hidden="true">▧</span><strong id="cameraExposureCount">Checking your film roll…</strong><span id="cameraUploadCount" class="camera-upload-count"></span>
+          </div>
+          <div class="camera-lock-card" id="cameraLockCard" hidden>
+            <span class="camera-calendar-icon" aria-hidden="true">▣</span>
+            <div><strong id="cameraLockTitle"></strong><span id="cameraLockNote"></span></div>
+          </div>
+          <div class="camera-actions" id="cameraActions" hidden>
+            <label class="camera-primary" for="cameraInput"><span aria-hidden="true">▣</span> Take a Photo</label>
             <input id="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden />
-            <button id="cameraChoosePhoto" class="camera-secondary" type="button">Choose a photo</button>
+            <button id="cameraChoosePhoto" class="camera-secondary" type="button"><span aria-hidden="true">▧</span> Choose Photo</button>
             <input id="cameraFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
           </div>
           <p id="cameraStatus" class="camera-status" role="status" aria-live="polite">Your photos stay private until the album opens.</p>
           <div id="cameraQueue" class="camera-queue" aria-live="polite"></div>
-          <section class="camera-gallery" aria-labelledby="camera-gallery-title">
-            <h3 id="camera-gallery-title">The wedding album</h3>
-            <p id="cameraGalleryStatus">The album is still developing.</p>
+          <section class="camera-gallery" id="cameraAlbum" aria-labelledby="camera-gallery-title">
+            <h3 id="camera-gallery-title"><span aria-hidden="true">▱</span> Wedding Album <span aria-hidden="true">›</span></h3>
+            <p id="cameraGalleryStatus">Available during the celebration.</p>
             <div id="cameraGallery" class="camera-grid"></div>
           </section>
         </div>
