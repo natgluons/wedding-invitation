@@ -39,7 +39,7 @@
   }
   const allQueued = async () => (await transact('readonly', store => store.getAll())).filter(photo => photo.code === code);
   const deleteQueued = id => transact('readwrite', store => store.delete(id));
-  const setStatus = text => { status.textContent = text; };
+  const setStatus = text => { status.textContent = text; status.hidden = false; };
   const photoUrl = photo => `${endpoint}/camera/photo/${encodeURIComponent(photo.id)}?code=${encodeURIComponent(code)}`;
   function addImage(container, src, alt) {
     const image = document.createElement('img'); image.src = src; image.alt = alt; image.loading = 'lazy'; container.append(image);
@@ -56,9 +56,9 @@
     exposureLimit = data.exposures; used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
     revealed = data.revealed;
     const releaseDate = new Date(data.unlockAt);
-    const releaseLabel = new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(releaseDate);
+    const releaseLabel = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Jakarta'}).format(releaseDate) + ' at ' + new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(releaseDate);
     const releaseTime = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(releaseDate);
-    document.getElementById('cameraLockCard').hidden = confirmed && unlocked;
+    document.getElementById('cameraLockCard').hidden = !confirmed || unlocked;
     document.getElementById('cameraRsvpLink').hidden = confirmed;
     document.getElementById('cameraRollCard').hidden = !unlocked;
     document.getElementById('cameraActions').hidden = !confirmed || !unlocked || revealed || used >= exposureLimit;
@@ -74,6 +74,7 @@
     else if (!unlocked) setStatus(`Your film roll is ready. It opens ${releaseLabel} WIB.`);
     else setStatus('Take candid moments during the celebration. Your photos upload privately and join the shared album when it is revealed.');
     if (confirmed && unlocked && !revealed && used >= exposureLimit) setStatus('Your film roll is full. Enjoy the moments you captured.');
+    status.hidden = !revealed && (!unlocked || used < exposureLimit);
     galleryStatus.textContent = data.revealed ? 'Live now · See photos as they’re added.' : 'Available during the celebration.';
     document.getElementById('cameraAlbum').dataset.live = String(data.revealed);
     for (const photo of data.photos) {

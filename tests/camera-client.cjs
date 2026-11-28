@@ -14,10 +14,10 @@ const cameraMarkup=html.slice(html.indexOf('id="wedding-camera"'),html.indexOf('
 assert.doesNotMatch(cameraMarkup,/camera-photo-stack|assets\/before-prewed/);
 assert.match(html,/Wedding Album/);
 assert.match(html,/Help us remember the moments we might miss/);
-assert.match(html,/camera\.js\?v=20261128-11/);
+assert.match(html,/camera\.js\?v=20261128-12/);
 assert.match(html,/<button id="cameraTakePhoto"/);
 assert.match(cameraMarkup,/camera-icons\.svg#camera/);
-assert.match(html,/styles\.css\?v=pattern-3/);
+assert.match(html,/styles\.css\?v=pattern-4/);
 assert.match(html,/cameraRsvpLink/);
 assert.match(script,/indexedDB\.open\('vowfable-camera'/);
 assert.match(script,/X-Invitation-Code/);

@@ -38,9 +38,12 @@ async function camera(data, records = [], uploadStatus = 200) {
   let result = await camera({confirmed:false,exposures:0});
   assert.match(result.element('cameraStatus').textContent, /RSVP/);
   assert.equal(result.element('cameraActions').hidden,true);
+  assert.equal(result.element('cameraLockCard').hidden,true,'pre-RSVP shows only the RSVP action');
   result = await camera({});
   assert.equal(result.element('cameraActions').hidden,true);
   assert.match(result.element('cameraStatus').textContent,/film roll is ready/);
+  assert.equal(result.element('cameraStatus').hidden,true,'normal locked state has one notice, not duplicate copy');
+  assert.equal(result.element('cameraLockTitle').textContent,'Camera opens\nJan 17, 2027 at 6:30 PM');
   result = await camera({unlocked:true});
   assert.equal(result.element('cameraActions').hidden,false);
   result = await camera({unlocked:true,revealed:true});

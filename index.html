@@ -22,13 +22,13 @@
   </style>
   <script>document.documentElement.classList.add('assets-loading'); window.assetLoadTimeout = setTimeout(function () { document.documentElement.classList.remove('assets-loading'); }, 25000);</script>
   <link rel="preload" as="image" href="assets/before-prewed/20261120_214446078.jpg" />
-  <link rel="stylesheet" href="styles.css?v=pattern-3" />
+  <link rel="stylesheet" href="styles.css?v=pattern-4" />
   <link rel="stylesheet" href="desktop.css?v=pattern-2" media="(min-width: 960px)" />
   <link rel="stylesheet" href="vowfable-outro.css?v=20261120-before-prewed-1" />
   <script defer src="config.js?v=20261114-matrimony-time-44"></script>
   <script defer src="main.js?v=pattern-2"></script>
   <script defer src="vowfable-outro.js?v=20261115-vowfable-4"></script>
-  <script defer src="camera.js?v=20261128-11"></script>
+  <script defer src="camera.js?v=20261128-12"></script>
 </head>
 <body>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P5433RT2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -276,7 +276,7 @@
         <div class="camera-shell">
           <h2 id="camera-title">Through Your Eyes</h2>
           <p class="camera-intro">Help us remember the moments we might miss.</p>
-          <div class="camera-visual"><img class="camera-device" src="assets/images/vintage-wedding-camera.webp" alt="Illustrated vintage wedding camera" loading="lazy" /></div>
+          <div class="camera-visual"><img class="camera-device" src="assets/images/vintage-wedding-camera.webp?v=2" alt="Illustrated vintage wedding camera" width="900" height="492" /></div>
           <div class="camera-roll-card" id="cameraRollCard" hidden>
             <svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#images"/></svg><strong id="cameraExposureCount">Checking your film roll…</strong><span id="cameraUploadCount" class="camera-upload-count"></span>
           </div>
@@ -291,7 +291,7 @@
             <button id="cameraChoosePhoto" class="camera-secondary" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#images"/></svg> Choose Photo</button>
             <input id="cameraFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
           </div>
-          <p id="cameraStatus" class="camera-status" role="status" aria-live="polite">Your photos stay private until the album opens.</p>
+          <p id="cameraStatus" class="camera-status" role="status" aria-live="polite" hidden></p>
           <div id="cameraQueue" class="camera-queue" aria-live="polite"></div>
           <section class="camera-gallery" id="cameraAlbum" aria-labelledby="camera-gallery-title">
             <h3 id="camera-gallery-title"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#book-image"/></svg> Wedding Album</h3>
