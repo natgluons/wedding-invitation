@@ -7,6 +7,7 @@ const schema = fs.readFileSync('validation-worker/schema.sql','utf8');
 assert.match(html,/id="wedding-camera"/);
 assert.doesNotMatch(html,/Couple’s camera controls|cameraAdminSecret/);
 assert.match(html,/capture="environment"/);
+assert.match(html,/camera\.js\?v=20261128-2/);
 assert.match(script,/indexedDB\.open\('vowfable-camera'/);
 assert.match(script,/X-Invitation-Code/);
 assert.doesNotMatch(script,/localStorage|sessionStorage/);

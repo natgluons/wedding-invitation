@@ -80,7 +80,7 @@
     await drawQueue();
     try { await state(); if (exposureLimit && !(await allQueued()).length) setStatus('Your photos stay private until the album opens.'); } catch {}
   }
-  document.getElementById('cameraChoosePhoto').addEventListener('click',()=>fileInputs[1].click());
+  document.getElementById('cameraChoosePhoto')?.addEventListener('click',()=>fileInputs[1].click());
   for (const input of fileInputs) input.addEventListener('change',()=>{for(const file of input.files)queueFile(file);input.value='';});
   addEventListener('online',flushQueue);
   if (!/^[a-zA-Z0-9]{8,64}$/.test(code) || !endpoint) {
