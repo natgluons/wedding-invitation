@@ -693,6 +693,17 @@ function validationSnapshot_() {
   const headers = values[0].map(value => String(value).trim());
   const column = Object.fromEntries(GUEST_HEADERS.map(header => [header, headers.indexOf(header)]));
   const byCode = new Map();
+  const rsvpInfo = getSheet_(RSVP_SHEET, RSVP_HEADERS).getDataRange().getValues();
+  const rsvpHeaders = rsvpInfo[0].map(value => String(value).trim());
+  const rsvpCode = rsvpHeaders.indexOf('Guest code');
+  const rsvpAttendance = rsvpHeaders.indexOf('Attendance');
+  const rsvpGuests = rsvpHeaders.indexOf('Guests');
+  const confirmed = new Map();
+  for (const row of rsvpInfo.slice(1)) {
+    const code = String(row[rsvpCode] || '').trim();
+    const count = Number(row[rsvpGuests]);
+    if (/^[a-zA-Z0-9]{8,64}$/.test(code) && row[rsvpAttendance] === 'attending' && Number.isInteger(count) && count > 0) confirmed.set(code, count);
+  }
   for (const row of values.slice(1)) {
     const code = String(row[column.Code] || '').trim();
     if (!/^[a-zA-Z0-9]{8,64}$/.test(code)) continue;
@@ -701,6 +712,7 @@ function validationSnapshot_() {
     const maxGuests = Number(row[column['Max guests']]);
     const invalid = !name || name.length > 100 || !Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 100;
     byCode.set(code, {codeHash: hashCode_(code), name: name.slice(0, 100) || 'Invalid invitation', maxGuests:invalid ? 1 : maxGuests,
+      cameraExposures: isTrue_(row[column.Revoke]) ? 0 : Math.min(confirmed.get(code) || 0, maxGuests) * 12,
       revoked: invalid || isTrue_(row[column.Revoke])});
   }
   return [...byCode.values()];

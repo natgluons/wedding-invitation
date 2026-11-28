@@ -28,6 +28,7 @@
   <script defer src="config.js?v=20261114-matrimony-time-44"></script>
   <script defer src="main.js?v=pattern-2"></script>
   <script defer src="vowfable-outro.js?v=20261115-vowfable-4"></script>
+  <script defer src="camera.js?v=20261128-1"></script>
 </head>
 <body>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P5433RT2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -67,6 +68,7 @@
           <a href="#couple" data-i18n="nav.couple">Couple</a>
           <a href="#details" data-i18n="nav.details">Details</a>
           <a href="#story" data-i18n="nav.story">Story</a>
+          <a href="#wedding-camera">Camera</a>
           <a href="#rsvp" data-i18n="nav.rsvp">RSVP</a>
           <a href="#gift" data-i18n="nav.gift">Gift</a>
           <a href="#wishes" data-i18n="nav.wishes">Wishes</a>
@@ -268,6 +270,43 @@
           </form>
           <img alt="" />
         </dialog>
+      </section>
+
+      <section class="camera-section" id="wedding-camera" aria-labelledby="camera-title">
+        <div class="camera-shell">
+          <p class="camera-eyebrow">THE WEDDING CAMERA</p>
+          <h2 id="camera-title">Through Your Eyes</h2>
+          <p class="camera-intro">A little film roll for the moments we might miss.</p>
+          <div class="camera-roll-card">
+            <span class="camera-roll-icon" aria-hidden="true">▤</span>
+            <strong id="cameraExposureCount">Checking your film roll…</strong>
+            <span id="cameraUploadCount" class="camera-upload-count"></span>
+          </div>
+          <div class="camera-actions">
+            <label class="camera-primary" for="cameraInput">Take a photo</label>
+            <input id="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden />
+            <button id="cameraChoosePhoto" class="camera-secondary" type="button">Choose a photo</button>
+            <input id="cameraFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+          </div>
+          <p id="cameraStatus" class="camera-status" role="status" aria-live="polite">Your photos stay private until the album opens.</p>
+          <div id="cameraQueue" class="camera-queue" aria-live="polite"></div>
+          <section class="camera-gallery" aria-labelledby="camera-gallery-title">
+            <h3 id="camera-gallery-title">The wedding album</h3>
+            <p id="cameraGalleryStatus">The album is still developing.</p>
+            <div id="cameraGallery" class="camera-grid"></div>
+          </section>
+          <details class="camera-admin">
+            <summary>Couple’s camera controls</summary>
+            <label for="cameraAdminSecret">Admin key</label>
+            <input id="cameraAdminSecret" type="password" autocomplete="off" />
+            <div class="camera-actions">
+              <button id="cameraReveal" class="camera-secondary" type="button">Reveal album</button>
+              <button id="cameraHide" class="camera-secondary" type="button">Keep album private</button>
+              <button id="cameraReview" class="camera-secondary" type="button">Refresh photo review</button>
+            </div>
+            <div id="cameraReviewList" class="camera-grid"></div>
+          </details>
+        </div>
       </section>
 
       <section class="paper-section rsvp-section" id="rsvp">

@@ -16,6 +16,7 @@ For best results, from the repo root run: `python -m http.server 8000` and open 
   - **Reception:** 18:00 WIB – finish
 - **Venue:** Grand Mercure Kemayoran, Magnolia Ballroom, Jakarta, Indonesia
 - **RSVP deadline:** 3 January 2027
+- **Through Your Eyes camera:** the invitation includes a no-account wedding camera. Each RSVP-confirmed person in the party receives 12 exposures. Photos queue in IndexedDB while offline, upload to a private R2 bucket, and remain hidden until the couple reveals the album. Open `#wedding-camera` from a personal invitation link to use the camera or the couple's review/reveal controls. Cloudflare schema/bucket/Worker are deployed. The operator must upload and authorize the updated `rsvp-backend/Code.gs` Apps Script; until then the snapshot has no RSVP-based exposures. After sync, signed-in guests can test on the live invitation URL. The admin key was configured directly as a Cloudflare secret and is never checked into source. Frontend/deployment changes: `feat/vowfable-wedding-camera`.
 - **Story:** first met April 2021; first date 1 June 2023 at Mall Kelapa Gading (MKG); engaged 2 June 2025; long-distance while Natasha studies abroad at Imperial College London; wedding day 17 January 2027.
 
 The event start used by the countdown and late RSVP notice is configured as `weddingDate` in `config.js` (`2027-01-17T18:00:00+07:00`, Asia/Jakarta).

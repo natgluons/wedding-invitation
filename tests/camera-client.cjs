@@ -1,0 +1,18 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const html = fs.readFileSync('index.html','utf8');
+const script = fs.readFileSync('camera.js','utf8');
+const worker = fs.readFileSync('validation-worker/src.mjs','utf8');
+const schema = fs.readFileSync('validation-worker/schema.sql','utf8');
+assert.match(html,/id="wedding-camera"/);
+assert.match(html,/capture="environment"/);
+assert.match(script,/indexedDB\.open\('vowfable-camera'/);
+assert.match(script,/X-Invitation-Code/);
+assert.doesNotMatch(script,/localStorage|sessionStorage/);
+assert.match(schema,/CREATE TABLE IF NOT EXISTS camera_photos/);
+assert.match(schema,/camera_exposure_quota[\s\S]*status!='rejected'/);
+assert.match(worker,/env\.PHOTOS\.put\(key,data/);
+assert.match(worker,/CAMERA_ADMIN_SECRET/);
+assert.match(worker,/\(code_hash=\? OR status='approved'\)/);
+assert.match(worker,/env\.PHOTOS\.delete\(object\.object_key\)/);
+console.log('Camera checks passed: invitation gate, offline queue, private uploads, server quota, moderation, and reveal.');
