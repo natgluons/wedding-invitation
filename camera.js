@@ -56,14 +56,20 @@
     exposureLimit = data.exposures; used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
     revealed = data.revealed;
     const releaseDate = new Date(data.unlockAt);
-    const releaseLabel = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Jakarta'}).format(releaseDate) + ' at ' + new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(releaseDate);
-    const releaseTime = new Intl.DateTimeFormat(undefined,{hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(releaseDate);
+    const formatDate = value => new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Jakarta'}).format(value);
+    const formatTime = value => new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(value);
+    const releaseLabel = `${formatDate(releaseDate)} at ${formatTime(releaseDate)}`;
+    const revealDate = data.revealAt ? new Date(data.revealAt) : null;
+    const revealLabel = revealDate ? `${formatDate(revealDate)} at ${formatTime(revealDate)}` : '';
     document.getElementById('cameraLockCard').hidden = !confirmed || unlocked;
     document.getElementById('cameraRsvpLink').hidden = confirmed;
     document.getElementById('cameraRollCard').hidden = !unlocked;
     document.getElementById('cameraActions').hidden = !confirmed || !unlocked || revealed || used >= exposureLimit;
     document.getElementById('cameraLockTitle').textContent = `Camera opens\n${releaseLabel}`;
-    document.getElementById('cameraLockNote').textContent = '(30 minutes before the celebration)';
+    const gapMinutes = revealDate ? Math.round((revealDate - releaseDate) / 60000) : null;
+    const lockNote = document.getElementById('cameraLockNote');
+    lockNote.textContent = gapMinutes === 30 ? '(30 minutes before the celebration)' : '';
+    lockNote.hidden = gapMinutes !== 30;
     counter.textContent = !confirmed ? 'RSVP to Access' : !unlocked ? `Camera opens\n${releaseLabel}` : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
     usedLabel.textContent = `${used} uploaded`;
     document.querySelectorAll('.camera-actions input, .camera-actions button').forEach(input => { input.disabled = !confirmed || !unlocked || revealed || used >= exposureLimit; });
@@ -75,8 +81,8 @@
     else setStatus('Take candid moments during the celebration. Your photos upload privately and join the shared album when it is revealed.');
     if (confirmed && unlocked && !revealed && used >= exposureLimit) setStatus('Your film roll is full. Enjoy the moments you captured.');
     status.hidden = !revealed && (!unlocked || used < exposureLimit);
-    galleryStatus.textContent = data.revealed ? 'Live now · See photos as they’re added.' : 'Available during the celebration.';
-    document.getElementById('cameraAlbum').dataset.live = String(data.revealed);
+    galleryStatus.textContent = revealed ? 'Live now · See photos as they’re added.' : revealLabel ? `Album opens ${revealLabel}` : 'Available during the celebration.';
+    document.getElementById('cameraAlbum').dataset.live = String(revealed);
     for (const photo of data.photos) {
       const link = document.createElement('a'); link.href=photoUrl(photo);link.download=`wedding-photo-${photo.id}`;link.setAttribute('aria-label','Download photo');
       addImage(link, photoUrl(photo), 'A moment from the wedding'); gallery.append(link);

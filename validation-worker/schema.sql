@@ -23,6 +23,19 @@ CREATE TABLE IF NOT EXISTS camera_state (
   revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),
   updated_at INTEGER NOT NULL
 );
+-- Both times come from the Settings tab. The camera opens at the first; the
+-- album becomes visible to guests at the second. A couple's explicit reveal
+-- action overrides the schedule until it is set back to automatic.
+CREATE TABLE IF NOT EXISTS camera_schedule (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  camera_open_at INTEGER NOT NULL,
+  album_reveal_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS camera_reveal_override (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  mode TEXT NOT NULL CHECK(mode IN ('open','closed')),
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS camera_photos (
   id TEXT PRIMARY KEY,
   code_hash TEXT NOT NULL,

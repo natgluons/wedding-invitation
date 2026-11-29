@@ -27,7 +27,7 @@ async function camera(data, records = [], uploadStatus = 200) {
     indexedDB:{open(){const request={result:database};queueMicrotask(() => request.onsuccess());return request;}},
     fetch:async (url, options) => {
       if (url.endsWith('/upload')) { uploads.push(options); return {ok:uploadStatus===200,status:uploadStatus,json:async () => ({used:1,error:'Camera closed'})}; }
-      return {ok:true,json:async () => ({ok:true,exposures:12,used:0,confirmed:true,unlocked:false,revealed:false,unlockAt:'2027-01-17T11:30:00Z',photos:[],...data})};
+      return {ok:true,json:async () => ({ok:true,exposures:12,used:0,confirmed:true,unlocked:false,revealed:false,unlockAt:'2027-01-17T11:30:00Z',revealAt:'2027-01-17T14:00:00Z',photos:[],...data})};
     }
   });
   for (let i=0;i<12;i++) await new Promise(setImmediate);
@@ -44,6 +44,11 @@ async function camera(data, records = [], uploadStatus = 200) {
   assert.match(result.element('cameraStatus').textContent,/film roll is ready/);
   assert.equal(result.element('cameraStatus').hidden,true,'normal locked state has one notice, not duplicate copy');
   assert.equal(result.element('cameraLockTitle').textContent,'Camera opens\nJan 17, 2027 at 6:30 PM');
+  assert.match(result.element('cameraGalleryStatus').textContent,/^Album opens Jan 17, 2027 at 9:00 PM$/,'the album shows its own configured time');
+  assert.equal(result.element('cameraLockNote').hidden,true,'a non-30-minute gap drops the fixed explanation');
+  result = await camera({revealAt:'2027-01-17T12:00:00Z'});
+  assert.equal(result.element('cameraLockNote').textContent,'(30 minutes before the celebration)');
+  assert.equal(result.element('cameraLockNote').hidden,false);
   result = await camera({unlocked:true});
   assert.equal(result.element('cameraActions').hidden,false);
   result = await camera({unlocked:true,revealed:true});

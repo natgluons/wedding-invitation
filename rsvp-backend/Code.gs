@@ -25,6 +25,8 @@ const WISHES_SHEET = 'Wishes';
 const GUESTS_SHEET = 'Guests';
 const GUEST_HEADERS = ['Name', 'Max guests', 'Revoke', 'Code', 'Invitation link'];
 const SETTINGS_SHEET = 'Settings';
+const CAMERA_OPEN_SETTING = 'Camera opens at';
+const ALBUM_REVEAL_SETTING = 'Album reveal at';
 const GIFTS_SHEET = 'Gifts';
 const GIFT_HEADERS = ['ID', 'Group', 'Method', 'Label', 'Network', 'Account', 'Account name', 'Details', 'Link', 'Memo', 'Hide', 'SWIFT / BIC', 'Bank address', 'Currency'];
 const RSVP_HEADERS = ['Submitted at', 'Name', 'Attendance', 'Guests', 'Message', 'Invited as', 'Page', 'Events', 'Guest code'];
@@ -58,6 +60,10 @@ function setup() {
   if (settings.getLastRow() < 2) {
     settings.appendRow(['Invitation URL', 'https://books-house-our-seconds.trycloudflare.com/']);
   }
+  // Both times are Jakarta time (WIB). Existing sheets gain the rows; values
+  // already set by the couple are never overwritten.
+  ensureSetting_(settings, CAMERA_OPEN_SETTING, '2027-01-17 18:30');
+  ensureSetting_(settings, ALBUM_REVEAL_SETTING, '2027-01-17 19:00');
   setupGifts_();
   setupWishlist_();
   const rsvpSheet = getSheet_(RSVP_SHEET, RSVP_HEADERS);
@@ -664,6 +670,14 @@ function getSheet_(name, headers) {
   return sheet;
 }
 
+// Adds a Settings row only when its name is absent; a value the couple edited
+// stays untouched on later setup runs.
+function ensureSetting_(sheet, name, value) {
+  const values = sheet.getDataRange().getValues();
+  if (values.some(row => String(row[0] === undefined || row[0] === null ? '' : row[0]).trim() === name)) return;
+  sheet.appendRow([name, value]);
+}
+
 // Prevent spreadsheet formula injection and keep cells tidy.
 function clean_(value, maxLength) {
   let text = String(value === undefined || value === null ? '' : value)
@@ -685,6 +699,37 @@ function json_(payload) {
 function hashCode_(code) {
   const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(code), Utilities.Charset.UTF_8);
   return bytes.map(byte => ((byte + 256) % 256).toString(16).padStart(2, '0')).join('');
+}
+
+// Camera and album times live in Settings, so the couple can move either one
+// without a deploy. Times without an offset are read as Jakarta time (WIB).
+function parseScheduleCell_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    const time = value.getTime();
+    return Number.isFinite(time) ? time : null;
+  }
+  const text = String(value === undefined || value === null ? '' : value).trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second, zone] = match;
+  const wall = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second || 0));
+  if (!zone) return wall - 7 * 3600000;
+  if (zone.toUpperCase() === 'Z') return wall;
+  const sign = zone[0] === '-' ? -1 : 1;
+  const digits = zone.slice(1).replace(':', '');
+  return wall - sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))) * 60000;
+}
+
+function cameraScheduleSnapshot_() {
+  const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
+  const settings = new Map(sheet.getDataRange().getValues().slice(1)
+    .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
+  const open = parseScheduleCell_(settings.get(CAMERA_OPEN_SETTING));
+  const reveal = parseScheduleCell_(settings.get(ALBUM_REVEAL_SETTING));
+  // An incomplete or backwards pair is left out, so the Worker keeps the last
+  // good schedule instead of closing the camera or leaking the album early.
+  if (!open || !reveal || reveal <= open) return null;
+  return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString()};
 }
 
 function validationSnapshot_() {
@@ -755,9 +800,10 @@ function syncInvitationWorker(options) {
   // page from the edge. Saved RSVP answers and wishes stay in the sheet.
   const gifts = readGifts_();
   const wishlist = wishlistSnapshot_();
+  const camera = cameraScheduleSnapshot_();
   const response = UrlFetchApp.fetch(url + '/sync', {
     method:'post', contentType:'application/json', headers:{Authorization:'Bearer ' + secret},
-    payload:JSON.stringify({version,guests,gifts,wishlist}), muteHttpExceptions:true
+    payload:JSON.stringify({version,guests,gifts,wishlist,...(camera ? {camera} : {})}), muteHttpExceptions:true
   });
   const status = response.getResponseCode();
   if (status === 409) return 'A newer guest-list sync is already active.';
@@ -777,7 +823,7 @@ function syncInvitationWorkerOnEdit(e) {
   // onEdit at all.
   if (!e || !e.range) return;
   const sheet = e.range.getSheet().getName();
-  if ([GUESTS_SHEET, GIFTS_SHEET, WISHLIST_SHEET].includes(sheet)) syncInvitationWorker();
+  if ([GUESTS_SHEET, GIFTS_SHEET, WISHLIST_SHEET, SETTINGS_SHEET].includes(sheet)) syncInvitationWorker();
 }
 
 function installInvitationWorkerSync() {

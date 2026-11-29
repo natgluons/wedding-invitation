@@ -13,6 +13,7 @@ function build() {
     Guests: {name: 'Guests'},
     Gifts: {name: 'Gifts'},
     Wishlist: {name: 'Wishlist'},
+    Settings: {name: 'Settings'},
     RSVP: {name: 'RSVP'}
   };
   const context = vm.createContext({
@@ -56,18 +57,31 @@ function build() {
     validationSnapshot_ = () => [{codeHash: 'a'.repeat(64), name: 'Guest', maxGuests: 2, revoked: false}];
     readGifts_ = () => [{id: 'bca', method: 'bca'}];
     wishlistSnapshot_ = () => [{id: 'kettle', name: 'Kettle', claimed: false, claimedByHash: ''}];
+    cameraScheduleSnapshot_ = () => ({openAt: '2027-01-17T11:30:00.000Z', revealAt: '2027-01-17T12:00:00.000Z'});
   `, context);
   const run = expression => vm.runInContext(expression, context);
   return {run, syncs, props, triggers, context};
 }
 
-// Each of the three mirrored sheets triggers a sync.
-for (const sheetName of ['Guests', 'Gifts', 'Wishlist']) {
+// Each of the four mirrored sheets triggers a sync, and both configured times
+// travel with the snapshot.
+for (const sheetName of ['Guests', 'Gifts', 'Wishlist', 'Settings']) {
   const {run, syncs} = build();
   run(`syncInvitationWorkerOnEdit({range:{getSheet:() => ({getName:() => '${sheetName}'})}})`);
   assert.equal(syncs.length, 1, sheetName + ' edits must sync');
   assert.equal(syncs[0].gifts.length, 1, 'gifts ride along');
   assert.equal(syncs[0].wishlist.length, 1, 'the wishlist rides along');
+  assert.deepEqual(syncs[0].camera, {openAt: '2027-01-17T11:30:00.000Z', revealAt: '2027-01-17T12:00:00.000Z'}, 'camera and album times ride along separately');
+}
+
+// Without a usable pair of times the field is omitted, so the Worker keeps the
+// last good schedule instead of receiving a broken one.
+{
+  const {run, syncs} = build();
+  run('cameraScheduleSnapshot_ = () => null');
+  run('syncInvitationWorker({force:true})');
+  assert.equal(syncs.length, 1);
+  assert.equal('camera' in syncs[0], false, 'an incomplete schedule is not sent');
 }
 
 // Other sheets, and a trigger fired without an event, do nothing.
@@ -125,4 +139,4 @@ for (const sheetName of ['RSVP']) {
   assert.equal(props.get('INVITE_WORKER_SYNC_AT'), undefined, 'a failure clears the debounce mark');
 }
 
-console.log('Sync trigger checks passed: all three mirrored sheets sync, other sheets and malformed events are inert, edit bursts collapse, claims and setup always force, and a failure clears its own debounce.');
+console.log('Sync trigger checks passed: all four mirrored sheets sync, camera times ride along, other sheets and malformed events are inert, edit bursts collapse, claims and setup always force, and a failure clears its own debounce.');

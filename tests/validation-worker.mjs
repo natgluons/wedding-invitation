@@ -18,9 +18,13 @@ assert.throws(()=>validateSnapshot({version:1,guests:[{...guests[0],cameraExposu
 const gifts=[{id:'bca',group:'domestic',method:'bca',account:'1234567890',label:'BCA'}];
 const wishlist=[{id:'kettle',name:'Kettle',claimed:true,claimedByHash:await sha256(other)},{id:'mug',name:'Mug',claimed:false,claimedByHash:''}];
 const content={gifts,wishlist};
+const cameraSchedule={openAt:'2027-01-17T11:30:00.000Z',revealAt:'2027-01-17T14:00:00.000Z'};
+assert.throws(()=>validateSnapshot({version:1,guests:[guests[0]],...content,camera:{openAt:cameraSchedule.revealAt,revealAt:cameraSchedule.openAt}}),'album reveal must be after the camera opens');
+assert.throws(()=>validateSnapshot({version:1,guests:[guests[0]],...content,camera:{openAt:'soon',revealAt:cameraSchedule.revealAt}}),'schedule dates must parse');
 assert.throws(()=>validateSnapshot({version:1,guests:[guests[0],guests[0]]}));
 assert.equal((await call('/sync',{version:100,guests,...content})).status,401);
-assert.equal((await call('/sync',{version:100,guests,...content},env.SYNC_SECRET)).status,200);
+assert.equal((await call('/sync',{version:100,guests,...content,camera:{openAt:cameraSchedule.revealAt,revealAt:cameraSchedule.openAt}},env.SYNC_SECRET)).status,400);
+assert.equal((await call('/sync',{version:100,guests,...content,camera:cameraSchedule},env.SYNC_SECRET)).status,200);
 let response=await call('/validate',{code});
 assert.deepEqual(await response.json(),{ok:true,guest:{name:'Guest & Family',maxGuests:4}});
 assert.equal(response.headers.get('Access-Control-Allow-Origin'),'*');
@@ -36,17 +40,21 @@ const inviteBody=await invite.json();
 assert.deepEqual(inviteBody.gifts,gifts,'gifts come back from the mirror unchanged');
 assert.equal(inviteBody.guest.name,'Guest & Family');
 let camera=await call('/camera/state?code='+code);
-const cameraState=await camera.json();assert.equal(cameraState.ok,true);assert.equal(cameraState.confirmed,true);assert.equal(cameraState.exposures,24);assert.equal(cameraState.used,0);assert.equal(cameraState.revealed,false);assert.equal(cameraState.unlocked,false);assert.ok(cameraState.unlockAt);
+const cameraState=await camera.json();assert.equal(cameraState.ok,true);assert.equal(cameraState.confirmed,true);assert.equal(cameraState.exposures,24);assert.equal(cameraState.used,0);assert.equal(cameraState.revealed,false);assert.equal(cameraState.unlocked,false);assert.equal(cameraState.unlockAt,cameraSchedule.openAt,'camera opens at the configured time');assert.equal(cameraState.revealAt,cameraSchedule.revealAt,'album reveal is reported separately');
 assert.equal((await call('/camera/upload',new Uint8Array([1,2,3]))).status,400,'missing invitation code is refused');
 const upload=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([1,2,3])}),env);
 assert.equal(upload.status,423,'camera upload remains locked until the event window');
-Date.now=()=>Date.parse('2027-01-17T19:30:00+07:00');
+Date.now=()=>Date.parse('2027-01-17T18:29:00+07:00');
+await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([1,2,3])}),env)).status,423,'one minute before the configured opening the camera stays shut');
+Date.now=()=>Date.parse('2027-01-17T18:30:00+07:00');
 await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
 const uploadUnlocked=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([1,2,3])}),env);
 assert.equal(uploadUnlocked.status,200,'verified guest can use the confirmed party exposure quota after unlock');
 const uploaded=await uploadUnlocked.json();assert.equal(uploaded.remaining,23);
 const noRsvp=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':other},body:new Uint8Array([2,2,2])}),env);assert.equal(noRsvp.status,403,'camera upload requires confirmed attendance');
 Date.now=()=>Date.parse('2027-01-17T19:30:00+07:00');
+await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
 env.PHOTOS.failPut=true;
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([3,3,3])}),env)).status,503,'R2 failure does not strand a consumed exposure');
 env.PHOTOS.failPut=false;
@@ -62,6 +70,16 @@ camera=await call('/camera/state?code='+code);assert.equal((await camera.json())
 const reveal=await worker.fetch(new Request('https://test.invalid/camera/reveal',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({action:'open'})}),env);
 assert.equal(reveal.status,200);camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).revealed,true);
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([9])}),env)).status,409,'camera closes after album reveal');
+// An explicit close hides the album even after the scheduled time, and
+// automatic mode hands the decision back to the schedule.
+const close=await worker.fetch(new Request('https://test.invalid/camera/reveal',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({action:'close'})}),env);
+assert.equal(close.status,200);
+Date.now=()=>Date.parse('2027-01-17T21:05:00+07:00');
+await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
+assert.equal((await call('/camera/state?code='+code).then(response=>response.json())).revealed,false,'an explicit close outranks the schedule');
+const auto=await worker.fetch(new Request('https://test.invalid/camera/reveal',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({action:'auto'})}),env);
+assert.equal(auto.status,200);
+assert.equal((await call('/camera/state?code='+code).then(response=>response.json())).revealed,true,'automatic mode reveals the album at the configured time without an admin call');
 assert.equal((await call('/camera/photo/'+uploaded.id+'?code=UNKNOWN123')).status,403,'unknown invitations cannot view revealed photos');
 assert.equal((await call('/camera/photo/'+uploaded.id+'?code='+other)).status,403,'revoked invitations cannot view revealed photos');
 await sqlite.prepare('UPDATE guests SET revoked=0 WHERE code_hash=?').run(await sha256(other));
@@ -72,6 +90,9 @@ await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
 await sqlite.prepare('UPDATE guests SET revoked=1 WHERE code_hash=?').run(await sha256(other));
 const pendingGuest=await worker.fetch(new Request('https://test.invalid/camera/photo/'+secondPhoto.id+'?code='+code),env);assert.equal(pendingGuest.status,404,'rejected photos are never guest-visible');
 const ownPhoto=await call('/camera/photo/'+uploaded.id+'?code='+code);assert.equal(ownPhoto.status,200);assert.equal(ownPhoto.headers.get('Content-Type'),'image/jpeg');
+Date.now=()=>Date.parse('2027-01-17T19:30:00+07:00');
+await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
+assert.equal((await call('/camera/state?code='+code).then(response=>response.json())).revealed,false,'before the reveal time the album stays private');
 // The wishlist claim belongs to `other`, so it must not read as `mine` for
 // the guest asking. Revoked invitations are refused outright.
 assert.deepEqual(inviteBody.wishlist.map(item=>item.mine),[false,false],'a claim by another guest is never mine');

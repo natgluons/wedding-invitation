@@ -14,7 +14,7 @@ const cameraMarkup=html.slice(html.indexOf('id="wedding-camera"'),html.indexOf('
 assert.doesNotMatch(cameraMarkup,/camera-photo-stack|assets\/before-prewed/);
 assert.match(html,/Wedding Album/);
 assert.match(html,/Help us remember the moments we might miss/);
-assert.match(html,/camera\.js\?v=20261128-12/);
+assert.match(html,/camera\.js\?v=20261129-1/);
 assert.match(html,/<button id="cameraTakePhoto"/);
 assert.match(cameraMarkup,/camera-icons\.svg#camera/);
 assert.match(html,/styles\.css\?v=pattern-4/);
