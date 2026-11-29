@@ -9,12 +9,17 @@
   const galleryStatus = document.getElementById('cameraGalleryStatus');
   const queue = document.getElementById('cameraQueue');
   const fileInputs = [document.getElementById('cameraInput'), document.getElementById('cameraFileInput')];
+  const captureDialog = document.getElementById('cameraCapture');
+  const preview = document.getElementById('cameraPreview');
+  const captureStatus = document.getElementById('cameraCaptureStatus');
   let exposureLimit = 0;
   let used = 0;
   let confirmed = false;
   let unlocked = false;
   let revealed = false;
   let flushing = false;
+  let stream = null;
+  let facingMode = 'environment';
   let dbPromise;
 
   function db() {
@@ -74,6 +79,7 @@
     usedLabel.textContent = `${used} uploaded`;
     document.querySelectorAll('.camera-actions input, .camera-actions button').forEach(input => { input.disabled = !confirmed || !unlocked || revealed || used >= exposureLimit; });
     fileInputs.forEach(input => { input.disabled = !confirmed || !unlocked || revealed || used >= exposureLimit; });
+    if (!confirmed || !unlocked || revealed || used >= exposureLimit) stopStream();
     gallery.replaceChildren();
     if (!confirmed) setStatus('RSVP “attending” to receive 12 photos per confirmed guest.');
     else if (revealed) setStatus('The camera is closed. Enjoy the wedding album.');
@@ -116,7 +122,59 @@
     if (paused) setStatus('Upload paused. Your photo is safely queued on this device.');
     } finally { flushing = false; }
   }
-  document.getElementById('cameraTakePhoto')?.addEventListener('click',()=>fileInputs[0].click());
+  function stopStream() {
+    if (stream) for (const track of stream.getTracks()) track.stop();
+    stream = null;
+    if (preview) preview.srcObject = null;
+    if (captureDialog?.open) captureDialog.close();
+  }
+  async function startStream() {
+    stopStream();
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode},audio:false});
+    preview.srcObject = stream;
+    try { await preview.play(); } catch {}
+    captureStatus.textContent = '';
+    captureDialog.showModal();
+  }
+  async function openCamera() {
+    if (!confirmed || !unlocked || revealed || used >= exposureLimit) return;
+    // Desktop browsers and older phones get the file picker instead. The
+    // in-page camera needs a secure page and getUserMedia.
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof captureDialog?.showModal !== 'function') {
+      fileInputs[0].click(); return;
+    }
+    try { await startStream(); }
+    catch {
+      captureStatus.textContent = '';
+      setStatus('Camera unavailable. Choose a photo instead.');
+      fileInputs[0].click();
+    }
+  }
+  async function capturePhoto() {
+    if (!stream) return;
+    const track = stream.getVideoTracks()[0];
+    const settings = track?.getSettings?.() || {};
+    const width = settings.width || preview.videoWidth || 1280;
+    const height = settings.height || preview.videoHeight || 720;
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    canvas.getContext('2d').drawImage(preview, 0, 0, width, height);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    stopStream();
+    if (!blob) { setStatus('Could not capture that frame. Try again.'); return; }
+    await queueFile(new File([blob], `wedding-${Date.now()}.jpg`, {type:'image/jpeg'}));
+  }
+  async function switchCamera() {
+    facingMode = facingMode === 'environment' ? 'user' : 'environment';
+    try { await startStream(); }
+    catch { stopStream(); setStatus('Could not switch camera. Choose a photo instead.'); }
+  }
+  document.getElementById('cameraTakePhoto')?.addEventListener('click', openCamera);
+  document.getElementById('cameraShutter')?.addEventListener('click', capturePhoto);
+  document.getElementById('cameraSwitch')?.addEventListener('click', switchCamera);
+  document.getElementById('cameraCancel')?.addEventListener('click', stopStream);
+  captureDialog?.addEventListener('close', stopStream);
+  document.addEventListener?.('visibilitychange', () => { if (document.hidden) stopStream(); });
   document.getElementById('cameraChoosePhoto')?.addEventListener('click',()=>fileInputs[1].click());
   document.querySelectorAll('#cameraInput,#cameraFileInput').forEach(input=>input.addEventListener('click',event=>{if(input.disabled)event.preventDefault();}));
   for (const input of fileInputs) input.addEventListener('change',()=>{for(const file of input.files)queueFile(file);input.value='';});

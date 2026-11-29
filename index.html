@@ -22,13 +22,13 @@
   </style>
   <script>document.documentElement.classList.add('assets-loading'); window.assetLoadTimeout = setTimeout(function () { document.documentElement.classList.remove('assets-loading'); }, 25000);</script>
   <link rel="preload" as="image" href="assets/before-prewed/20261120_214446078.jpg" />
-  <link rel="stylesheet" href="styles.css?v=pattern-4" />
+  <link rel="stylesheet" href="styles.css?v=pattern-5" />
   <link rel="stylesheet" href="desktop.css?v=pattern-2" media="(min-width: 960px)" />
   <link rel="stylesheet" href="vowfable-outro.css?v=20261120-before-prewed-1" />
   <script defer src="config.js?v=20261114-matrimony-time-44"></script>
   <script defer src="main.js?v=pattern-2"></script>
   <script defer src="vowfable-outro.js?v=20261115-vowfable-4"></script>
-  <script defer src="camera.js?v=20261129-1"></script>
+  <script defer src="camera.js?v=20261129-2"></script>
 </head>
 <body>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P5433RT2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -293,6 +293,16 @@
           </div>
           <p id="cameraStatus" class="camera-status" role="status" aria-live="polite" hidden></p>
           <div id="cameraQueue" class="camera-queue" aria-live="polite"></div>
+          <dialog id="cameraCapture" class="camera-capture" aria-labelledby="cameraCaptureTitle">
+            <h3 id="cameraCaptureTitle" class="camera-capture-title">Take a photo</h3>
+            <video id="cameraPreview" playsinline autoplay muted></video>
+            <p id="cameraCaptureStatus" class="camera-capture-status" role="status" aria-live="polite"></p>
+            <div class="camera-capture-actions">
+              <button id="cameraShutter" class="camera-primary" type="button">Capture</button>
+              <button id="cameraSwitch" class="camera-secondary" type="button">Switch camera</button>
+              <button id="cameraCancel" class="camera-secondary" type="button">Cancel</button>
+            </div>
+          </dialog>
           <section class="camera-gallery" id="cameraAlbum" aria-labelledby="camera-gallery-title">
             <h3 id="camera-gallery-title"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#book-image"/></svg> Wedding Album</h3>
             <p id="cameraGalleryStatus">Available during the celebration.</p>

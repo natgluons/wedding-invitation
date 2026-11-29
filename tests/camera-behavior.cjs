@@ -3,10 +3,24 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 const source = fs.readFileSync('camera.js', 'utf8');
 
-async function camera(data, records = [], uploadStatus = 200) {
+function makeElement(tag = 'div') {
+  return {
+    tag, hidden:true, dataset:{}, files:[], listeners:{}, children:[], open:false, srcObject:null,
+    addEventListener(type, listener) { this.listeners[type] = listener; },
+    dispatch(type, event = {}) { return this.listeners[type]?.(event); },
+    click() { this.dispatch('click', {preventDefault(){}}); },
+    replaceChildren() { this.children = []; },
+    append(child) { this.children.push(child); },
+    setAttribute() {},
+    showModal() { this.open = true; },
+    close() { this.open = false; }
+  };
+}
+
+async function camera(data, records = [], uploadStatus = 200, options = {}) {
   const elements = new Map();
   const element = id => {
-    if (!elements.has(id)) elements.set(id, {hidden:true, dataset:{}, files:[], addEventListener(){}, replaceChildren(){}, append(){}, setAttribute(){}});
+    if (!elements.has(id)) elements.set(id, makeElement());
     return elements.get(id);
   };
   const uploads = [];
@@ -19,19 +33,28 @@ async function camera(data, records = [], uploadStatus = 200) {
     queueMicrotask(() => transaction.oncomplete());
     return transaction;
   }};
+  const tracks = [{stopped:false, stop(){this.stopped = true;}, getSettings:() => ({width:640,height:480})}];
+  const navigator = {onLine:true};
+  if (options.media) navigator.mediaDevices = {getUserMedia:async () => ({getTracks:() => tracks, getVideoTracks:() => tracks})};
   vm.runInNewContext(source, {
-    window:{WEDDING_CONFIG:{cameraEndpoint:'https://camera.invalid'}},
-    location:{search:'?code=TESTCODE123'}, URLSearchParams, URL, Intl, Date,
-    navigator:{onLine:true}, addEventListener(){},
-    document:{getElementById:element, querySelectorAll:() => [], createElement:() => element(Symbol())},
+    window:{WEDDING_CONFIG:{cameraEndpoint:'https://camera.invalid'}, isSecureContext:options.secure !== false},
+    location:{search:'?code=TESTCODE123'}, URLSearchParams, URL, Intl, Date, Blob, File,
+    navigator, addEventListener(){},
+    document:{
+      getElementById:element, querySelectorAll:() => [], hidden:false, addEventListener(){},
+      createElement(tag) {
+        if (tag === 'canvas') return {width:0,height:0,getContext:() => ({drawImage(){}}),toBlob(resolve){resolve(new Blob(['frame'],{type:'image/jpeg'}));}};
+        return makeElement(tag);
+      }
+    },
     indexedDB:{open(){const request={result:database};queueMicrotask(() => request.onsuccess());return request;}},
-    fetch:async (url, options) => {
-      if (url.endsWith('/upload')) { uploads.push(options); return {ok:uploadStatus===200,status:uploadStatus,json:async () => ({used:1,error:'Camera closed'})}; }
+    fetch:async (url, request) => {
+      if (url.endsWith('/upload')) { uploads.push(request); return {ok:uploadStatus===200,status:uploadStatus,json:async () => ({used:1,error:'Camera closed'})}; }
       return {ok:true,json:async () => ({ok:true,exposures:12,used:0,confirmed:true,unlocked:false,revealed:false,unlockAt:'2027-01-17T11:30:00Z',revealAt:'2027-01-17T14:00:00Z',photos:[],...data})};
     }
   });
   for (let i=0;i<12;i++) await new Promise(setImmediate);
-  return {element, uploads, records};
+  return {element, uploads, records, tracks};
 }
 
 (async () => {
@@ -61,5 +84,45 @@ async function camera(data, records = [], uploadStatus = 200) {
   result = await camera({unlocked:true},[{id:1,code:'TESTCODE123',blob:new Blob(['photo']),type:'image/jpeg'}],409);
   assert.equal(result.records.length,1,'server rejection must not discard a photo');
   assert.match(result.element('cameraStatus').textContent,/safely queued/);
-  console.log('Camera behavior passed: RSVP, locked, live, reveal, queue ownership and rejection retention.');
+
+  // Without getUserMedia the button keeps the native picker/camera fallback.
+  result = await camera({unlocked:true});
+  let pickerOpened = false;
+  result.element('cameraInput').click = () => { pickerOpened = true; };
+  result.element('cameraTakePhoto').click();
+  await new Promise(setImmediate);
+  assert.equal(pickerOpened,true,'a browser without getUserMedia opens the file input');
+  assert.equal(result.element('cameraCapture').open,false);
+
+  // An insecure page also falls back, because the browser refuses the stream.
+  result = await camera({unlocked:true},[],200,{media:true,secure:false});
+  pickerOpened = false;
+  result.element('cameraInput').click = () => { pickerOpened = true; };
+  result.element('cameraTakePhoto').click();
+  await new Promise(setImmediate);
+  assert.equal(pickerOpened,true,'an insecure page opens the file input');
+
+  // The in-page camera opens a live preview, captures a JPEG and stops the stream.
+  result = await camera({unlocked:true},[],200,{media:true});
+  result.element('cameraTakePhoto').click();
+  await new Promise(setImmediate);
+  assert.equal(result.element('cameraCapture').open,true,'the live camera dialog opens');
+  assert.ok(result.element('cameraPreview').srcObject,'the preview is bound to the stream');
+  result.element('cameraShutter').click();
+  for (let i=0;i<8;i++) await new Promise(setImmediate);
+  assert.equal(result.element('cameraCapture').open,false,'capturing closes the live view');
+  assert.equal(result.tracks[0].stopped,true,'the camera is released after capture');
+  assert.equal(result.uploads.length,1,'the captured frame uploads through the normal queue');
+  assert.equal(result.uploads[0].headers['Content-Type'],'image/jpeg');
+
+  // Cancel releases the camera without queueing anything.
+  result = await camera({unlocked:true},[],200,{media:true});
+  result.element('cameraTakePhoto').click();
+  await new Promise(setImmediate);
+  result.element('cameraCancel').click();
+  assert.equal(result.element('cameraCapture').open,false);
+  assert.equal(result.tracks[0].stopped,true,'cancel releases the camera');
+  assert.equal(result.uploads.length,0);
+
+  console.log('Camera behavior passed: RSVP, locked, live, reveal, queue ownership, rejection retention, live camera capture and file-picker fallback.');
 })().catch(error => { console.error(error); process.exitCode=1; });
