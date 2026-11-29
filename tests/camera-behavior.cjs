@@ -85,6 +85,11 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.equal(result.records.length,1,'server rejection must not discard a photo');
   assert.match(result.element('cameraStatus').textContent,/safely queued/);
 
+  result = await camera({unlocked:true,photos:[{id:'p1'}]});
+  assert.equal(result.element('cameraGallery').children.length,1,'the uploader sees their own photo before reveal');
+  result = await camera({unlocked:true,revealed:true,photos:[{id:'p1'},{id:'p2'}]});
+  assert.equal(result.element('cameraGallery').children.length,2,'the revealed album shows every approved photo');
+
   // Without getUserMedia the button keeps the native picker/camera fallback.
   result = await camera({unlocked:true});
   let pickerOpened = false;
@@ -124,5 +129,5 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.equal(result.tracks[0].stopped,true,'cancel releases the camera');
   assert.equal(result.uploads.length,0);
 
-  console.log('Camera behavior passed: RSVP, locked, live, reveal, queue ownership, rejection retention, live camera capture and file-picker fallback.');
+  console.log('Camera behavior passed: RSVP, locked, live, reveal, own-photo visibility, queue ownership, rejection retention, live camera capture and file-picker fallback.');
 })().catch(error => { console.error(error); process.exitCode=1; });

@@ -67,6 +67,10 @@ const pendingAdminBeforeReveal=await worker.fetch(new Request('https://test.inva
 const moderate=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({id:uploaded.id,action:'approve'})}),env);assert.equal(moderate.status,200);
 const reject=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({id:secondPhoto.id,action:'reject'})}),env);assert.equal(reject.status,200);assert.equal(env.PHOTOS.objects.has(await sha256(code)+'/'+secondPhoto.id),false,'rejection also deletes the private image object');
 camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).used,1,'rejection frees the rejected exposure');
+assert.ok((await call('/camera/state?code='+code).then(response=>response.json())).photos.some(photo=>photo.id===uploaded.id),'the uploader sees their own photo in the album before reveal');
+await sqlite.prepare('UPDATE guests SET revoked=0 WHERE code_hash=?').run(await sha256(other));
+assert.equal((await call('/camera/state?code='+other).then(response=>response.json())).photos.length,0,'another guest sees no photos before reveal');
+await sqlite.prepare('UPDATE guests SET revoked=1 WHERE code_hash=?').run(await sha256(other));
 const reveal=await worker.fetch(new Request('https://test.invalid/camera/reveal',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({action:'open'})}),env);
 assert.equal(reveal.status,200);camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).revealed,true);
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([9])}),env)).status,409,'camera closes after album reveal');
@@ -116,5 +120,5 @@ sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now()-901000);
 assert.equal((await call('/validate',{code})).status,503,'stale mirror must fall back to sheet validation');
 assert.equal((await call('/sync',{version:102,guests:[],...content},env.SYNC_SECRET)).status,200);
 assert.equal((await call('/validate',{code})).status,403,'an intentionally empty synced list rejects codes');
-console.log('Worker checks passed: initialization, authorized atomic sync, hashes, code validation, revocation, deletion, stale sync protection and CORS.');
+console.log('Worker checks passed: initialization, authorized atomic sync, hashes, code validation, revocation, deletion, stale sync protection, own-photo album visibility across reveal, separate camera schedule times, and CORS.');
 sqlite.close();
