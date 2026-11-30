@@ -64,8 +64,9 @@ export default {
     if(request.method==='OPTIONS') return new Response(null,{status:204,headers});
     try {
       if(path==='/health' && request.method==='GET') {
-        const state=await env.DB.prepare('SELECT synced_at FROM sync_state WHERE id=1').first();
-        return reply({ok:true,ready:Boolean(state),syncedAt:state?new Date(state.synced_at).toISOString():null});
+        const state=await env.DB.prepare('SELECT synced_at,source_version FROM sync_state WHERE id=1').first();
+        const schedule=await cameraSchedule(env);
+        return reply({ok:true,ready:Boolean(state),syncedAt:state?new Date(state.synced_at).toISOString():null,sourceVersion:state?state.source_version:null,unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString()});
       }
       if(path==='/camera/state'&&request.method==='GET'){
         const code=new URL(request.url).searchParams.get('code');

@@ -7,8 +7,25 @@ const vm = require('node:vm');
 
 const plain = value => (value === null ? null : JSON.parse(JSON.stringify(value)));
 
+// Settings values are read from the populated box only. A stray edit far down
+// the tab makes getDataRange() return thousands of empty rows, which is what
+// made every sync fail after the couple touched a cell in row 13.
+function settingsSheet(rows) {
+  return {
+    getLastRow: () => rows.reduce((last, values, index) => (values.some(value => value !== '') ? index + 1 : last), 0),
+    getLastColumn: () => Math.max(...rows.map(values => values.length), 1),
+    getRange: (row, column, height = 1, width = 1) => ({
+      getValues: () => Array.from({length: height}, (_, offset) => {
+        const source = rows[row - 1 + offset] || [];
+        return Array.from({length: width}, (_, columnOffset) => source[column - 1 + columnOffset] ?? '');
+      }),
+      getValue: () => (rows[row - 1] || [])[column - 1] ?? ''
+    })
+  };
+}
+
 function load(rows) {
-  const sheet = {getDataRange: () => ({getValues: () => rows})};
+  const sheet = settingsSheet(rows);
   const context = vm.createContext({
     Utilities: {computeDigest: () => [], DigestAlgorithm: {SHA_256: 'sha'}, Charset: {UTF_8: 'utf8'}},
     SpreadsheetApp: {openById: () => ({})},
@@ -83,4 +100,18 @@ for (const [label, rows] of [
   assert.equal(load(rows)('cameraScheduleSnapshot_()'), null, label + ' must not send a schedule');
 }
 
-console.log('Camera schedule checks passed: Settings parsing, Jakarta default for bare dates and times, explicit offsets, date cells, same-day times, and refusal of unusable pairs.');
+// A tab someone touched in row 2000 must still be readable: only the cells that
+// hold data are read, so the range cannot exceed the sheet limits.
+{
+  const rows = [['Setting', 'Value'], ['Camera opens at', '2027-01-17 18:30'], ['Album reveal at', '2027-01-17 21:00']];
+  const sparse = settingsSheet(rows);
+  sparse.getLastRow = () => 5000000;
+  const context = vm.createContext({PropertiesService: {getScriptProperties: () => ({})}});
+  vm.runInContext(fs.readFileSync('rsvp-backend/Code.gs', 'utf8'), context);
+  vm.runInContext('getSheet_ = () => __settings;', context);
+  context.__settings = sparse;
+  const read = vm.runInContext('rows_(__settings)', context);
+  assert.equal(read.length, 3, 'only populated rows are read, even when the sheet advertises millions');
+}
+
+console.log('Camera schedule checks passed: Settings parsing, Jakarta default for bare dates and times, explicit offsets, date cells, same-day times, populated-row reads, and refusal of unusable pairs.');

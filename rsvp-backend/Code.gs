@@ -67,10 +67,10 @@ function setup() {
   ensureSetting_(settings, ALBUM_REVEAL_SETTING, '2027-01-17 19:00');
   // Timed values must survive a date-only cell: format those rows as plain text
   // so `19:00` is not silently dropped and read back as midnight.
-  for (const row of settings.getDataRange().getValues()) {
-    if (![CAMERA_OPEN_SETTING, ALBUM_REVEAL_SETTING].includes(String(row[0] === undefined || row[0] === null ? '' : row[0]).trim())) continue;
-    settings.getRange(settings.getDataRange().getValues().indexOf(row) + 1, 2).setNumberFormat('@');
-  }
+  rows_(settings).forEach((row, index) => {
+    if (![CAMERA_OPEN_SETTING, ALBUM_REVEAL_SETTING].includes(String(row[0] === undefined || row[0] === null ? '' : row[0]).trim())) return;
+    settings.getRange(index + 1, 2).setNumberFormat('@');
+  });
   setupGifts_();
   setupWishlist_();
   const rsvpSheet = getSheet_(RSVP_SHEET, RSVP_HEADERS);
@@ -677,10 +677,36 @@ function getSheet_(name, headers) {
   return sheet;
 }
 
+// Rows of a named-column tab, keeping the same values getDataRange() would
+// return. Reading only the populated boxes matters: getDataRange() stretches to
+// whatever cell was touched last, which on Settings can be thousands of empty
+// rows and makes the read fail before any sync is attempted.
+function rows_(sheet) {
+  let width = 1;
+  for (let row = 1; row <= 2; row++) {
+    for (let column = Math.min(sheet.getLastColumn(), 20); column >= 1; column--) {
+      if (sheet.getRange(row, column).getValue() !== '') { width = Math.max(width, column); break; }
+    }
+  }
+  // A tab someone touched far down reports a huge last row. Read a bounded
+  // block and stop at its last populated row instead of asking Apps Script for
+  // a range it will reject.
+  const height = Math.max(sheet.getLastRow(), 1);
+  const probe = Math.min(height, 200);
+  const values = sheet.getRange(1, 1, probe, width).getValues();
+  let last = 0;
+  values.forEach((row, index) => { if (row.some(value => value !== '')) last = index + 1; });
+  if (!last) return values.slice(0, 1);
+  const rows = values.slice(0, last);
+  const extra = height > probe ? sheet.getRange(probe + 1, 1, height - probe, width).getValues() : [];
+  extra.forEach((row, index) => { if (row.some(value => value !== '')) rows[index + probe] = row; });
+  return rows;
+}
+
 // Adds a Settings row only when its name is absent; a value the couple edited
 // stays untouched on later setup runs.
 function ensureSetting_(sheet, name, value) {
-  const values = sheet.getDataRange().getValues();
+  const values = rows_(sheet);
   if (values.some(row => String(row[0] === undefined || row[0] === null ? '' : row[0]).trim() === name)) return;
   sheet.appendRow([name, value]);
 }
@@ -746,7 +772,7 @@ function scheduleTime_(value) {
 
 function cameraScheduleSnapshot_() {
   const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
-  const settings = new Map(sheet.getDataRange().getValues().slice(1)
+  const settings = new Map(rows_(sheet).slice(1)
     .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
   const open = scheduleTime_(settings.get(CAMERA_OPEN_SETTING));
   const reveal = scheduleTime_(settings.get(ALBUM_REVEAL_SETTING));
@@ -806,7 +832,23 @@ function wishlistSnapshot_() {
 }
 
 function syncInvitationWorker(options) {
-  const force = Boolean(options && options.force);
+  return syncSnapshot_(options);
+}
+
+// Prints what the sheet holds and sends one snapshot. Run this from the
+// Apps Script editor when a Settings edit does not reach the site: the log
+// shows the camera values as the script read them, then the Worker's answer.
+function diagnoseInvitationSync() {
+  const schedule = cameraScheduleSnapshot_();
+  const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
+  const settings = rows_(sheet).slice(0, 6).map(row => String(row[0]) + ' = ' + String(row[1]));
+  console.log('Settings rows: ' + JSON.stringify(settings));
+  console.log('Camera schedule sent: ' + JSON.stringify(schedule));
+  console.log('Result: ' + syncSnapshot_({force:true}));
+}
+
+function syncSnapshot_(syncOptions) {
+  const force = Boolean(syncOptions && syncOptions.force);
   const properties = PropertiesService.getScriptProperties();
   const url = String(properties.getProperty('INVITE_WORKER_URL') || '').replace(/\/$/, '');
   const secret = properties.getProperty('INVITE_WORKER_SYNC_SECRET');
@@ -841,7 +883,7 @@ function syncInvitationWorker(options) {
     throw new Error('Worker sync failed (HTTP ' + status + ').');
   }
   properties.setProperty('INVITE_WORKER_LAST_SYNC', new Date().toISOString());
-  return 'Synced ' + guests.length + ' invitation records.';
+  return 'Synced ' + guests.length + ' invitation records; camera schedule ' + (camera ? camera.openAt + ' to ' + camera.revealAt : 'not sent (unreadable or backwards Settings rows)') + '.';
 }
 
 // Installable onEdit, which unlike the simple trigger can call external URLs.

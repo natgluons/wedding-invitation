@@ -11,6 +11,7 @@ const code='TESTCODE123',other='OTHER12345';
 const realNow=Date.now;
 Date.now=()=>Date.parse('2026-11-28T12:00:00+07:00');
 assert.equal((await call('/health')).status,200);
+assert.equal((await call('/health').then(response=>response.json())).unlockAt,'2027-01-17T11:30:00.000Z','health reports the active camera time before any schedule arrives');
 assert.equal((await call('/validate',{code})).status,503,'unseeded database must be unavailable, not invalid');
 assert.equal((await call('/validate',{code:'short'})).status,400);
 const guests=[{codeHash:await sha256(code),name:'Guest & Family',maxGuests:4,cameraExposures:24,revoked:false},{codeHash:await sha256(other),name:'Revoked',maxGuests:2,cameraExposures:0,revoked:true}];
@@ -104,6 +105,7 @@ assert.equal((await call('/invite?code='+other)).status,403,'a revoked invitatio
 assert.equal((await call('/invite?code=UNKNOWN123')).status,403);
 assert.equal((await call('/sync',{version:99,guests:[],...content},env.SYNC_SECRET)).status,409);
 assert.equal((await call('/validate',{code})).status,200,'stale push cannot wipe newer data');
+assert.deepEqual((await call('/health').then(response=>response.json())).unlockAt,cameraSchedule.openAt,'health exposes the schedule the Worker is actually using');
 await sqlite.prepare('UPDATE guests SET camera_exposures=1 WHERE code_hash=?').run(await sha256(code));
 const quotaUpload=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([7,8,9])}),env);assert.equal(quotaUpload.status,409,'the database independently prevents over-quota uploads');
 await sqlite.prepare('DELETE FROM camera_photos WHERE code_hash=?').run(await sha256(code));
