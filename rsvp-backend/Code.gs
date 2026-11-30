@@ -64,6 +64,12 @@ function setup() {
   // already set by the couple are never overwritten.
   ensureSetting_(settings, CAMERA_OPEN_SETTING, '2027-01-17 18:30');
   ensureSetting_(settings, ALBUM_REVEAL_SETTING, '2027-01-17 19:00');
+  // Timed values must survive a date-only cell: format those rows as plain text
+  // so `19:00` is not silently dropped and read back as midnight.
+  for (const row of settings.getDataRange().getValues()) {
+    if (![CAMERA_OPEN_SETTING, ALBUM_REVEAL_SETTING].includes(String(row[0] === undefined || row[0] === null ? '' : row[0]).trim())) continue;
+    settings.getRange(settings.getDataRange().getValues().indexOf(row) + 1, 2).setNumberFormat('@');
+  }
   setupGifts_();
   setupWishlist_();
   const rsvpSheet = getSheet_(RSVP_SHEET, RSVP_HEADERS);
@@ -702,13 +708,21 @@ function hashCode_(code) {
 }
 
 // Camera and album times live in Settings, so the couple can move either one
-// without a deploy. Times without an offset are read as Jakarta time (WIB).
+// without a deploy. A specific `YYYY-MM-DD HH:MM` is Jakarta time (WIB) unless
+// it carries an offset. A bare date comes from a Google Sheets date cell with
+// no time part; Sheets hands those over at the spreadsheet's own midnight, so
+// it is read as that calendar day, 00:00 WIB.
 function parseScheduleCell_(value) {
   if (Object.prototype.toString.call(value) === '[object Date]') {
     const time = value.getTime();
     return Number.isFinite(time) ? time : null;
   }
   const text = String(value === undefined || value === null ? '' : value).trim();
+  const dateOnly = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    const [, year, month, day] = dateOnly;
+    return Date.UTC(Number(year), Number(month) - 1, Number(day)) - 7 * 3600000;
+  }
   const match = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
   if (!match) return null;
   const [, year, month, day, hour, minute, second, zone] = match;
@@ -720,12 +734,21 @@ function parseScheduleCell_(value) {
   return wall - sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))) * 60000;
 }
 
+// A bare date is a calendar day, so it is read from the cell's own date fields
+// instead of its instant, which depends on the script's and sheet's timezone.
+function scheduleTime_(value) {
+  if (Object.prototype.toString.call(value) !== '[object Date]') return parseScheduleCell_(value);
+  const time = value.getTime();
+  if (!Number.isFinite(time)) return null;
+  return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()) - 7 * 3600000;
+}
+
 function cameraScheduleSnapshot_() {
   const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
   const settings = new Map(sheet.getDataRange().getValues().slice(1)
     .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
-  const open = parseScheduleCell_(settings.get(CAMERA_OPEN_SETTING));
-  const reveal = parseScheduleCell_(settings.get(ALBUM_REVEAL_SETTING));
+  const open = scheduleTime_(settings.get(CAMERA_OPEN_SETTING));
+  const reveal = scheduleTime_(settings.get(ALBUM_REVEAL_SETTING));
   // An incomplete or backwards pair is left out, so the Worker keeps the last
   // good schedule instead of closing the camera or leaking the album early.
   if (!open || !reveal || reveal <= open) return null;

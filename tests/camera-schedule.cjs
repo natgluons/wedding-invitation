@@ -40,16 +40,38 @@ assert.deepEqual(plain(load([
   revealAt: '2027-01-17T14:00:00.000Z'
 }, 'an explicit offset is respected');
 
-const dateOpen = new Date('2027-01-17T11:30:00.000Z');
-const dateReveal = new Date('2027-01-17T14:00:00.000Z');
+// A cell formatted as a date but entered without a time arrives at midnight in
+// the script's or spreadsheet's own zone, which is what the couple saw when
+// `11/30/2026` was read as New York midnight. A bare date must mean 00:00 WIB.
 assert.deepEqual(plain(load([
   ['Setting', 'Value'],
-  ['Camera opens at', dateOpen],
-  ['Album reveal at', dateReveal]
+  ['Camera opens at', new Date('2026-11-30T05:00:00.000Z')],
+  ['Album reveal at', new Date('2026-11-30T05:00:00.000Z')]
+])('cameraScheduleSnapshot_()')), null, 'equal date cells are refused');
+assert.deepEqual(plain(load([
+  ['Setting', 'Value'],
+  ['Camera opens at', new Date('2026-11-30T05:00:00.000Z')],
+  ['Album reveal at', new Date('2026-12-01T05:00:00.000Z')]
 ])('cameraScheduleSnapshot_()')), {
-  openAt: '2027-01-17T11:30:00.000Z',
-  revealAt: '2027-01-17T14:00:00.000Z'
-}, 'real date cells are accepted');
+  openAt: '2026-11-29T17:00:00.000Z',
+  revealAt: '2026-11-30T17:00:00.000Z'
+}, 'bare date cells mean midnight Jakarta, not the script timezone');
+assert.deepEqual(plain(load([
+  ['Setting', 'Value'],
+  ['Camera opens at', '2026-11-30'],
+  ['Album reveal at', '2026-12-01']
+])('cameraScheduleSnapshot_()')), {
+  openAt: '2026-11-29T17:00:00.000Z',
+  revealAt: '2026-11-30T17:00:00.000Z'
+}, 'a bare date string is midnight Jakarta');
+assert.deepEqual(plain(load([
+  ['Setting', 'Value'],
+  ['Camera opens at', '2026-11-30 19:00'],
+  ['Album reveal at', '2026-11-30 21:00']
+])('cameraScheduleSnapshot_()')), {
+  openAt: '2026-11-30T12:00:00.000Z',
+  revealAt: '2026-11-30T14:00:00.000Z'
+}, 'a time on the same day is allowed, so the album can open later that evening');
 
 for (const [label, rows] of [
   ['missing rows', [['Setting', 'Value'], ['Invitation URL', 'https://example.test/']]],
@@ -61,4 +83,4 @@ for (const [label, rows] of [
   assert.equal(load(rows)('cameraScheduleSnapshot_()'), null, label + ' must not send a schedule');
 }
 
-console.log('Camera schedule checks passed: Settings parsing, Jakarta default, explicit offsets, date cells, and refusal of unusable pairs.');
+console.log('Camera schedule checks passed: Settings parsing, Jakarta default for bare dates and times, explicit offsets, date cells, same-day times, and refusal of unusable pairs.');
