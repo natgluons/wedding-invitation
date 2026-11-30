@@ -93,7 +93,7 @@ for (const sheetName of ['RSVP']) {
 }
 {
   const {run, syncs} = build();
-  assert.match(run('syncInvitationWorkerOnEdit({})'), /^Synced 1 invitation records; camera schedule 2027-01-17T11:30:00\.000Z to 2027-01-17T12:00:00\.000Z\.$/);
+  assert.match(run('syncInvitationWorkerOnEdit({})'), /^Synced 1 invitation records; camera opens 2027-01-17T11:30:00\.000Z, album reveals 2027-01-17T12:00:00\.000Z, camera close not set \(keeps the default\)\.$/);
   assert.equal(syncs.length, 1, 'a manual run pushes so the editor shows a result');
   // A second manual run is debounced, so re-running after a small edit is not
   // wasted; the timer and the next real edit still push.

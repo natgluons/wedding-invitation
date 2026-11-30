@@ -20,6 +20,7 @@
       "nav.couple": "Couple",
       "nav.details": "Details",
       "nav.story": "Story",
+      "nav.album": "Album",
       "nav.rsvp": "RSVP",
       "nav.gift": "Gift",
       "nav.wishes": "Wishes",
@@ -226,6 +227,7 @@
       "nav.couple": "Pasangan",
       "nav.details": "Detail",
       "nav.story": "Kisah",
+      "nav.album": "Album",
       "nav.rsvp": "RSVP",
       "nav.gift": "Hadiah",
       "nav.wishes": "Ucapan",
@@ -1992,17 +1994,43 @@
     });
   });
 
+  // A photo shows a warm placeholder and fades in when it arrives, so a slow
+  // connection gets the layout instead of alt text or a broken-image icon. The
+  // class is added here, so a page with a broken script still shows its images.
+  function watchPhoto(host, image) {
+    if (!host || !image) return;
+    host.classList.add('skeleton');
+    const loaded = () => host.classList.add('is-loaded');
+    // A failed photo stays a neutral placeholder; the alt text and the broken
+    // icon are never shown.
+    const failed = () => host.classList.add('is-failed');
+    if (image.complete) { (image.naturalWidth ? loaded : failed)(); return; }
+    image.addEventListener('load', loaded, {once: true});
+    image.addEventListener('error', failed, {once: true});
+  }
+  document.querySelectorAll('.archive-carousel li').forEach(item => watchPhoto(item, item.querySelector('img')));
+  document.querySelectorAll('.archive-grid a').forEach(link => watchPhoto(link, link.querySelector('img')));
+  const interlude = document.querySelector('.portrait-interlude');
+  if (interlude) watchPhoto(interlude, interlude.querySelector('img'));
+  const closingPhoto = document.querySelector('.closing.closing-photo');
+  if (closingPhoto) watchPhoto(closingPhoto, closingPhoto.querySelector('img'));
+
   const archiveViewer = document.querySelector('.archive-viewer');
   const fullPhoto = archiveViewer.querySelector('img');
   document.querySelectorAll('.archive-grid a').forEach(link => {
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !archiveViewer.showModal) return;
       event.preventDefault();
+      // The viewer gets its own placeholder so the dialog never opens onto an
+      // empty frame while the full-size photo downloads.
+      fullPhoto.classList.remove('is-loaded');
+      fullPhoto.classList.add('skeleton');
       fullPhoto.src = link.href;
       fullPhoto.alt = link.querySelector('img').alt;
       archiveViewer.showModal();
     });
   });
+  fullPhoto.addEventListener('load', () => fullPhoto.classList.add('is-loaded'), {once: true});
   archiveViewer.addEventListener('click', event => {
     if (event.target === archiveViewer) archiveViewer.close();
   });

@@ -68,14 +68,28 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.equal(result.element('cameraStatus').hidden,true,'normal locked state has one notice, not duplicate copy');
   assert.equal(result.element('cameraLockTitle').textContent,'Camera opens\nJan 17, 2027 at 6:30 PM');
   assert.match(result.element('cameraGalleryStatus').textContent,/^Album opens Jan 17, 2027 at 9:00 PM$/,'the album shows its own configured time');
-  assert.equal(result.element('cameraLockNote').hidden,true,'a non-30-minute gap drops the fixed explanation');
+  assert.match(result.element('cameraLockNote').textContent,/Photos stay private until the album opens Jan 17, 2027 at 9:00 PM WIB/,'a locked guest is told when the album appears');
+  assert.equal(result.element('cameraLockNote').hidden,false,'the album time is always explained');
   result = await camera({revealAt:'2027-01-17T12:00:00Z'});
-  assert.equal(result.element('cameraLockNote').textContent,'(30 minutes before the celebration)');
-  assert.equal(result.element('cameraLockNote').hidden,false);
+  assert.match(result.element('cameraLockNote').textContent,/album opens Jan 17, 2027 at 7:00 PM/,'the note follows the configured album time, not a fixed gap');
   result = await camera({unlocked:true});
   assert.equal(result.element('cameraActions').hidden,false);
-  result = await camera({unlocked:true,revealed:true});
-  assert.equal(result.element('cameraActions').hidden,true);
+  // Revealing the album no longer takes the shutter away: the couple shows the
+  // album mid-evening and guests keep adding photos until the close time.
+  result = await camera({unlocked:true,revealed:true,closeAt:'2027-01-17T15:00:00Z'});
+  assert.equal(result.element('cameraActions').hidden,false,'the camera stays usable after the album reveals');
+  assert.match(result.element('cameraStatus').textContent,/Keep adding your moments/);
+  result = await camera({unlocked:true,revealed:true,closed:true,closeAt:'2027-01-17T15:00:00Z'});
+  assert.equal(result.element('cameraActions').hidden,true,'the camera closes at its own time');
+  assert.match(result.element('cameraStatus').textContent,/camera is closed/);
+  assert.equal(result.element('cameraStatus').hidden,false,'a closed camera explains itself');
+  result = await camera({unlocked:true,closed:true,revealed:false,closeAt:'2027-01-17T15:00:00Z'});
+  assert.match(result.element('cameraStatus').textContent,/album opens/i,'closing before the reveal still points at the album time');
+  assert.equal(result.element('cameraExposureCount').textContent,'Camera closed');
+  // Up to the reveal time itself the camera remains closed in the album sense
+  // but the shutter is available; only the separate close time shuts it.
+  result = await camera({unlocked:true,revealed:true,closeAt:'2099-01-17T15:00:00Z'});
+  assert.equal(result.element('cameraActions').hidden,false,'a future close time keeps the shutter available');
   result = await camera({unlocked:true},[{id:1,code:'OTHER12345',blob:new Blob(['photo']),type:'image/jpeg'}]);
   assert.equal(result.uploads.length,0,'another invitation’s queued photos must not upload');
   result = await camera({unlocked:true},[{id:1,blob:new Blob(['legacy photo']),type:'image/jpeg'}]);
@@ -87,8 +101,15 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
 
   result = await camera({unlocked:true,photos:[{id:'p1'}]});
   assert.equal(result.element('cameraGallery').children.length,1,'the uploader sees their own photo before reveal');
+  assert.equal(result.element('cameraOpenAlbum').disabled,false,'a guest with their own photo can open the album');
   result = await camera({unlocked:true,revealed:true,photos:[{id:'p1'},{id:'p2'}]});
-  assert.equal(result.element('cameraGallery').children.length,2,'the revealed album shows every approved photo');
+  assert.equal(result.element('cameraGallery').children.length,2,'the preview strip shows the newest photos');
+  assert.equal(result.element('cameraAlbumGrid').children.length,2,'the full album holds every approved photo');
+  assert.match(result.element('cameraOpenAlbum').textContent,/Open the album · 2 photos/,'the button names how many photos the album holds');
+  result = await camera({unlocked:true,revealed:true,photos:[]});
+  assert.equal(result.element('cameraOpenAlbum').disabled,false,'a live album opens even when it is still empty');
+  result = await camera({unlocked:true,revealed:false,photos:[]});
+  assert.equal(result.element('cameraOpenAlbum').disabled,true,'before the reveal an empty album cannot be opened');
 
   // Without getUserMedia the button keeps the native picker/camera fallback.
   result = await camera({unlocked:true});

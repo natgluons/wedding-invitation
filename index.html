@@ -22,13 +22,13 @@
   </style>
   <script>document.documentElement.classList.add('assets-loading'); window.assetLoadTimeout = setTimeout(function () { document.documentElement.classList.remove('assets-loading'); }, 25000);</script>
   <link rel="preload" as="image" href="assets/before-prewed/20261120_214446078.webp" />
-  <link rel="stylesheet" href="styles.css?v=pattern-5" />
+  <link rel="stylesheet" href="styles.css?v=pattern-7" />
   <link rel="stylesheet" href="desktop.css?v=pattern-2" media="(min-width: 960px)" />
   <link rel="stylesheet" href="vowfable-outro.css?v=20261120-before-prewed-1" />
   <script defer src="config.js?v=20261114-matrimony-time-44"></script>
-  <script defer src="main.js?v=pattern-2"></script>
+  <script defer src="main.js?v=pattern-3"></script>
   <script defer src="vowfable-outro.js?v=20261115-vowfable-4"></script>
-  <script defer src="camera.js?v=20261129-2"></script>
+  <script defer src="camera.js?v=20261130-3"></script>
 </head>
 <body>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P5433RT2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -69,6 +69,7 @@
           <a href="#details" data-i18n="nav.details">Details</a>
           <a href="#story" data-i18n="nav.story">Story</a>
           <a href="#wedding-camera">Camera</a>
+          <a href="#wedding-album" data-i18n="nav.album">Album</a>
           <a href="#rsvp" data-i18n="nav.rsvp">RSVP</a>
           <a href="#gift" data-i18n="nav.gift">Gift</a>
           <a href="#wishes" data-i18n="nav.wishes">Wishes</a>
@@ -304,10 +305,20 @@
             </div>
           </dialog>
           <section class="camera-gallery" id="cameraAlbum" aria-labelledby="camera-gallery-title">
+            <span id="wedding-album" class="camera-album-anchor" aria-hidden="true"></span>
             <h3 id="camera-gallery-title"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="assets/svg/camera-icons.svg#book-image"/></svg> Wedding Album</h3>
             <p id="cameraGalleryStatus">Available during the celebration.</p>
-            <div id="cameraGallery" class="camera-grid"></div>
+            <div id="cameraGallery" class="camera-preview"></div>
+            <p class="album-empty" id="cameraAlbumEmpty" hidden>No photos yet. The album fills as your guests add theirs.</p>
+            <button id="cameraOpenAlbum" class="camera-secondary album-open" type="button" disabled>Open the album</button>
           </section>
+          <dialog id="cameraAlbumDialog" class="camera-album-dialog" aria-labelledby="cameraAlbumTitle">
+            <form method="dialog"><button class="camera-album-close" aria-label="Close the album">×</button></form>
+            <h3 id="cameraAlbumTitle">Wedding Album</h3>
+            <p id="cameraAlbumDialogStatus" class="camera-album-dialog-status"></p>
+            <div id="cameraAlbumGrid" class="camera-grid"></div>
+            <p class="album-empty" id="cameraAlbumDialogEmpty" hidden>No photos yet. The album fills as your guests add theirs.</p>
+          </dialog>
         </div>
       </section>
 

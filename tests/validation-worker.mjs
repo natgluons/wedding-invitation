@@ -19,9 +19,13 @@ assert.throws(()=>validateSnapshot({version:1,guests:[{...guests[0],cameraExposu
 const gifts=[{id:'bca',group:'domestic',method:'bca',account:'1234567890',label:'BCA'}];
 const wishlist=[{id:'kettle',name:'Kettle',claimed:true,claimedByHash:await sha256(other)},{id:'mug',name:'Mug',claimed:false,claimedByHash:''}];
 const content={gifts,wishlist};
-const cameraSchedule={openAt:'2027-01-17T11:30:00.000Z',revealAt:'2027-01-17T14:00:00.000Z'};
+const cameraSchedule={openAt:'2027-01-17T11:30:00.000Z',revealAt:'2027-01-17T14:00:00.000Z',closeAt:'2027-01-17T15:00:00.000Z'};
 assert.throws(()=>validateSnapshot({version:1,guests:[guests[0]],...content,camera:{openAt:cameraSchedule.revealAt,revealAt:cameraSchedule.openAt}}),'album reveal must be after the camera opens');
 assert.throws(()=>validateSnapshot({version:1,guests:[guests[0]],...content,camera:{openAt:'soon',revealAt:cameraSchedule.revealAt}}),'schedule dates must parse');
+assert.throws(()=>validateSnapshot({version:1,guests:[guests[0]],...content,camera:{...cameraSchedule,closeAt:cameraSchedule.openAt.replace('11:30','10:00')}}),'the camera cannot close before it opens');
+// An older sheet sends only two times. The camera must keep working past the
+// reveal instead of shutting at the reveal, which is the bug the couple hit.
+assert.equal(new Date(validateSnapshot({version:1,guests:[guests[0]],...content,camera:{openAt:cameraSchedule.openAt,revealAt:cameraSchedule.revealAt}}).camera.closeAt).toISOString(),'2027-01-17T17:00:00.000Z','a missing close time keeps the camera open for the reception after the reveal');
 assert.throws(()=>validateSnapshot({version:1,guests:[guests[0],guests[0]]}));
 assert.equal((await call('/sync',{version:100,guests,...content})).status,401);
 assert.equal((await call('/sync',{version:100,guests,...content,camera:{openAt:cameraSchedule.revealAt,revealAt:cameraSchedule.openAt}},env.SYNC_SECRET)).status,400);
@@ -41,7 +45,7 @@ const inviteBody=await invite.json();
 assert.deepEqual(inviteBody.gifts,gifts,'gifts come back from the mirror unchanged');
 assert.equal(inviteBody.guest.name,'Guest & Family');
 let camera=await call('/camera/state?code='+code);
-const cameraState=await camera.json();assert.equal(cameraState.ok,true);assert.equal(cameraState.confirmed,true);assert.equal(cameraState.exposures,24);assert.equal(cameraState.used,0);assert.equal(cameraState.revealed,false);assert.equal(cameraState.unlocked,false);assert.equal(cameraState.unlockAt,cameraSchedule.openAt,'camera opens at the configured time');assert.equal(cameraState.revealAt,cameraSchedule.revealAt,'album reveal is reported separately');
+const cameraState=await camera.json();assert.equal(cameraState.ok,true);assert.equal(cameraState.confirmed,true);assert.equal(cameraState.exposures,24);assert.equal(cameraState.used,0);assert.equal(cameraState.revealed,false);assert.equal(cameraState.unlocked,false);assert.equal(cameraState.unlockAt,cameraSchedule.openAt,'camera opens at the configured time');assert.equal(cameraState.revealAt,cameraSchedule.revealAt,'album reveal is reported separately');assert.equal(cameraState.closeAt,cameraSchedule.closeAt,'camera close is reported separately');assert.equal(cameraState.closed,false);
 assert.equal((await call('/camera/upload',new Uint8Array([1,2,3]))).status,400,'missing invitation code is refused');
 const upload=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([1,2,3])}),env);
 assert.equal(upload.status,423,'camera upload remains locked until the event window');
@@ -74,7 +78,15 @@ assert.equal((await call('/camera/state?code='+other).then(response=>response.js
 await sqlite.prepare('UPDATE guests SET revoked=1 WHERE code_hash=?').run(await sha256(other));
 const reveal=await worker.fetch(new Request('https://test.invalid/camera/reveal',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({action:'open'})}),env);
 assert.equal(reveal.status,200);camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).revealed,true);
-assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([9])}),env)).status,409,'camera closes after album reveal');
+// The album being visible does not close the camera: guests keep adding
+// photos during the celebration, and only the separate close time stops them.
+const afterReveal=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([9])}),env);
+assert.equal(afterReveal.status,200,'uploads continue after the album reveals');
+assert.equal((await call('/camera/state?code='+code).then(response=>response.json())).closed,false,'the revealed album does not close the camera');
+Date.now=()=>Date.parse('2027-01-17T22:00:00+07:00');
+await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([10])}),env)).status,409,'the camera closes at its own configured time');
+assert.equal((await call('/camera/state?code='+code).then(response=>response.json())).closed,true,'state reports the closed camera after the close time');
 // An explicit close hides the album even after the scheduled time, and
 // automatic mode hands the decision back to the schedule.
 const close=await worker.fetch(new Request('https://test.invalid/camera/reveal',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({action:'close'})}),env);

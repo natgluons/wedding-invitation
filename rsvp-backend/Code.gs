@@ -27,6 +27,7 @@ const GUEST_HEADERS = ['Name', 'Max guests', 'Revoke', 'Code', 'Invitation link'
 const SETTINGS_SHEET = 'Settings';
 const CAMERA_OPEN_SETTING = 'Camera opens at';
 const ALBUM_REVEAL_SETTING = 'Album reveal at';
+const CAMERA_CLOSE_SETTING = 'Camera closes at';
 const INVITE_WORKER_EDIT_AT = 'INVITE_WORKER_EDIT_AT';
 const GIFTS_SHEET = 'Gifts';
 const GIFT_HEADERS = ['ID', 'Group', 'Method', 'Label', 'Network', 'Account', 'Account name', 'Details', 'Link', 'Memo', 'Hide', 'SWIFT / BIC', 'Bank address', 'Currency'];
@@ -65,10 +66,11 @@ function setup() {
   // already set by the couple are never overwritten.
   ensureSetting_(settings, CAMERA_OPEN_SETTING, '2027-01-17 18:30');
   ensureSetting_(settings, ALBUM_REVEAL_SETTING, '2027-01-17 19:00');
+  ensureSetting_(settings, CAMERA_CLOSE_SETTING, '2027-01-17 22:00');
   // Timed values must survive a date-only cell: format those rows as plain text
   // so `19:00` is not silently dropped and read back as midnight.
   rows_(settings).forEach((row, index) => {
-    if (![CAMERA_OPEN_SETTING, ALBUM_REVEAL_SETTING].includes(String(row[0] === undefined || row[0] === null ? '' : row[0]).trim())) return;
+    if (![CAMERA_OPEN_SETTING, ALBUM_REVEAL_SETTING, CAMERA_CLOSE_SETTING].includes(String(row[0] === undefined || row[0] === null ? '' : row[0]).trim())) return;
     settings.getRange(index + 1, 2).setNumberFormat('@');
   });
   setupGifts_();
@@ -711,6 +713,24 @@ function ensureSetting_(sheet, name, value) {
   sheet.appendRow([name, value]);
 }
 
+// A sheet that predates the separate close time gains the row once, filled in
+// with the three hours after the album appears. The couple then edits it like
+// the other two times. This runs on the sync path because a sheet that is never
+// put through setup() again would otherwise never see the new setting.
+function ensureCameraCloseRow_(sheet) {
+  const values = rows_(sheet);
+  if (values.some(row => String(row[0] === undefined || row[0] === null ? '' : row[0]).trim() === CAMERA_CLOSE_SETTING)) return;
+  const settings = new Map(values.slice(1)
+    .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
+  const open = scheduleTime_(settings.get(CAMERA_OPEN_SETTING));
+  const reveal = scheduleTime_(settings.get(ALBUM_REVEAL_SETTING));
+  const close = (reveal || open || Date.now()) + 3 * 3600000;
+  const jakarta = Utilities.formatDate(new Date(close), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+  sheet.appendRow([CAMERA_CLOSE_SETTING, jakarta]);
+  const row = values.length + 1;
+  sheet.getRange(row, 2).setNumberFormat('@');
+}
+
 // Prevent spreadsheet formula injection and keep cells tidy.
 function clean_(value, maxLength) {
   let text = String(value === undefined || value === null ? '' : value)
@@ -776,16 +796,27 @@ function scheduleTime_(value) {
 
 function cameraScheduleSnapshot_() {
   const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
+  // The read below happens after the close row is ensured, so a sheet that was
+  // never put through setup() again still gains an editable close time.
+  ensureCameraCloseRow_(sheet);
   const settings = new Map(rows_(sheet).slice(1)
     .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
   const open = scheduleTime_(settings.get(CAMERA_OPEN_SETTING));
   const reveal = scheduleTime_(settings.get(ALBUM_REVEAL_SETTING));
+  const closeSetting = scheduleTime_(settings.get(CAMERA_CLOSE_SETTING));
   // An unreadable value is left out, so the Worker keeps the last good schedule
-  // instead of closing the camera or leaking the album early. Times before the
-  // opening are rejected; a reveal at or after it is allowed, because anything
-  // earlier could only hide photos the couple already made visible.
+  // instead of closing the camera or leaking the album early. A reveal before
+  // the opening is refused. Uploads open and stop independently of the reveal:
+  // the couple can show the album mid-evening and keep collecting photos, or
+  // stop the camera before the album appears. Only a close before the opening
+  // is impossible.
   if (!open || !reveal || reveal < open) return null;
-  return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString()};
+  // A sheet without the close row leaves `closeAt` out; the Worker then keeps
+  // the camera open for the three hours after the album appears, so an older
+  // sheet never slams the camera shut the moment the album is revealed.
+  if (!closeSetting) return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString()};
+  if (closeSetting < open) return null;
+  return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString(), closeAt: new Date(closeSetting).toISOString()};
 }
 
 function validationSnapshot_() {
@@ -847,7 +878,7 @@ function syncInvitationWorker(options) {
 function diagnoseInvitationSync() {
   const schedule = cameraScheduleSnapshot_();
   const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
-  const settings = rows_(sheet).slice(0, 6).map(row => String(row[0]) + ' = ' + String(row[1]));
+  const settings = rows_(sheet).slice(0, 8).map(row => String(row[0]) + ' = ' + String(row[1]));
   console.log('Settings rows: ' + JSON.stringify(settings));
   console.log('Camera schedule sent: ' + JSON.stringify(schedule));
   console.log('Result: ' + syncSnapshot_({force:true}));
@@ -889,7 +920,7 @@ function syncSnapshot_(syncOptions) {
     throw new Error('Worker sync failed (HTTP ' + status + ').');
   }
   properties.setProperty('INVITE_WORKER_LAST_SYNC', new Date().toISOString());
-  return 'Synced ' + guests.length + ' invitation records; camera schedule ' + (camera ? camera.openAt + ' to ' + camera.revealAt : 'not sent (unreadable or backwards Settings rows)') + '.';
+  return 'Synced ' + guests.length + ' invitation records; camera ' + (camera ? 'opens ' + camera.openAt + ', album reveals ' + camera.revealAt + (camera.closeAt ? ', camera closes ' + camera.closeAt : ', camera close not set (keeps the default)') : 'schedule not sent (unreadable or impossible Settings rows)') + '.';
 }
 
 // Installable onEdit, which unlike the simple trigger can call external URLs.

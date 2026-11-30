@@ -31,6 +31,13 @@ CREATE TABLE IF NOT EXISTS camera_schedule (
   camera_open_at INTEGER NOT NULL,
   album_reveal_at INTEGER NOT NULL
 );
+-- Uploads stop at their own time, separate from the album reveal, so guests can
+-- keep adding photos while the album is already visible during the celebration.
+-- A missing row means the camera stayed open until its default end of evening.
+CREATE TABLE IF NOT EXISTS camera_close (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  camera_close_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS camera_reveal_override (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   mode TEXT NOT NULL CHECK(mode IN ('open','closed')),
