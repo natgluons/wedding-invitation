@@ -16,7 +16,7 @@ const LATEST_TIME = Date.parse('2100-01-01T00:00:00Z');
 function parseSchedule(value) {
   if (!value || typeof value!=='object') return null;
   const openAt=Date.parse(value.openAt), revealAt=Date.parse(value.revealAt);
-  if (!Number.isFinite(openAt)||!Number.isFinite(revealAt)||openAt<EARLIEST_TIME||revealAt>LATEST_TIME||revealAt<=openAt) throw Error('Invalid camera schedule');
+  if (!Number.isFinite(openAt)||!Number.isFinite(revealAt)||openAt<EARLIEST_TIME||revealAt>LATEST_TIME||revealAt<openAt) throw Error('Invalid camera schedule');
   return {openAt,revealAt};
 }
 async function cameraSchedule(env) {

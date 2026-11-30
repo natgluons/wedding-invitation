@@ -761,13 +761,17 @@ function parseScheduleCell_(value) {
   return wall - sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))) * 60000;
 }
 
-// A bare date is a calendar day, so it is read from the cell's own date fields
-// instead of its instant, which depends on the script's and sheet's timezone.
+// A Date cell may hold a time, and then its instant is what the couple meant.
+// It may also be a bare date (midnight in the script's zone, which is not
+// Jakarta), so a cell at exactly 00:00 is read from its own date fields instead.
 function scheduleTime_(value) {
   if (Object.prototype.toString.call(value) !== '[object Date]') return parseScheduleCell_(value);
   const time = value.getTime();
   if (!Number.isFinite(time)) return null;
-  return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()) - 7 * 3600000;
+  if (value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0) {
+    return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()) - 7 * 3600000;
+  }
+  return time;
 }
 
 function cameraScheduleSnapshot_() {
@@ -776,9 +780,11 @@ function cameraScheduleSnapshot_() {
     .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
   const open = scheduleTime_(settings.get(CAMERA_OPEN_SETTING));
   const reveal = scheduleTime_(settings.get(ALBUM_REVEAL_SETTING));
-  // An incomplete or backwards pair is left out, so the Worker keeps the last
-  // good schedule instead of closing the camera or leaking the album early.
-  if (!open || !reveal || reveal <= open) return null;
+  // An unreadable value is left out, so the Worker keeps the last good schedule
+  // instead of closing the camera or leaking the album early. Times before the
+  // opening are rejected; a reveal at or after it is allowed, because anything
+  // earlier could only hide photos the couple already made visible.
+  if (!open || !reveal || reveal < open) return null;
   return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString()};
 }
 
