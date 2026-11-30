@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS guests (
   code_hash TEXT PRIMARY KEY,
   name TEXT NOT NULL,
   max_guests INTEGER NOT NULL CHECK(max_guests BETWEEN 1 AND 100),
+  camera_exposures INTEGER NOT NULL DEFAULT 0 CHECK(camera_exposures BETWEEN 0 AND 1200),
   revoked INTEGER NOT NULL CHECK(revoked IN (0,1))
 );
 CREATE TABLE IF NOT EXISTS sync_state (
@@ -17,3 +18,34 @@ CREATE TABLE IF NOT EXISTS content (
   gifts TEXT NOT NULL,
   wishlist TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS camera_state (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),
+  updated_at INTEGER NOT NULL
+);
+-- Both times come from the Settings tab. The camera opens at the first; the
+-- album becomes visible to guests at the second. A couple's explicit reveal
+-- action overrides the schedule until it is set back to automatic.
+CREATE TABLE IF NOT EXISTS camera_schedule (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  camera_open_at INTEGER NOT NULL,
+  album_reveal_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS camera_reveal_override (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  mode TEXT NOT NULL CHECK(mode IN ('open','closed')),
+  updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS camera_photos (
+  id TEXT PRIMARY KEY,
+  code_hash TEXT NOT NULL,
+  object_key TEXT NOT NULL UNIQUE,
+  content_type TEXT NOT NULL,
+  byte_size INTEGER NOT NULL CHECK(byte_size BETWEEN 1 AND 12582912),
+  created_at INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected'))
+);
+CREATE INDEX IF NOT EXISTS camera_photos_owner ON camera_photos(code_hash, created_at);
+CREATE TRIGGER IF NOT EXISTS camera_exposure_quota BEFORE INSERT ON camera_photos
+WHEN NEW.status!='pending' OR (SELECT count(*) FROM camera_photos WHERE code_hash=NEW.code_hash AND status!='rejected') >= COALESCE((SELECT camera_exposures FROM guests WHERE code_hash=NEW.code_hash),0)
+BEGIN SELECT RAISE(ABORT,'exposure quota exhausted'); END;

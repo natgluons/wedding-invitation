@@ -9,6 +9,7 @@ window.WEDDING_CONFIG = {
 
   // Fast opening check; Apps Script still authorizes saved data and submissions.
   validationEndpoint: 'https://wedding-invitation-validation.richardputra2910.workers.dev/validate',
+  cameraEndpoint: 'https://wedding-invitation-validation.richardputra2910.workers.dev',
 
   // Event start in ISO-8601 with the event's local offset (Asia/Jakarta).
   weddingDate: '2027-01-17T19:00:00+07:00',

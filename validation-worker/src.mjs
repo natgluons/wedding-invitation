@@ -2,10 +2,35 @@ const headers = {
   'Content-Type':'application/json; charset=utf-8',
   'Cache-Control':'no-store', 'Access-Control-Allow-Origin':'*',
   'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers':'Content-Type, Authorization',
+  'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Invitation-Code',
   'X-Content-Type-Options':'nosniff'
 };
 const reply = (body, status=200) => Response.json(body,{status,headers});
+const WEDDING_START = Date.parse('2027-01-17T19:00:00+07:00');
+// Fallbacks only: the couple sets both times in the sheet's Settings tab and
+// every sync replaces these values.
+const DEFAULT_CAMERA_OPEN = WEDDING_START - 30*60*1000;
+const DEFAULT_ALBUM_REVEAL = WEDDING_START;
+const EARLIEST_TIME = Date.parse('2026-01-01T00:00:00Z');
+const LATEST_TIME = Date.parse('2100-01-01T00:00:00Z');
+function parseSchedule(value) {
+  if (!value || typeof value!=='object') return null;
+  const openAt=Date.parse(value.openAt), revealAt=Date.parse(value.revealAt);
+  if (!Number.isFinite(openAt)||!Number.isFinite(revealAt)||openAt<EARLIEST_TIME||revealAt>LATEST_TIME||revealAt<=openAt) throw Error('Invalid camera schedule');
+  return {openAt,revealAt};
+}
+async function cameraSchedule(env) {
+  const row=await env.DB.prepare('SELECT camera_open_at,album_reveal_at FROM camera_schedule WHERE id=1').first();
+  return row?{openAt:row.camera_open_at,revealAt:row.album_reveal_at}:{openAt:DEFAULT_CAMERA_OPEN,revealAt:DEFAULT_ALBUM_REVEAL};
+}
+// An explicit couple action wins over the schedule. Without one, the album
+// opens by itself at the configured time.
+async function albumRevealed(env,schedule) {
+  const override=await env.DB.prepare('SELECT mode FROM camera_reveal_override WHERE id=1').first();
+  if(override) return override.mode==='open';
+  const legacy=await env.DB.prepare('SELECT revealed FROM camera_state WHERE id=1').first();
+  return Boolean(legacy?.revealed)||Date.now()>=schedule.revealAt;
+}
 export async function sha256(value) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))), b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -18,13 +43,15 @@ export function validateSnapshot(body) {
     guests: body.guests.map(row=>{
       if (!row || !/^[a-f0-9]{64}$/.test(row.codeHash) || seen.has(row.codeHash) || typeof row.name!=='string' || !row.name.trim() || row.name.length>100 || !Number.isInteger(row.maxGuests) || row.maxGuests<1 || row.maxGuests>100 || typeof row.revoked!=='boolean') throw Error('Invalid guest row');
       seen.add(row.codeHash);
-      return {codeHash:row.codeHash,name:row.name.trim(),maxGuests:row.maxGuests,revoked:row.revoked?1:0};
+      if(row.cameraExposures!==undefined&&(!Number.isInteger(row.cameraExposures)||row.cameraExposures<0||row.cameraExposures>1200))throw Error('Invalid guest row');
+      return {codeHash:row.codeHash,name:row.name.trim(),maxGuests:row.maxGuests,cameraExposures:row.cameraExposures??0,revoked:row.revoked?1:0};
     }),
     // Gifts and the wishlist are built and sanitised by Apps Script, which
     // already drops hidden rows and unsafe links. Only their size is bounded
     // here, so a broken sheet cannot bloat the edge copy.
     gifts: JSON.stringify(body.gifts),
-    wishlist: JSON.stringify(body.wishlist)
+    wishlist: JSON.stringify(body.wishlist),
+    camera: parseSchedule(body.camera)
   };
 }
 async function authorized(request,secret) {
@@ -40,6 +67,90 @@ export default {
         const state=await env.DB.prepare('SELECT synced_at FROM sync_state WHERE id=1').first();
         return reply({ok:true,ready:Boolean(state),syncedAt:state?new Date(state.synced_at).toISOString():null});
       }
+      if(path==='/camera/state'&&request.method==='GET'){
+        const code=new URL(request.url).searchParams.get('code');
+        if(typeof code!=='string'||!/^[a-zA-Z0-9]{8,64}$/.test(code))return reply({ok:false,error:'Invalid invitation'},400);
+        const hash=await sha256(code);
+        let row;
+        try{row=await env.DB.prepare('SELECT g.max_guests,g.revoked,g.camera_exposures AS exposures,s.synced_at FROM guests g JOIN sync_state s ON s.id=1 WHERE g.code_hash=?').bind(hash).first();}catch{return reply({ok:false,unavailable:true},503);}
+        if(!row){const sync=await env.DB.prepare('SELECT synced_at FROM sync_state WHERE id=1').first();if(!sync||Date.now()-sync.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,unavailable:true},503);return reply({ok:false,error:'Invalid invitation'},403);}
+        if(Date.now()-row.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,unavailable:true},503);
+        if(row.revoked)return reply({ok:false,error:'Invalid invitation'},403);
+        const state=await env.DB.prepare('SELECT revealed FROM camera_state WHERE id=1').first();
+        const schedule=await cameraSchedule(env);
+        const revealed=await albumRevealed(env,schedule);
+        const photos=await env.DB.prepare(`SELECT id,created_at AS createdAt,status FROM camera_photos WHERE ${revealed?"status='approved'":"code_hash=? AND status!='rejected'"} ORDER BY created_at DESC`).bind(...(revealed?[]:[hash])).all();
+        const unlocked=Date.now()>=schedule.openAt;
+        return reply({ok:true,guest:{maxGuests:row.max_guests},confirmed:Boolean(row.exposures),exposures:row.exposures||0,used:(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE code_hash=? AND status!='rejected'").bind(hash).first()).n,revealed,unlocked,unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),photos:photos.results||[]});
+      }
+      if(path==='/camera/reveal'&&request.method==='POST'){
+        const body=await request.json().catch(()=>null);
+        if(!body||!['open','close','auto'].includes(body.action)||!await authorized(request,env.CAMERA_ADMIN_SECRET))return reply({ok:false,error:'Unauthorized'},401);
+        if(body.action==='auto')await env.DB.prepare('DELETE FROM camera_reveal_override WHERE id=1').run();
+        else await env.DB.prepare('INSERT INTO camera_reveal_override(id,mode,updated_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode,updated_at=excluded.updated_at').bind(body.action==='open'?'open':'closed',Date.now()).run();
+        const schedule=await cameraSchedule(env);
+        return reply({ok:true,revealed:await albumRevealed(env,schedule),revealAt:new Date(schedule.revealAt).toISOString()});
+      }
+      if(path==='/camera/admin'&&request.method==='GET'){
+        if(!await authorized(request,env.CAMERA_ADMIN_SECRET))return reply({ok:false,error:'Unauthorized'},401);
+        const schedule=await cameraSchedule(env);
+        const override=await env.DB.prepare('SELECT mode FROM camera_reveal_override WHERE id=1').first();
+        const photos=await env.DB.prepare('SELECT id,created_at AS createdAt,byte_size AS byteSize,status FROM camera_photos WHERE status=\'pending\' ORDER BY created_at').all();
+        return reply({ok:true,revealed:await albumRevealed(env,schedule),unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),override:override?.mode||'auto',photos:photos.results||[]});
+      }
+      if(path==='/camera/moderate'&&request.method==='POST'){
+        const body=await request.json().catch(()=>null);
+        if(!await authorized(request,env.CAMERA_ADMIN_SECRET))return reply({ok:false,error:'Unauthorized'},401);
+        if(!body||!['approve','reject'].includes(body.action)||!/^([a-f0-9-]{36})$/.test(body.id||''))return reply({ok:false,error:'Invalid moderation request'},400);
+        const changed=await env.DB.prepare('UPDATE camera_photos SET status=? WHERE id=? AND status=\'pending\'').bind(body.action==='approve'?'approved':'rejected',body.id).run();
+        if(!changed.meta?.changes)return reply({ok:false,error:'Photo is no longer awaiting moderation'},404);
+        if(body.action==='reject'){
+          const object=await env.DB.prepare('SELECT object_key FROM camera_photos WHERE id=?').bind(body.id).first();
+          if(object)await env.PHOTOS.delete(object.object_key);
+          await env.DB.prepare('DELETE FROM camera_photos WHERE id=?').bind(body.id).run();
+        }
+        return reply({ok:true});
+      }
+      if(path==='/camera/upload'&&request.method==='POST'){
+        const code=request.headers.get('X-Invitation-Code')||'';
+        if(!/^[a-zA-Z0-9]{8,64}$/.test(code))return reply({ok:false,error:'Invalid invitation'},400);
+        const hash=await sha256(code),guest=await env.DB.prepare('SELECT g.camera_exposures,g.revoked,s.synced_at FROM guests g JOIN sync_state s ON s.id=1 WHERE g.code_hash=?').bind(hash).first();
+        if(!guest||Date.now()-guest.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,error:'Invitation data unavailable'},503);
+        if(guest.revoked)return reply({ok:false,error:'Invalid invitation'},403);
+        const schedule=await cameraSchedule(env);
+        if(Date.now()<schedule.openAt)return reply({ok:false,error:'The wedding camera opens 30 minutes before the celebration'},423);
+        if(!guest.camera_exposures)return reply({ok:false,error:'RSVP required before using the camera'},403);
+        if(await albumRevealed(env,schedule))return reply({ok:false,error:'The wedding camera is closed'},409);
+        const type=request.headers.get('Content-Type')||'';
+        if(!/^image\/(jpeg|png|webp)$/.test(type))return reply({ok:false,error:'Unsupported image type'},415);
+        const data=await request.arrayBuffer();if(!data.byteLength||data.byteLength>12582912)return reply({ok:false,error:'Photo must be under 12 MB'},413);
+        const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE code_hash=? AND status!='rejected'").bind(hash).first()).n;
+        if(!guest.camera_exposures||used>=guest.camera_exposures)return reply({ok:false,error:'No exposures remain'},409);
+        const id=crypto.randomUUID(),key=hash+'/'+id;
+        try{await env.DB.prepare('INSERT INTO camera_photos(id,code_hash,object_key,content_type,byte_size,created_at) VALUES(?,?,?,?,?,?)').bind(id,hash,key,type,data.byteLength,Date.now()).run();}
+        catch(error){await env.PHOTOS.delete(key);if(String(error).includes('exposure quota exhausted'))return reply({ok:false,error:'No exposures remain'},409);throw error;}
+        try{await env.PHOTOS.put(key,data,{httpMetadata:{contentType:type}});}
+        catch(error){await env.DB.prepare('DELETE FROM camera_photos WHERE id=? AND status=\'pending\'').bind(id).run();throw error;}
+        return reply({ok:true,id,used:used+1,remaining:guest.camera_exposures-used-1});
+      }
+      if(path.startsWith('/camera/photo/')&&request.method==='GET'){
+        const id=path.slice('/camera/photo/'.length),code=new URL(request.url).searchParams.get('code')||'';
+        if(!/^[a-f0-9-]{36}$/.test(id))return reply({ok:false,error:'Not found'},404);
+        const admin=await authorized(request,env.CAMERA_ADMIN_SECRET);
+        if(!admin&&!/^[a-zA-Z0-9]{8,64}$/.test(code))return reply({ok:false,error:'Not found'},404);
+        const hash=await sha256(code);
+        if(!admin){
+          const guest=await env.DB.prepare('SELECT g.revoked,s.synced_at FROM guests g JOIN sync_state s ON s.id=1 WHERE g.code_hash=?').bind(hash).first();
+          if(!guest||guest.revoked)return reply({ok:false,error:'Invalid invitation'},403);
+          if(Date.now()-guest.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000)return reply({ok:false,error:'Invitation data unavailable'},503);
+        }
+        const schedule=await cameraSchedule(env);
+        const revealed=await albumRevealed(env,schedule);
+        const photo=await env.DB.prepare(`SELECT object_key,content_type FROM camera_photos WHERE id=? AND (${admin?'1=1':revealed?"(code_hash=? OR status='approved')":"code_hash=? AND status!='rejected'"})`).bind(...(admin?[id]:[id,hash])).first();
+        if(!photo)return reply({ok:false,error:'Not found'},404);
+        const object=await env.PHOTOS.get(photo.object_key);if(!object)return reply({ok:false,error:'Not found'},404);
+        return new Response(object.body,{headers:{...headers,'Content-Type':photo.content_type,'Cache-Control':'private, no-store'}});
+      }
       if(path==='/sync' && request.method==='POST') {
         if(!await authorized(request,env.SYNC_SECRET)) return reply({ok:false,error:'Unauthorized'},401);
         const text=await request.text();
@@ -53,8 +164,12 @@ export default {
         const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
         await env.DB.batch([
           env.DB.prepare('DELETE FROM guests WHERE '+condition).bind(body.version),
-          env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,revoked) SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),json_extract(value,'$.revoked') FROM json_each(?) WHERE ${condition}`).bind(JSON.stringify(rows),body.version),
+          env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked) SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),json_extract(value,'$.cameraExposures'),json_extract(value,'$.revoked') FROM json_each(?) WHERE ${condition}`).bind(JSON.stringify(rows),body.version),
           env.DB.prepare(`INSERT INTO content(id,gifts,wishlist) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET gifts=excluded.gifts,wishlist=excluded.wishlist WHERE ${condition}`).bind(data.gifts,data.wishlist,body.version),
+          ...(data.camera?[
+            env.DB.prepare(`INSERT INTO camera_schedule(id,camera_open_at,album_reveal_at) SELECT 1,?,? WHERE NOT EXISTS(SELECT 1 FROM camera_schedule WHERE id=1) AND ${condition}`).bind(data.camera.openAt,data.camera.revealAt,body.version),
+            env.DB.prepare(`UPDATE camera_schedule SET camera_open_at=?,album_reveal_at=? WHERE id=1 AND ${condition}`).bind(data.camera.openAt,data.camera.revealAt,body.version)
+          ]:[]),
           env.DB.prepare('INSERT INTO sync_state(id,synced_at,source_version) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET synced_at=excluded.synced_at,source_version=excluded.source_version WHERE excluded.source_version>=sync_state.source_version').bind(Date.now(),body.version)
         ]);
         return reply({ok:true,count:rows.length});
