@@ -119,7 +119,7 @@ h2 { font-family:"Cormorant Garamond",Georgia,serif; font-size:84px; font-weight
 .rsvp-copy h2 { font-size:88px; max-width:9ch; line-height:.92; margin-block:26px; }
 .rsvp-intro { font-size:18px; line-height:1.8; }
 .rsvp-deadline { font-size:13px; }
-.rsvp-copy::after { content:""; display:block; margin-top:36px; width:90%; aspect-ratio:4/3; background:url('assets/before-prewed/1795070522637.jpg') center 30%/cover; border:10px solid #fff8ed; outline:1px solid #b9956680; transform:rotate(-3deg); box-shadow:12px 14px 0 #c4a16a26; }
+.rsvp-copy::after { content:""; display:block; margin-top:36px; width:90%; aspect-ratio:4/3; background:url('assets/before-prewed/1795070522637.webp') center 30%/cover; border:10px solid #fff8ed; outline:1px solid #b9956680; transform:rotate(-3deg); box-shadow:12px 14px 0 #c4a16a26; }
 .rsvp-layout form { position:relative; background:#fffaf0; padding:34px; border:1px solid #b9956680; box-shadow:8px 8px 0 #f5ecdc,9px 9px 0 #b9956660,0 20px 44px #51362b12; }
 .attendance legend, .events-choice legend { font-size:15px; }
 .attendance { grid-template-columns:repeat(2,minmax(0,1fr)); }
