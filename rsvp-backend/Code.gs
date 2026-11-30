@@ -27,6 +27,7 @@ const GUEST_HEADERS = ['Name', 'Max guests', 'Revoke', 'Code', 'Invitation link'
 const SETTINGS_SHEET = 'Settings';
 const CAMERA_OPEN_SETTING = 'Camera opens at';
 const ALBUM_REVEAL_SETTING = 'Album reveal at';
+const INVITE_WORKER_EDIT_AT = 'INVITE_WORKER_EDIT_AT';
 const GIFTS_SHEET = 'Gifts';
 const GIFT_HEADERS = ['ID', 'Group', 'Method', 'Label', 'Network', 'Account', 'Account name', 'Details', 'Link', 'Memo', 'Hide', 'SWIFT / BIC', 'Bank address', 'Currency'];
 const RSVP_HEADERS = ['Submitted at', 'Name', 'Attendance', 'Guests', 'Message', 'Invited as', 'Page', 'Events', 'Guest code'];
@@ -815,7 +816,11 @@ function syncInvitationWorker(options) {
   // the debounce skips, so nothing is lost by skipping a redundant push.
   const now = Date.now();
   const last = Number(properties.getProperty('INVITE_WORKER_SYNC_AT') || 0);
-  if (!force && now - last < 3000) return 'Skipped: a sync ran less than 3 seconds ago.';
+  // A queued edit (from the simple trigger) always pushes at once; only a rapid
+  // burst of live edits is coalesced.
+  const edited = Number(properties.getProperty(INVITE_WORKER_EDIT_AT) || 0) > last;
+  if (edited) properties.deleteProperty(INVITE_WORKER_EDIT_AT);
+  if (!force && !edited && now - last < 3000) return 'Skipped: a sync ran less than 3 seconds ago.';
   properties.setProperty('INVITE_WORKER_SYNC_AT', String(now));
   const version = Date.now();
   const guests = validationSnapshot_();
@@ -839,14 +844,48 @@ function syncInvitationWorker(options) {
   return 'Synced ' + guests.length + ' invitation records.';
 }
 
+// Installable onEdit, which unlike the simple trigger can call external URLs.
+// `e.range` is present for real edits; a manual run from the editor has none,
+// so it falls back to a forced sync instead of doing nothing.
 function syncInvitationWorkerOnEdit(e) {
-  // Gifts and the wishlist are mirrored too, so an edit on any of the three
-  // sheets has to reach the edge. The timer catches whatever an edit cannot:
-  // formula recalculation, imports, and script writes, which never fire
-  // onEdit at all.
-  if (!e || !e.range) return;
-  const sheet = e.range.getSheet().getName();
-  if ([GUESTS_SHEET, GIFTS_SHEET, WISHLIST_SHEET, SETTINGS_SHEET].includes(sheet)) syncInvitationWorker();
+  return syncFromEdit_(e, false);
+}
+
+// Simple trigger, available without any install step. Apps Script forbids
+// UrlFetchApp inside a simple trigger, so it only records which sheet changed
+// and leaves the actual push to the timer. A failed push is not reported as a
+// function error, which would otherwise trigger Google's failure emails.
+function onEdit(e) {
+  return syncFromEdit_(e, true);
+}
+
+// `e.range` is what a real sheet edit provides; its absence means a manual run.
+function syncFromEdit_(e, simple) {
+  const hasRange = Boolean(e && e.range && typeof e.range.getSheet === 'function');
+  const sheet = hasRange ? e.range.getSheet().getName() : '';
+  if (!hasRange) {
+    // Manual runs (from the editor or the Apps Script UI) are always forced.
+    const manual = !e;
+    return syncQuietly_(manual);
+  }
+  if (![GUESTS_SHEET, GIFTS_SHEET, WISHLIST_SHEET, SETTINGS_SHEET].includes(sheet)) return;
+  if (simple) {
+    // The simple trigger cannot call UrlFetchApp; record the edit for the timer.
+    PropertiesService.getScriptProperties().setProperty(INVITE_WORKER_EDIT_AT, String(Date.now()));
+    return;
+  }
+  return syncQuietly_(false);
+}
+
+function syncQuietly_(force) {
+  try {
+    return syncInvitationWorker({force});
+  } catch (error) {
+    // The timer retries; surfacing the error here would email the couple on
+    // every failed push during a network blip.
+    console.error('Invitation sync failed: ' + (error && error.message ? error.message : error));
+    return 'Sync failed; the timer will retry.';
+  }
 }
 
 function installInvitationWorkerSync() {
@@ -861,6 +900,6 @@ function installInvitationWorkerSync() {
     .filter(trigger => ['syncInvitationWorkerOnEdit','syncInvitationWorker'].includes(trigger.getHandlerFunction()));
   stale.forEach(trigger => ScriptApp.deleteTrigger(trigger));
   ScriptApp.newTrigger('syncInvitationWorkerOnEdit').forSpreadsheet(SHEET_ID).onEdit().create();
-  ScriptApp.newTrigger('syncInvitationWorker').timeBased().everyMinutes(5).create();
+  ScriptApp.newTrigger('syncInvitationWorker').timeBased().everyMinutes(2).create();
   return syncInvitationWorker({force:true});
 }

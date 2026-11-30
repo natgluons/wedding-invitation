@@ -84,7 +84,8 @@ for (const sheetName of ['Guests', 'Gifts', 'Wishlist', 'Settings']) {
   assert.equal('camera' in syncs[0], false, 'an incomplete schedule is not sent');
 }
 
-// Other sheets, and a trigger fired without an event, do nothing.
+// Other sheets do nothing; a malformed event never throws. A call with no
+// event at all is a manual run from the editor, which pushes once.
 for (const sheetName of ['RSVP']) {
   const {run, syncs} = build();
   run(`syncInvitationWorkerOnEdit({range:{getSheet:() => ({getName:() => '${sheetName}'})}})`);
@@ -92,10 +93,12 @@ for (const sheetName of ['RSVP']) {
 }
 {
   const {run, syncs} = build();
-  run('syncInvitationWorkerOnEdit()');
-  run('syncInvitationWorkerOnEdit({})');
+  assert.equal(run('syncInvitationWorkerOnEdit({})'), 'Synced 1 invitation records.');
+  assert.equal(syncs.length, 1, 'a manual run pushes so the editor shows a result');
+  // A second manual run is debounced, so re-running after a small edit is not
+  // wasted; the timer and the next real edit still push.
   run('syncInvitationWorkerOnEdit({range:null})');
-  assert.equal(syncs.length, 0, 'a malformed event must not throw or sync');
+  assert.equal(syncs.length, 1, 'a rapid second manual run is debounced');
 }
 
 // A burst of edits collapses into a single push.
@@ -103,6 +106,13 @@ for (const sheetName of ['RSVP']) {
   const {run, syncs} = build();
   for (let i = 0; i < 5; i++) run(`syncInvitationWorkerOnEdit({range:{getSheet:() => ({getName:() => 'Gifts'})}})`);
   assert.equal(syncs.length, 1, 'five quick edits must produce one sync');
+}
+
+// A manual run from the editor has no event; it pushes so the result is visible.
+{
+  const {run, syncs} = build();
+  assert.equal(run('syncInvitationWorkerOnEdit()'), 'Synced 1 invitation records.');
+  assert.equal(syncs.length, 1, 'a manual trigger run pushes once');
 }
 
 // A claim is re-synced even when an edit sync just happened.
@@ -135,8 +145,38 @@ for (const sheetName of ['RSVP']) {
 {
   const {run, syncs, props} = build();
   run(`UrlFetchApp.fetch = () => ({getResponseCode: () => 500})`);
-  assert.throws(() => run('syncInvitationWorker({force:true})'), /HTTP 500/);
+  assert.equal(run('syncInvitationWorkerOnEdit({range:{getSheet:() => ({getName:() => "Settings"})}})'), 'Sync failed; the timer will retry.');
   assert.equal(props.get('INVITE_WORKER_SYNC_AT'), undefined, 'a failure clears the debounce mark');
 }
 
-console.log('Sync trigger checks passed: all four mirrored sheets sync, camera times ride along, other sheets and malformed events are inert, edit bursts collapse, claims and setup always force, and a failure clears its own debounce.');
+// The simple onEdit cannot call UrlFetchApp, so it queues the change and never
+// throws; the timer push picks the queue up even inside the debounce window.
+{
+  const {run, syncs, props} = build();
+  run('syncInvitationWorker({force:true})');
+  assert.equal(syncs.length, 1);
+  assert.equal(run('onEdit({range:{getSheet:() => ({getName:() => "Settings"})}})'), undefined);
+  assert.equal(syncs.length, 1, 'the simple trigger never calls UrlFetchApp');
+  assert.ok(Number(props.get('INVITE_WORKER_EDIT_AT')) > 0, 'the simple trigger records the edit');
+  // A real edit lands after the last push, which is what makes it newer.
+  props.set('INVITE_WORKER_EDIT_AT', String(Number(props.get('INVITE_WORKER_SYNC_AT')) + 1));
+  run('syncInvitationWorker()');
+  assert.equal(syncs.length, 2, 'an edit newer than the last push is sent immediately');
+  assert.equal(props.get('INVITE_WORKER_EDIT_AT'), undefined, 'the queue is cleared once used');
+}
+{
+  const {run, syncs, props} = build();
+  run('onEdit({range:{getSheet:() => ({getName:() => "RSVP"})}})');
+  assert.equal(props.get('INVITE_WORKER_EDIT_AT'), undefined, 'unmirrored sheets queue nothing');
+  run('onEdit()');
+  assert.equal(syncs.length, 1, 'running onEdit by hand still pushes, so the editor shows a result');
+}
+{
+  const {run, syncs} = build();
+  run('onEdit({range:{getSheet:() => ({getName:() => "Settings"})}})');
+  run(`UrlFetchApp.fetch = () => ({getResponseCode: () => 500})`);
+  assert.equal(run('onEdit({range:{getSheet:() => ({getName:() => "Settings"})}})'), undefined);
+  assert.equal(syncs.length, 0, 'a queued edit fires no request from the simple trigger');
+}
+
+console.log('Sync trigger checks passed: both triggers sync the four mirrored sheets, the simple trigger queues instead of throwing, other sheets are inert, edit bursts collapse, a manual run forces a push, and a failure clears its own debounce.');
