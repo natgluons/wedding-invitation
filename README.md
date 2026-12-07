@@ -6,7 +6,7 @@
 
 Open `index.html` in a browser (or serve the repo root with any static server). Tap the wax seal / **Open the letter** button. The envelope has a separately animated flap, front pocket, emerging letter, wax seal, and tassel. The invitation then shows a couple hero, event details, story, RSVP, gift details and closing. The background song starts when the letter is opened, and the note button in the bottom-right pauses or resumes it.
 
-For best results, from the repo root run: `python -m http.server 8000` and open `https://wedding-natasha.richardputra.com/?code=testing&lang=en&name=testing`.
+For best results, from the repo root run: `python -m http.server 8000` and open `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`.
 
 ## Current invitation
 
@@ -179,7 +179,7 @@ The header links to the existing sections. No additional pages or sections were 
 
 ## Replace with the real photos
 
-The page uses the new prewedding photos in `assets/prewed-pics/web/`: the hero uses `DSC_7510-cover.jpg` (a bottom-weighted crop of `DSC_7510.jpg` that removes the wall above the moon gate), the interlude `DSC_7470.jpg`, Our Story `DSC_7458.jpg`, the closing portrait `DSC_7581.jpg`, the gallery `DSC_7475.jpg`, `DSC_7528.jpg`, `DSC_7472.jpg`, `DSC_7559.jpg`, `DSC_7492.jpg`, `DSC_7541.jpg`, `DSC_7518.jpg` and `DSC_7566.jpg`, and the desktop RSVP accent `DSC_7528.jpg`. The gallery also keeps the earlier photos from `assets/before-prewed/`, interleaved with the new set. The untouched camera originals stay in `assets/prewed-pics/`; the `web/` copies are resized to 1400 px on the long edge. Swap those paths in `index.html` and `desktop.css` to change any photo. Keep names, date, address, and RSVP text as HTML, not rasterized images.
+The page uses the new prewedding photos in `assets/prewed-pics/web/`: the hero uses `DSC_7510-cover.jpg` (a bottom-weighted crop of `DSC_7510.jpg` that removes the wall above the moon gate), the interlude `DSC_7470.jpg`, Our Story `DSC_7492.jpg`, the closing portrait `DSC_7581.jpg`, the gallery `DSC_7475.jpg`, `DSC_7528.jpg`, `DSC_7472.jpg`, `DSC_7559.jpg`, `DSC_7492.jpg`, `DSC_7541.jpg`, `DSC_7518.jpg` and `DSC_7566.jpg`, and the desktop RSVP accent `DSC_7528.jpg`. The gallery also keeps the earlier photos from `assets/before-prewed/`, interleaved with the new set. The untouched camera originals stay in `assets/prewed-pics/`; the `web/` copies are resized to 1400 px on the long edge. Swap those paths in `index.html` and `desktop.css` to change any photo. Keep names, date, address, and RSVP text as HTML, not rasterized images.
 
 ## Core interaction sequence
 
