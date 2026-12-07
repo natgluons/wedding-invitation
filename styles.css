@@ -271,7 +271,9 @@ section, footer { scroll-margin-top: 66px; }
   .compact-head { display: flex; padding-inline: 22px; }
   .head-brand { display: block; }
   .head-nav { display: flex; }
-  .head-nav a { padding-inline: 10px; }
+  /* Eight short labels fit a tablet only at tighter padding; otherwise the
+     last one is clipped and overlaps the language switch. */
+  .head-nav a { padding-inline: 7px; font-size: 9.5px; }
   .lang-switch--floating { display: none; }
 }
 
@@ -678,7 +680,7 @@ section, footer { scroll-margin-top: 66px; }
 
   .rsvp-section { background:#f7f1e6 url('assets/svg/silk-grain.svg') repeat; }
   .gift-section { background:url('assets/images/branch-right.webp') right -6px top -12px/80px auto no-repeat,url('assets/svg/silk-grain.svg') repeat,#f3e6d5; }
-  .gift-card { background:#45232c url('assets/svg/wave-pattern.svg') repeat; color:#fff4e4; border:1px solid #b99566; padding:26px 22px; box-shadow:0 8px 20px #51362b18; }
+  .gift-card { background:#45232c url('assets/svg/cloud-pattern.svg') repeat; color:#fff4e4; border:1px solid #b99566; padding:26px 22px; box-shadow:0 8px 20px #51362b18; }
   .gift-card .gift-bank, .gift-card .gift-number { color:#fff4e4; }
   .gift-card .gift-tag, .gift-card .gift-owner, .gift-card .gift-note, .gift-card .gift-details dd { color:#ecd8bd; }
   .gift-card .gift-details dt { color:#d9b47b; }
@@ -826,6 +828,8 @@ body { text-wrap:pretty; }
 .gift-method-tabs button[aria-selected="true"] { border-bottom-color:var(--gold); opacity:1; }
 .gift-method-tabs button:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
 .gift-network { margin:0 0 18px; }
+.gift-currencies { margin:6px 0 20px; font-size:15px; line-height:1.5; opacity:.9; }
+.gift-currencies-label { display:block; text-transform:uppercase; letter-spacing:.1em; font-size:11.5px; opacity:.75; margin-bottom:2px; }
 .gift-details dd { display:flex; align-items:flex-start; gap:10px; justify-content:space-between; min-width:0; }
 .gift-details dd > span { min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; }
 .gift-copy-inline { flex:none; margin:0; padding:5px 9px; font-size:11px; line-height:1.4; }
@@ -955,6 +959,93 @@ body { text-wrap:pretty; }
 .archive-viewer form { text-align: right; margin-bottom: 8px; }
 .archive-viewer img { display: block; max-width: min(88vw, 920px); max-height: calc(94dvh - 68px); }
 
+/* Image skeletons: a warm placeholder instead of alt text or a broken icon
+   while a photo downloads. The class is added by script, so a page whose
+   script fails keeps showing its images normally. */
+.skeleton {
+  --skeleton-bg: #e8dac6;
+  background-color: var(--skeleton-bg);
+  background-image: linear-gradient(105deg, #ffffff00 32%, #ffffff5c 50%, #ffffff00 68%);
+  background-size: 220% 100%;
+  background-repeat: no-repeat;
+  animation: skeleton-sweep 1.4s ease-in-out infinite;
+  overflow: hidden;
+}
+.skeleton > img { opacity: 0; transition: opacity .35s ease; }
+.skeleton.is-loaded { background-image: none; animation: none; }
+.skeleton.is-loaded > img { opacity: 1; }
+.portrait-interlude.skeleton, .closing-photo.skeleton { --skeleton-bg: #2b1b18; }
+img.skeleton { min-height: 12rem; }
+img.skeleton.is-loaded { background: none; animation: none; }
+img.skeleton:not(.is-loaded) { color: transparent; }
+.camera-thumb { display: block; border-radius: .5rem; aspect-ratio: 1; }
+.camera-thumb > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+@keyframes skeleton-sweep { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+@media (prefers-reduced-motion: reduce) { .skeleton { animation: none; } }
+
 @media (prefers-reduced-motion: reduce) {
   .archive-carousel.is-enhanced li { transition: none; }
+}
+.camera-section { padding:clamp(2.5rem,5vw,4rem) 1rem;background:#f8f2e9 url('assets/svg/paper-texture.svg') center/cover;color:#382719; }
+.camera-shell { position:relative;isolation:isolate;overflow:hidden;max-width:27rem;margin:auto;padding:2.5rem 1.75rem 1.75rem;border:1px solid #d6bd9d;border-radius:1.25rem;background:#fcf7ef;text-align:center; }
+.camera-shell::before { content:"";position:absolute;z-index:-1;inset:0;background:url('assets/images/corner-top-right.webp') no-repeat right top/9rem auto;opacity:.26;pointer-events:none; }
+.camera-shell h2 { margin:0;color:#792a32;font:italic clamp(2.6rem,9vw,3.6rem)/1 'Cormorant Garamond',Georgia,serif; }
+.camera-intro { max-width:17rem;margin:.85rem auto 0;font:1.2rem/1.35 'Cormorant Garamond',Georgia,serif;color:#694d32; }
+.camera-visual {margin:2rem auto;display:grid;place-items:center;}
+.camera-device {display:block;width:100%;height:auto;object-fit:contain;}
+.camera-roll-card { display:flex;align-items:center;justify-content:center;gap:.6rem;max-width:18rem;min-height:2.7rem;margin:1rem auto;padding:.4rem 1rem;border-radius:2rem;background:#f2e8d9;color:#382719;font:600 1rem 'Cormorant Garamond',Georgia,serif; }
+.camera-roll-card>svg {width:1.3rem;height:1.3rem;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;}
+.camera-roll-card strong {white-space:pre-line;}
+.camera-lock-card {display:flex;align-items:center;gap:.85rem;margin:1.5rem auto 0;padding:1rem;border-radius:.85rem;background:#f2e8d9;text-align:left;}
+.camera-calendar-icon {width:2rem;height:2rem;flex:none;fill:none;stroke:#62643c;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}.camera-lock-card strong,.camera-lock-card span:not(.camera-calendar-icon){display:block;}
+.camera-lock-card strong {white-space:pre-line;font:600 1.2rem/1.3 'Cormorant Garamond',Georgia,serif;}.camera-lock-card div span {margin-top:.3rem;font:.9rem/1.3 'Cormorant Garamond',Georgia,serif;}
+.camera-actions { display:flex;justify-content:center;gap:.55rem;margin:1rem 0 1.4rem; }
+.camera-actions[hidden],.camera-rsvp-link[hidden],.camera-lock-card[hidden],.camera-roll-card[hidden] {display:none!important;}
+.camera-rsvp-link {display:flex;align-items:center;justify-content:center;gap:.65rem;min-height:3.4rem;margin:1.5rem 0 0;border-radius:2rem;background:#62643c;color:#fffaf0;text-decoration:none;font:600 1.2rem 'Cormorant Garamond',Georgia,serif;}
+.camera-primary,.camera-secondary {display:flex;flex:1;align-items:center;justify-content:center;gap:.5rem;min-height:3.25rem;padding:.55rem .8rem;border:1px solid #62643c;border-radius:2rem;font:600 1rem 'Cormorant Garamond',Georgia,serif;cursor:pointer;}
+.camera-primary svg,.camera-secondary svg,.camera-rsvp-link svg,.camera-roll-card svg {width:1.35rem;height:1.35rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.camera-primary {background:#62643c;color:#fffaf0;}.camera-secondary {background:#fcf7ef;color:#382719;}
+.camera-primary:disabled,.camera-secondary:disabled {opacity:.5;cursor:not-allowed;}
+.camera-status {margin:.5rem 0;color:#72583d;font-size:.95rem;}
+.camera-queue,.camera-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(6rem,1fr));gap:.6rem;margin-top:1rem;}
+.camera-queue:empty,.camera-grid:empty {display:none;}.camera-grid img,.camera-queue img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.5rem;}
+.camera-album-anchor {display:block;height:0;scroll-margin-top:5rem;visibility:hidden;}
+.camera-gallery {margin-top:1.75rem;padding-top:1.25rem;border-top:1px solid #dfd1bd;text-align:left;scroll-margin-top:5rem;}
+.camera-gallery h3 {display:flex;align-items:center;gap:.65rem;margin:0;font:italic 1.5rem 'Cormorant Garamond',Georgia,serif;}
+.camera-gallery h3 svg {width:1.6rem;height:1.6rem;flex:none;color:#977c53;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+.camera-gallery>p {margin:.25rem 0 0 2.25rem;color:#72583d;font:1rem/1.35 'Cormorant Garamond',Georgia,serif;}
+.camera-gallery>p.album-empty {margin-left:0;}
+.camera-gallery[data-live="true"] #cameraGalleryStatus::before {display:inline-block;width:.45rem;height:.45rem;margin-right:.3rem;border-radius:50%;background:#577438;content:"";}
+/* A short strip of what is already in the album, so photos are visible
+   without opening anything. */
+.camera-preview {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:.5rem;margin-top:1rem;}
+.camera-preview:empty {display:none;}
+.camera-preview>a {display:block;}
+.album-open {justify-content:center;width:100%;margin:.9rem 0 0;min-height:3rem;}
+.album-open svg {width:1.3rem;height:1.3rem;}
+.album-open:disabled {opacity:.55;cursor:not-allowed;}
+.album-empty {margin:.9rem 0 0;color:#72583d;font:.95rem/1.4 'Cormorant Garamond',Georgia,serif;}
+.album-empty[hidden] {display:none;}
+.camera-album-dialog {width:min(94vw,44rem);max-height:90dvh;padding:1.1rem;border:1px solid #d6bd9d;border-radius:1rem;background:#fcf7ef;color:#382719;}
+.camera-album-dialog::backdrop {background:#1c150dcc;}
+.camera-album-dialog h3 {margin:0;color:#792a32;font:italic 1.7rem/1.1 'Cormorant Garamond',Georgia,serif;}
+.camera-album-dialog form {text-align:right;margin:0 0 .2rem;}
+.camera-album-close {width:2.5rem;height:2.5rem;border:0;background:none;color:#792a32;font-size:1.6rem;line-height:1;cursor:pointer;}
+.camera-album-dialog-status {margin:.2rem 0 .6rem;color:#72583d;font:1rem/1.35 'Cormorant Garamond',Georgia,serif;}
+.camera-album-dialog .camera-grid {max-height:62dvh;overflow:auto;grid-template-columns:repeat(auto-fill,minmax(5.5rem,1fr));}
+@media (min-width:700px) { .camera-album-dialog .camera-grid {grid-template-columns:repeat(auto-fill,minmax(7rem,1fr));} }
+.camera-capture {width:min(92vw,26rem);max-height:92vh;padding:1.1rem;border:1px solid #d6bd9d;border-radius:1rem;background:#fcf7ef;color:#382719;}
+.camera-capture::backdrop {background:#1c150dcc;}
+.camera-capture-title {margin:0 0 .75rem;color:#792a32;font:italic 1.6rem/1.1 'Cormorant Garamond',Georgia,serif;text-align:center;}
+.camera-capture video {display:block;width:100%;height:auto;max-height:58vh;border-radius:.6rem;background:#1b1a17;}
+.camera-capture-status {min-height:1.1em;margin:.5rem 0 0;color:#72583d;font:.9rem/1.3 'Cormorant Garamond',Georgia,serif;text-align:center;}
+.camera-capture-actions {display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.7rem;}
+.camera-capture-actions #cameraShutter {grid-column:1/-1;}
+.camera-capture-actions .camera-primary,.camera-capture-actions .camera-secondary {min-height:2.9rem;}
+@media (max-width:520px) {
+  .camera-section {padding:2rem .75rem;}
+  .camera-shell {padding:2rem 1.2rem 1.5rem;}
+  .camera-shell h2 {font-size:2.7rem;}
+  .camera-actions {gap:.4rem;}
+  .camera-primary,.camera-secondary {padding:.45rem .5rem;font-size:.94rem;}
 }

@@ -20,6 +20,7 @@
       "nav.couple": "Couple",
       "nav.details": "Details",
       "nav.story": "Story",
+      "nav.album": "Album",
       "nav.rsvp": "RSVP",
       "nav.gift": "Gift",
       "nav.wishes": "Wishes",
@@ -147,6 +148,10 @@
       "gift.international": "INTERNATIONAL TRANSFER",
       "gift.bank": "Bank",
       "gift.bankTransfer": "Bank transfer",
+      "gift.sepa": "SEPA",
+      "gift.iban": "IBAN",
+      "gift.currencies": "Accepts",
+      "gift.bic": "BIC",
       "gift.swift": "SWIFT / BIC",
       "gift.accountNumber": "Account number",
       "gift.accountName": "Account name",
@@ -222,6 +227,7 @@
       "nav.couple": "Pasangan",
       "nav.details": "Detail",
       "nav.story": "Kisah",
+      "nav.album": "Album",
       "nav.rsvp": "RSVP",
       "nav.gift": "Hadiah",
       "nav.wishes": "Ucapan",
@@ -349,6 +355,10 @@
       "gift.international": "TRANSFER LUAR NEGERI",
       "gift.bank": "Bank",
       "gift.bankTransfer": "Transfer bank",
+      "gift.sepa": "SEPA",
+      "gift.iban": "IBAN",
+      "gift.currencies": "Menerima",
+      "gift.bic": "BIC",
       "gift.swift": "SWIFT / BIC",
       "gift.accountNumber": "Nomor rekening",
       "gift.accountName": "Nama rekening",
@@ -692,10 +702,10 @@
   function scrollToSection(section) {
     const place = () => {
       const target = document.getElementById(section.id);
-      if (!target) return;
+      if (!target) return null;
       const top = target.offsetTop;
       // Nothing to land on until the sections have real layout.
-      if (!top) return;
+      if (!top) return null;
       const scroller = document.scrollingElement || document.documentElement;
       scroller.scrollTop = top;
       // If the browser ignored the instant assignment, fall back to the API that
@@ -705,13 +715,24 @@
           try { window.scrollTo({top, behavior: 'instant'}); } catch { window.scrollTo(0, top); }
         }
       }
+      return top;
     };
-    place();
+    let placed = place();
+    if (placed === null) return;
     // Photos and fonts above the section can still load late and push it down,
-    // so keep correcting for a short while, then stop.
+    // so keep correcting for a short while. The correction stops the instant the
+    // guest scrolls: re-placing a section someone is dragging away from reads as
+    // a frozen page, which is worse than landing a few pixels off.
     let passes = 0;
     const settle = () => {
-      place();
+      const current = Math.round(window.scrollY);
+      const target = document.getElementById(section.id);
+      // Someone else moved the page, so release it.
+      if (current !== Math.round(placed) && target) {
+        const expected = target.offsetTop;
+        if (Math.abs(current - expected) > 2) return;
+      }
+      placed = place();
       passes += 1;
       if (passes < 12) window.setTimeout(settle, 120);
     };
@@ -1110,7 +1131,12 @@
   const giftMethod = {domestic:'bca', international:'bank'};
   const giftAccount = {};
   const giftTabs = Array.from(document.querySelectorAll('.gift-tabs [role="tab"]'));
-  const methodNames = {bca:'BCA', jago:'Jago', bank:'Bank transfer', paypal:'PayPal', crypto:'Crypto'};
+  const methodNames = {bca:'BCA', jago:'Jago', bank:'Bank transfer', sepa:'SEPA', paypal:'PayPal', crypto:'Crypto'};
+  // Sending by SEPA and sending by SWIFT reach the same kind of account through
+  // different networks, so each shows only the details that network needs. SEPA
+  // keyed its IBAN in as the account number.
+  const methodLabels = {bank:'gift.bankTransfer', sepa:'gift.sepa'};
+  const accountLabels = {sepa:'gift.iban'};
 
   function giftText(tag, value, className) {
     const node = document.createElement(tag); node.textContent = value;
@@ -1171,14 +1197,14 @@
       panel.hidden = !active; panel.replaceChildren();
       if (!giftData) { panel.append(giftText('p', t('gift.unavailable'), 'gift-note')); continue; }
       if (!rows.length) continue;
-      const order = ['bca','jago','bank','paypal','crypto'];
+      const order = ['bca','jago','bank','sepa','paypal','crypto'];
       const methods = [...new Set(rows.map(row => row.method))].sort((a,b) => order.indexOf(a) - order.indexOf(b));
       if (!methods.includes(giftMethod[group])) giftMethod[group] = methods[0];
       const tabs = document.createElement('div'); tabs.className = 'gift-method-tabs';
       tabs.setAttribute('role','tablist'); tabs.setAttribute('aria-label', t('gift.methods'));
       const methodPanelId = group + '-gift-method-panel';
       for (const method of methods) {
-        const button = giftText('button', method === 'bank' ? t('gift.bankTransfer') : methodNames[method] || method);
+        const button = giftText('button', methodLabels[method] ? t(methodLabels[method]) : methodNames[method] || method);
         button.id = group + '-gift-' + method; button.type = 'button'; button.setAttribute('role','tab');
         button.setAttribute('aria-controls', methodPanelId);
         button.setAttribute('aria-selected', String(method === giftMethod[group]));
@@ -1205,12 +1231,23 @@
         content.append(label, select);
       }
       content.append(giftText('p', account.method === 'crypto' ? account.network : account.label, 'gift-bank'));
+      // Which money the account takes, read from the sheet's Currency cell.
+      // Omitted entirely when the cell is blank, so older rows look unchanged.
+      if (Array.isArray(account.currencies) && account.currencies.length) {
+        const line = document.createElement('p'); line.className = 'gift-currencies';
+        line.append(giftText('span', t('gift.currencies') + ' ', 'gift-currencies-label'), giftText('span', account.currencies.join(' · ')));
+        content.append(line);
+      }
       const list = document.createElement('dl'); list.className = 'gift-details';
       const id = 'gift-value-' + account.id + '-';
       if (account.method === 'crypto') giftField(list, 'gift.network', account.network, id + 'network');
-      giftField(list, account.method === 'crypto' ? 'gift.wallet' : account.method === 'paypal' ? 'gift.paypalAccount' : 'gift.accountNumber', account.account, id + 'account');
+      const accountKey = accountLabels[account.method]
+        || (account.method === 'crypto' ? 'gift.wallet' : account.method === 'paypal' ? 'gift.paypalAccount' : 'gift.accountNumber');
+      giftField(list, accountKey, account.account, id + 'account');
       giftField(list, 'gift.accountName', account.accountName, id + 'name');
-      giftField(list, 'gift.swift', account.swift, id + 'swift');
+      // A SEPA row carries its BIC in the SWIFT column, so the label follows the
+      // network the guest chose instead of always saying SWIFT.
+      giftField(list, account.method === 'sepa' ? 'gift.bic' : 'gift.swift', account.swift, id + 'swift');
       giftField(list, 'gift.bankAddress', account.bankAddress, id + 'bank-address');
       giftField(list, 'gift.memo', account.memo, id + 'memo');
       giftField(list, 'gift.details', account.details, id + 'details');
@@ -1957,17 +1994,43 @@
     });
   });
 
+  // A photo shows a warm placeholder and fades in when it arrives, so a slow
+  // connection gets the layout instead of alt text or a broken-image icon. The
+  // class is added here, so a page with a broken script still shows its images.
+  function watchPhoto(host, image) {
+    if (!host || !image) return;
+    host.classList.add('skeleton');
+    const loaded = () => host.classList.add('is-loaded');
+    // A failed photo stays a neutral placeholder; the alt text and the broken
+    // icon are never shown.
+    const failed = () => host.classList.add('is-failed');
+    if (image.complete) { (image.naturalWidth ? loaded : failed)(); return; }
+    image.addEventListener('load', loaded, {once: true});
+    image.addEventListener('error', failed, {once: true});
+  }
+  document.querySelectorAll('.archive-carousel li').forEach(item => watchPhoto(item, item.querySelector('img')));
+  document.querySelectorAll('.archive-grid a').forEach(link => watchPhoto(link, link.querySelector('img')));
+  const interlude = document.querySelector('.portrait-interlude');
+  if (interlude) watchPhoto(interlude, interlude.querySelector('img'));
+  const closingPhoto = document.querySelector('.closing.closing-photo');
+  if (closingPhoto) watchPhoto(closingPhoto, closingPhoto.querySelector('img'));
+
   const archiveViewer = document.querySelector('.archive-viewer');
   const fullPhoto = archiveViewer.querySelector('img');
   document.querySelectorAll('.archive-grid a').forEach(link => {
     link.addEventListener('click', event => {
       if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || !archiveViewer.showModal) return;
       event.preventDefault();
+      // The viewer gets its own placeholder so the dialog never opens onto an
+      // empty frame while the full-size photo downloads.
+      fullPhoto.classList.remove('is-loaded');
+      fullPhoto.classList.add('skeleton');
       fullPhoto.src = link.href;
       fullPhoto.alt = link.querySelector('img').alt;
       archiveViewer.showModal();
     });
   });
+  fullPhoto.addEventListener('load', () => fullPhoto.classList.add('is-loaded'), {once: true});
   archiveViewer.addEventListener('click', event => {
     if (event.target === archiveViewer) archiveViewer.close();
   });

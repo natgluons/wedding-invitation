@@ -6,6 +6,8 @@ The Worker validates the short invitation code against a private D1 mirror. It s
 
 `POST /validate` accepts `{ "code": "..." }` as `text/plain` JSON (no CORS preflight) and returns one matching guest. `GET /invite?code=...` returns the guest, the gift methods and the wishlist in one call; a wish's owner arrives as a code hash, so `mine` is decided at the edge and the raw code never reaches D1. `POST /sync` requires the private sync secret and atomically replaces the mirror; older snapshots cannot replace newer snapshots. `GET /health` reports whether an initial sync has happened.
 
+The camera uses the same verified invitation codes: `GET /camera/state?code=...`, `POST /camera/upload` with `X-Invitation-Code` and image bytes (JPEG/PNG/WebP, maximum 12 MiB), and `GET /camera/photo/<id>?code=...`. State reports RSVP grant, and three separate times: the camera opening (`unlockAt`), the album reveal (`revealAt`) and the upload close (`closeAt`), plus `closed`. All times arrive with `POST /sync` as `camera: {"openAt":"…","revealAt":"…","closeAt":"…"}` from the sheet's Settings tab; the Worker keeps the last good triple and falls back to 18:30/19:00/22:00 WIB only before the first one arrives. A sync without `closeAt` keeps the camera open for three hours after `revealAt`, so a sheet that predates the close row does not shut the camera the moment the album appears. Upload authorization is enforced on the server and requires confirmed attendance, an open camera window, and remaining party quota; **uploads stop at `closeAt`, never at `revealAt`**, so guests keep adding photos while the album is already live during the celebration. The only per-invitation identity stored in D1/R2 is a SHA-256 code hash. Photo objects use unpredictable IDs and private R2 access; the API checks authorization on every upload and download. The album becomes guest-visible at `revealAt` on its own. `POST /camera/reveal` (JSON `{"action":"open"|"close"|"auto"}`) lets the couple override the schedule: `open` reveals early, `close` hides it even after `revealAt`, and `auto` clears the override. `GET /camera/admin`, and `POST /camera/moderate` (`{"id":"…","action":"approve"|"reject"}`) require the `CAMERA_ADMIN_SECRET` Worker secret. Once revealed, every photo that was not rejected is visible to verified invitees, including photos uploaded after the reveal while the camera is still open; a pending photo is therefore not blocked, and moderation is a takedown (reject deletes the object) rather than a pre-approval queue. Rejected objects do not consume exposures. One server-side database trigger enforces the entire party exposure quota.
+
 Saved RSVP answers and wishes deliberately stay in the spreadsheet, because they are per-guest private data. A guest lookup therefore still finishes on Apps Script, but only to fill in those two fields: the invitation, the guest's name, the gift methods and the wishlist are already on screen from the edge.
 
 ## One-time Google-side activation
@@ -18,13 +20,19 @@ Cloudflare and D1 are deployed. Google access was not available through the conn
 4. Update the existing Web App deployment to a new version, retaining the same /exec URL.
 5. Reload the invitation. `/health` should now report `ready: true` and a sync timestamp.
 
+Current deployment check (2026-11-28): the Worker and database are ready, the photo bucket is private, and no guest yet has camera exposures in the mirror. Therefore no guest can upload until the operator completes the Apps Script activation above. Photos awaiting review are served only to requests with the admin bearer secret; the invitation code is not needed for admin review.
+
+The camera admin secret is already set in Cloudflare. Guest exposure counts are included in the next Apps Script snapshot; deploying this Apps Script code and activating its existing sync trigger are prerequisites for issuing rolls.
+
 No setup() run is needed specifically for the Worker. Guest codes and link formulas are untouched. Existing guest links do not change.
 
 ## Ongoing sync
 
-Edits on Guests trigger a sync automatically. A five-minute trigger catches formula recalculation and imports that do not fire edits. `syncInvitationWorker()` can also be run manually. Duplicate codes and malformed guest records are blocked in the mirror rather than granting access.
+Edits on Guests, Gifts and the Wishlist all trigger a sync automatically. A five-minute trigger catches what an edit cannot: formula recalculation, imports, and writes made by a script, which never fire `onEdit` at all. `syncInvitationWorker()` can also be run manually. Duplicate codes and malformed guest records are blocked in the mirror rather than granting access.
 
-Editing gifts or the wishlist does not fire the edit trigger, which only watches Guests. Run `syncInvitationWorker()` after changing either sheet, or wait up to five minutes. Claims are the exception: `doPost` re-syncs itself after a successful claim, because a claim the guest just made must not wait for the timer. Google's `onEdit` trigger does not fire for cells written by a script, so this explicit call is what keeps a fresh claim visible at the edge.
+Typing in a cell can fire the edit trigger repeatedly, so a sync that ran less than three seconds ago is skipped; the timer catches whatever the debounce drops. Claims always push regardless, because a guest who just claimed must not wait. The installer seeds the mirror itself, so a reinstall also refreshes the edge copy. If a push fails, its debounce mark is cleared so the retry is not blocked by the failure.
+
+Claims are the exception to the debounce: `doPost` re-syncs itself after a successful claim, because Google's `onEdit` trigger does not fire for cells written by a script and a guest must not see their own claim go missing.
 
 Revocations become effective for the opening gate after the next successful sync. Apps Script still checks the current private sheet when reading saved responses or saving RSVP/wishes, independently of the mirror. A mirror older than 15 minutes returns unavailable, causing a fallback to the original sheet check. This is distinct from an invalid code: Worker errors do not incorrectly reject invitations.
 
@@ -37,6 +45,8 @@ npx wrangler deploy --config validation-worker/wrangler.jsonc
 node tests/validation-worker.mjs
 node tests/invite-mirror.mjs
 node tests/guest-whitelist.cjs
+node tests/camera-schedule.cjs
+node tests/camera-behavior.cjs
 ```
 
 The D1 schema is in `schema.sql`. `wrangler secret bulk` sets the Worker `SYNC_SECRET`; the Apps Script `INVITE_WORKER_SYNC_SECRET` must match. The secret is never part of committed source or browser responses. Avoid changing it without updating both sides.

@@ -25,8 +25,12 @@ const WISHES_SHEET = 'Wishes';
 const GUESTS_SHEET = 'Guests';
 const GUEST_HEADERS = ['Name', 'Max guests', 'Revoke', 'Code', 'Invitation link'];
 const SETTINGS_SHEET = 'Settings';
+const CAMERA_OPEN_SETTING = 'Camera opens at';
+const ALBUM_REVEAL_SETTING = 'Album reveal at';
+const CAMERA_CLOSE_SETTING = 'Camera closes at';
+const INVITE_WORKER_EDIT_AT = 'INVITE_WORKER_EDIT_AT';
 const GIFTS_SHEET = 'Gifts';
-const GIFT_HEADERS = ['ID', 'Group', 'Method', 'Label', 'Network', 'Account', 'Account name', 'Details', 'Link', 'Memo', 'Hide', 'SWIFT / BIC', 'Bank address'];
+const GIFT_HEADERS = ['ID', 'Group', 'Method', 'Label', 'Network', 'Account', 'Account name', 'Details', 'Link', 'Memo', 'Hide', 'SWIFT / BIC', 'Bank address', 'Currency'];
 const RSVP_HEADERS = ['Submitted at', 'Name', 'Attendance', 'Guests', 'Message', 'Invited as', 'Page', 'Events', 'Guest code'];
 const RSVP_HISTORY = 'RSVP History';
 const HISTORY_HEADERS = ['Submitted at', 'Guest code', 'Request ID', 'Action', 'Name', 'Attendance', 'Guests', 'Events', 'Private note', 'Invited as', 'Page'];
@@ -58,6 +62,17 @@ function setup() {
   if (settings.getLastRow() < 2) {
     settings.appendRow(['Invitation URL', 'https://books-house-our-seconds.trycloudflare.com/']);
   }
+  // Both times are Jakarta time (WIB). Existing sheets gain the rows; values
+  // already set by the couple are never overwritten.
+  ensureSetting_(settings, CAMERA_OPEN_SETTING, '2027-01-17 18:30');
+  ensureSetting_(settings, ALBUM_REVEAL_SETTING, '2027-01-17 19:00');
+  ensureSetting_(settings, CAMERA_CLOSE_SETTING, '2027-01-17 22:00');
+  // Timed values must survive a date-only cell: format those rows as plain text
+  // so `19:00` is not silently dropped and read back as midnight.
+  rows_(settings).forEach((row, index) => {
+    if (![CAMERA_OPEN_SETTING, ALBUM_REVEAL_SETTING, CAMERA_CLOSE_SETTING].includes(String(row[0] === undefined || row[0] === null ? '' : row[0]).trim())) return;
+    settings.getRange(index + 1, 2).setNumberFormat('@');
+  });
   setupGifts_();
   setupWishlist_();
   const rsvpSheet = getSheet_(RSVP_SHEET, RSVP_HEADERS);
@@ -146,8 +161,9 @@ function setupGifts_() {
   const examples = [
     ['bca', 'domestic', 'bca', 'Bank Central Asia (BCA)', '', 'YOUR_BCA_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false],
     ['jago', 'domestic', 'jago', 'Bank Jago', '', 'YOUR_JAGO_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false],
-    ['international-bank', 'international', 'bank', 'Bank Central Asia (BCA)', '', 'YOUR_INTERNATIONAL_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false, 'YOUR_SWIFT_BIC', 'YOUR_BANK_ADDRESS'],
-    ['paypal', 'international', 'paypal', 'PayPal', '', 'YOUR_PAYPAL_EMAIL', 'YOUR_ACCOUNT_NAME', '', '', '', false],
+    ['international-bank', 'international', 'bank', 'Bank Central Asia (BCA)', '', 'YOUR_INTERNATIONAL_ACCOUNT_NUMBER', 'YOUR_ACCOUNT_NAME', '', '', '', false, 'YOUR_SWIFT_BIC', 'YOUR_BANK_ADDRESS', 'USD, EUR'],
+    ['international-sepa', 'international', 'sepa', 'SEPA transfer', '', 'YOUR_IBAN', 'YOUR_ACCOUNT_NAME', '', '', '', false, 'YOUR_BIC', '', 'EUR'],
+    ['paypal', 'international', 'paypal', 'PayPal', '', 'YOUR_PAYPAL_EMAIL', 'YOUR_ACCOUNT_NAME', '', '', '', false, '', '', 'USD, EUR'],
     ...['Ethereum', 'Base', 'Solana', 'Tron', 'Bitcoin'].map(network =>
       ['crypto-' + network.toLowerCase(), 'international', 'crypto', network, network, 'YOUR_' + network.toUpperCase() + '_ADDRESS', '', '', '', '', false])
   ];
@@ -188,20 +204,29 @@ function readGifts_() {
     const group = String(get('Group') || '').trim().toLowerCase();
     const method = String(get('Method') || '').trim().toLowerCase();
     if (isTrue_(get('Hide')) || !/^[a-zA-Z0-9_-]{1,64}$/.test(id) || seen.has(id)) return [];
-    if (!['domestic', 'international'].includes(group) || !['bca','jago','bank','paypal','crypto'].includes(method)) return [];
-    if ((['bca','jago'].includes(method) && group !== 'domestic') || (['bank','paypal','crypto'].includes(method) && group !== 'international')) return [];
+    if (!['domestic', 'international'].includes(group) || !['bca','jago','bank','sepa','paypal','crypto'].includes(method)) return [];
+    if ((['bca','jago'].includes(method) && group !== 'domestic') || (['bank','sepa','paypal','crypto'].includes(method) && group !== 'international')) return [];
     const link = String(get('Link') || '').trim();
     const safeLink = /^https:\/\/[^\s]+$/i.test(link) ? link : '';
     const account = String(get('Account') || '').trim();
     const network = String(get('Network') || '').trim();
     if ((!account && !safeLink) || (method === 'crypto' && (!account || !network))) return [];
-    if (['bca','jago','bank'].includes(method) && !account) return [];
+    // A SEPA row carries its IBAN in Account, so it cannot be a link-only row.
+    if (['bca','jago','bank','sepa'].includes(method) && !account) return [];
     seen.add(id);
     return [{id, group, method, example: /^YOUR_/i.test(account), label:String(get('Label') || method).trim(), network,
       account, accountName:String(get('Account name') || '').trim(), details:String(get('Details') || '').trim(),
       link:safeLink, memo:String(get('Memo') || '').trim(),
-      swift:String(get('SWIFT / BIC') || '').trim(), bankAddress:String(get('Bank address') || '').trim()}];
+      swift:String(get('SWIFT / BIC') || '').trim(), bankAddress:String(get('Bank address') || '').trim(),
+      currencies:readCurrencies_(get('Currency'))}];
   });
+}
+
+// The Currency cell takes one code or a comma list ("USD, EUR"). Keep only
+// well-formed codes so a stray note in the cell never reaches the page.
+function readCurrencies_(value) {
+  const codes = String(value || '').split(/[,\n]+/).map(code => code.trim().toUpperCase()).filter(code => /^[A-Z]{3}$/.test(code));
+  return [...new Set(codes)];
 }
 
 function receiptKey_(code, requestId) {
@@ -366,7 +391,7 @@ function doPost(e) {
     // does not fire for cells written by a script. Re-sync now so the guest
     // sees their own claim instead of waiting for the next timer run.
     if (result.ok && String(data.type || 'rsvp') === 'claim') {
-      try { syncInvitationWorker(); } catch (error) { /* The timer will retry. */ }
+      try { syncInvitationWorker({force:true}); } catch (error) { /* The timer will retry. */ }
     }
     return json_(result);
   } catch (error) {
@@ -654,6 +679,58 @@ function getSheet_(name, headers) {
   return sheet;
 }
 
+// Rows of a named-column tab, keeping the same values getDataRange() would
+// return. Reading only the populated boxes matters: getDataRange() stretches to
+// whatever cell was touched last, which on Settings can be thousands of empty
+// rows and makes the read fail before any sync is attempted.
+function rows_(sheet) {
+  let width = 1;
+  for (let row = 1; row <= 2; row++) {
+    for (let column = Math.min(sheet.getLastColumn(), 20); column >= 1; column--) {
+      if (sheet.getRange(row, column).getValue() !== '') { width = Math.max(width, column); break; }
+    }
+  }
+  // A tab someone touched far down reports a huge last row. Read a bounded
+  // block and stop at its last populated row instead of asking Apps Script for
+  // a range it will reject.
+  const height = Math.max(sheet.getLastRow(), 1);
+  const probe = Math.min(height, 200);
+  const values = sheet.getRange(1, 1, probe, width).getValues();
+  let last = 0;
+  values.forEach((row, index) => { if (row.some(value => value !== '')) last = index + 1; });
+  if (!last) return values.slice(0, 1);
+  const rows = values.slice(0, last);
+  const extra = height > probe ? sheet.getRange(probe + 1, 1, height - probe, width).getValues() : [];
+  extra.forEach((row, index) => { if (row.some(value => value !== '')) rows[index + probe] = row; });
+  return rows;
+}
+
+// Adds a Settings row only when its name is absent; a value the couple edited
+// stays untouched on later setup runs.
+function ensureSetting_(sheet, name, value) {
+  const values = rows_(sheet);
+  if (values.some(row => String(row[0] === undefined || row[0] === null ? '' : row[0]).trim() === name)) return;
+  sheet.appendRow([name, value]);
+}
+
+// A sheet that predates the separate close time gains the row once, filled in
+// with the three hours after the album appears. The couple then edits it like
+// the other two times. This runs on the sync path because a sheet that is never
+// put through setup() again would otherwise never see the new setting.
+function ensureCameraCloseRow_(sheet) {
+  const values = rows_(sheet);
+  if (values.some(row => String(row[0] === undefined || row[0] === null ? '' : row[0]).trim() === CAMERA_CLOSE_SETTING)) return;
+  const settings = new Map(values.slice(1)
+    .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
+  const open = scheduleTime_(settings.get(CAMERA_OPEN_SETTING));
+  const reveal = scheduleTime_(settings.get(ALBUM_REVEAL_SETTING));
+  const close = (reveal || open || Date.now()) + 3 * 3600000;
+  const jakarta = Utilities.formatDate(new Date(close), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss');
+  sheet.appendRow([CAMERA_CLOSE_SETTING, jakarta]);
+  const row = values.length + 1;
+  sheet.getRange(row, 2).setNumberFormat('@');
+}
+
 // Prevent spreadsheet formula injection and keep cells tidy.
 function clean_(value, maxLength) {
   let text = String(value === undefined || value === null ? '' : value)
@@ -677,12 +754,88 @@ function hashCode_(code) {
   return bytes.map(byte => ((byte + 256) % 256).toString(16).padStart(2, '0')).join('');
 }
 
+// Camera and album times live in Settings, so the couple can move either one
+// without a deploy. A specific `YYYY-MM-DD HH:MM` is Jakarta time (WIB) unless
+// it carries an offset. A bare date comes from a Google Sheets date cell with
+// no time part; Sheets hands those over at the spreadsheet's own midnight, so
+// it is read as that calendar day, 00:00 WIB.
+function parseScheduleCell_(value) {
+  if (Object.prototype.toString.call(value) === '[object Date]') {
+    const time = value.getTime();
+    return Number.isFinite(time) ? time : null;
+  }
+  const text = String(value === undefined || value === null ? '' : value).trim();
+  const dateOnly = text.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (dateOnly) {
+    const [, year, month, day] = dateOnly;
+    return Date.UTC(Number(year), Number(month) - 1, Number(day)) - 7 * 3600000;
+  }
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second, zone] = match;
+  const wall = Date.UTC(Number(year), Number(month) - 1, Number(day), Number(hour), Number(minute), Number(second || 0));
+  if (!zone) return wall - 7 * 3600000;
+  if (zone.toUpperCase() === 'Z') return wall;
+  const sign = zone[0] === '-' ? -1 : 1;
+  const digits = zone.slice(1).replace(':', '');
+  return wall - sign * (Number(digits.slice(0, 2)) * 60 + Number(digits.slice(2))) * 60000;
+}
+
+// A Date cell may hold a time, and then its instant is what the couple meant.
+// It may also be a bare date (midnight in the script's zone, which is not
+// Jakarta), so a cell at exactly 00:00 is read from its own date fields instead.
+function scheduleTime_(value) {
+  if (Object.prototype.toString.call(value) !== '[object Date]') return parseScheduleCell_(value);
+  const time = value.getTime();
+  if (!Number.isFinite(time)) return null;
+  if (value.getUTCHours() === 0 && value.getUTCMinutes() === 0 && value.getUTCSeconds() === 0) {
+    return Date.UTC(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate()) - 7 * 3600000;
+  }
+  return time;
+}
+
+function cameraScheduleSnapshot_() {
+  const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
+  // The read below happens after the close row is ensured, so a sheet that was
+  // never put through setup() again still gains an editable close time.
+  ensureCameraCloseRow_(sheet);
+  const settings = new Map(rows_(sheet).slice(1)
+    .map(row => [String(row[0] === undefined || row[0] === null ? '' : row[0]).trim(), row[1]]));
+  const open = scheduleTime_(settings.get(CAMERA_OPEN_SETTING));
+  const reveal = scheduleTime_(settings.get(ALBUM_REVEAL_SETTING));
+  const closeSetting = scheduleTime_(settings.get(CAMERA_CLOSE_SETTING));
+  // An unreadable value is left out, so the Worker keeps the last good schedule
+  // instead of closing the camera or leaking the album early. A reveal before
+  // the opening is refused. Uploads open and stop independently of the reveal:
+  // the couple can show the album mid-evening and keep collecting photos, or
+  // stop the camera before the album appears. Only a close before the opening
+  // is impossible.
+  if (!open || !reveal || reveal < open) return null;
+  // A sheet without the close row leaves `closeAt` out; the Worker then keeps
+  // the camera open for the three hours after the album appears, so an older
+  // sheet never slams the camera shut the moment the album is revealed.
+  if (!closeSetting) return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString()};
+  if (closeSetting < open) return null;
+  return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString(), closeAt: new Date(closeSetting).toISOString()};
+}
+
 function validationSnapshot_() {
   const sheet = getSheet_(GUESTS_SHEET, GUEST_HEADERS);
   const values = sheet.getDataRange().getValues();
   const headers = values[0].map(value => String(value).trim());
   const column = Object.fromEntries(GUEST_HEADERS.map(header => [header, headers.indexOf(header)]));
   const byCode = new Map();
+  const rsvpInfo = getSheet_(RSVP_SHEET, RSVP_HEADERS).getDataRange().getValues();
+  const rsvpHeaders = rsvpInfo[0].map(value => String(value).trim());
+  const rsvpCode = rsvpHeaders.indexOf('Guest code');
+  const rsvpAttendance = rsvpHeaders.indexOf('Attendance');
+  const rsvpGuests = rsvpHeaders.indexOf('Guests');
+  const confirmed = new Map();
+  for (const row of rsvpInfo.slice(1)) {
+    const code = String(row[rsvpCode] || '').trim();
+    const count = Number(row[rsvpGuests]);
+    if (/^[a-zA-Z0-9]{8,64}$/.test(code) && row[rsvpAttendance] === 'attending' && Number.isInteger(count) && count > 0) confirmed.set(code, count);
+  }
   for (const row of values.slice(1)) {
     const code = String(row[column.Code] || '').trim();
     if (!/^[a-zA-Z0-9]{8,64}$/.test(code)) continue;
@@ -691,6 +844,7 @@ function validationSnapshot_() {
     const maxGuests = Number(row[column['Max guests']]);
     const invalid = !name || name.length > 100 || !Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 100;
     byCode.set(code, {codeHash: hashCode_(code), name: name.slice(0, 100) || 'Invalid invitation', maxGuests:invalid ? 1 : maxGuests,
+      cameraExposures: isTrue_(row[column.Revoke]) ? 0 : Math.min(confirmed.get(code) || 0, maxGuests) * 12,
       revoked: invalid || isTrue_(row[column.Revoke])});
   }
   return [...byCode.values()];
@@ -714,30 +868,103 @@ function wishlistSnapshot_() {
   });
 }
 
-function syncInvitationWorker() {
+function syncInvitationWorker(options) {
+  return syncSnapshot_(options);
+}
+
+// Prints what the sheet holds and sends one snapshot. Run this from the
+// Apps Script editor when a Settings edit does not reach the site: the log
+// shows the camera values as the script read them, then the Worker's answer.
+function diagnoseInvitationSync() {
+  const schedule = cameraScheduleSnapshot_();
+  const sheet = getSheet_(SETTINGS_SHEET, ['Setting', 'Value']);
+  const settings = rows_(sheet).slice(0, 8).map(row => String(row[0]) + ' = ' + String(row[1]));
+  console.log('Settings rows: ' + JSON.stringify(settings));
+  console.log('Camera schedule sent: ' + JSON.stringify(schedule));
+  console.log('Result: ' + syncSnapshot_({force:true}));
+}
+
+function syncSnapshot_(syncOptions) {
+  const force = Boolean(syncOptions && syncOptions.force);
   const properties = PropertiesService.getScriptProperties();
   const url = String(properties.getProperty('INVITE_WORKER_URL') || '').replace(/\/$/, '');
   const secret = properties.getProperty('INVITE_WORKER_SYNC_SECRET');
   if (!url || !secret) throw new Error('Configure the invitation Worker before syncing.');
+  // Editing a sheet fires this once per change, and typing in a cell can fire
+  // it repeatedly. Coalesce a burst into one sync: the timer catches whatever
+  // the debounce skips, so nothing is lost by skipping a redundant push.
+  const now = Date.now();
+  const last = Number(properties.getProperty('INVITE_WORKER_SYNC_AT') || 0);
+  // A queued edit (from the simple trigger) always pushes at once; only a rapid
+  // burst of live edits is coalesced.
+  const edited = Number(properties.getProperty(INVITE_WORKER_EDIT_AT) || 0) > last;
+  if (edited) properties.deleteProperty(INVITE_WORKER_EDIT_AT);
+  if (!force && !edited && now - last < 3000) return 'Skipped: a sync ran less than 3 seconds ago.';
+  properties.setProperty('INVITE_WORKER_SYNC_AT', String(now));
   const version = Date.now();
   const guests = validationSnapshot_();
   // Gifts and the wishlist ride along so a verified guest can render the whole
   // page from the edge. Saved RSVP answers and wishes stay in the sheet.
   const gifts = readGifts_();
   const wishlist = wishlistSnapshot_();
+  const camera = cameraScheduleSnapshot_();
   const response = UrlFetchApp.fetch(url + '/sync', {
     method:'post', contentType:'application/json', headers:{Authorization:'Bearer ' + secret},
-    payload:JSON.stringify({version,guests,gifts,wishlist}), muteHttpExceptions:true
+    payload:JSON.stringify({version,guests,gifts,wishlist,...(camera ? {camera} : {})}), muteHttpExceptions:true
   });
   const status = response.getResponseCode();
   if (status === 409) return 'A newer guest-list sync is already active.';
-  if (status !== 200) throw new Error('Worker sync failed (HTTP ' + status + ').');
+  if (status !== 200) {
+    // Let the next attempt run rather than being blocked by a failed one.
+    properties.deleteProperty('INVITE_WORKER_SYNC_AT');
+    throw new Error('Worker sync failed (HTTP ' + status + ').');
+  }
   properties.setProperty('INVITE_WORKER_LAST_SYNC', new Date().toISOString());
-  return 'Synced ' + guests.length + ' invitation records.';
+  return 'Synced ' + guests.length + ' invitation records; camera ' + (camera ? 'opens ' + camera.openAt + ', album reveals ' + camera.revealAt + (camera.closeAt ? ', camera closes ' + camera.closeAt : ', camera close not set (keeps the default)') : 'schedule not sent (unreadable or impossible Settings rows)') + '.';
 }
 
+// Installable onEdit, which unlike the simple trigger can call external URLs.
+// `e.range` is present for real edits; a manual run from the editor has none,
+// so it falls back to a forced sync instead of doing nothing.
 function syncInvitationWorkerOnEdit(e) {
-  if (e && e.range && e.range.getSheet().getName() === GUESTS_SHEET) syncInvitationWorker();
+  return syncFromEdit_(e, false);
+}
+
+// Simple trigger, available without any install step. Apps Script forbids
+// UrlFetchApp inside a simple trigger, so it only records which sheet changed
+// and leaves the actual push to the timer. A failed push is not reported as a
+// function error, which would otherwise trigger Google's failure emails.
+function onEdit(e) {
+  return syncFromEdit_(e, true);
+}
+
+// `e.range` is what a real sheet edit provides; its absence means a manual run.
+function syncFromEdit_(e, simple) {
+  const hasRange = Boolean(e && e.range && typeof e.range.getSheet === 'function');
+  const sheet = hasRange ? e.range.getSheet().getName() : '';
+  if (!hasRange) {
+    // Manual runs (from the editor or the Apps Script UI) are always forced.
+    const manual = !e;
+    return syncQuietly_(manual);
+  }
+  if (![GUESTS_SHEET, GIFTS_SHEET, WISHLIST_SHEET, SETTINGS_SHEET].includes(sheet)) return;
+  if (simple) {
+    // The simple trigger cannot call UrlFetchApp; record the edit for the timer.
+    PropertiesService.getScriptProperties().setProperty(INVITE_WORKER_EDIT_AT, String(Date.now()));
+    return;
+  }
+  return syncQuietly_(false);
+}
+
+function syncQuietly_(force) {
+  try {
+    return syncInvitationWorker({force});
+  } catch (error) {
+    // The timer retries; surfacing the error here would email the couple on
+    // every failed push during a network blip.
+    console.error('Invitation sync failed: ' + (error && error.message ? error.message : error));
+    return 'Sync failed; the timer will retry.';
+  }
 }
 
 function installInvitationWorkerSync() {
@@ -746,10 +973,12 @@ function installInvitationWorkerSync() {
     throw new Error('Run configureInvitationWorker() first.');
   }
   // Idempotent: one immediate edit trigger and one formula/import backup timer.
-  ScriptApp.getProjectTriggers().forEach(trigger => {
-    if (['syncInvitationWorkerOnEdit','syncInvitationWorker'].includes(trigger.getHandlerFunction())) ScriptApp.deleteTrigger(trigger);
-  });
+  // Iterate a copy, because deleting from the live list while walking it would
+  // skip the next trigger and leave a duplicate behind.
+  const stale = ScriptApp.getProjectTriggers()
+    .filter(trigger => ['syncInvitationWorkerOnEdit','syncInvitationWorker'].includes(trigger.getHandlerFunction()));
+  stale.forEach(trigger => ScriptApp.deleteTrigger(trigger));
   ScriptApp.newTrigger('syncInvitationWorkerOnEdit').forSpreadsheet(SHEET_ID).onEdit().create();
-  ScriptApp.newTrigger('syncInvitationWorker').timeBased().everyMinutes(5).create();
-  return syncInvitationWorker();
+  ScriptApp.newTrigger('syncInvitationWorker').timeBased().everyMinutes(2).create();
+  return syncInvitationWorker({force:true});
 }

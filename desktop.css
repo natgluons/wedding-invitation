@@ -205,7 +205,7 @@ body::after { content:""; position:fixed; inset:18px; z-index:0; border:1px soli
 .wishes-section {
   position:relative;
   background:url('assets/images/side-right.webp') right -8px top -16px/260px auto no-repeat,
-    url('assets/svg/cloud-pattern.svg') repeat,#45232c;
+    url('assets/svg/wave-pattern.svg') repeat,#45232c;
 }
 .wishes-feed { background:none; }
 .closing-copy::after { display:none; }
@@ -272,7 +272,7 @@ body::after { content:""; position:fixed; inset:18px; z-index:0; border:1px soli
 /* The transfer area fills its half of the spread. */
 .gift-section { position:relative; isolation:isolate; grid-template-columns:1fr 1fr; gap:0; padding:0; grid-template-rows:auto 1fr; align-content:stretch; background:#f1e5d2 url('assets/svg/silk-grain.svg') repeat; }
 .gift-section::before { display:none; }
-.gift-section::after { display:block; content:""; position:absolute; inset:0 0 0 50%; border:0; background:url('assets/images/branch-right.webp') right -14px top -18px/180px auto no-repeat,url('assets/svg/wave-pattern.svg') repeat,#45232c; z-index:-1; pointer-events:none; }
+.gift-section::after { display:block; content:""; position:absolute; inset:0 0 0 50%; border:0; background:url('assets/images/branch-right.webp') right -14px top -18px/180px auto no-repeat,url('assets/svg/cloud-pattern.svg') repeat,#45232c; z-index:-1; pointer-events:none; }
 .gift-section .section-head { padding:72px 64px; align-self:start; }
 .gift-section h2 { font-size:88px; }
 .gift-section .gift-intro { max-width:37ch; }
@@ -282,6 +282,8 @@ body::after { content:""; position:fixed; inset:18px; z-index:0; border:1px soli
 .gift-section .gift-grid { width:auto; margin:0 48px 64px; padding:0; border:0; background:none; box-shadow:none; }
 .gift-section .gift-card { background:none; color:#fff4e4; border:0; border-radius:0; box-shadow:none; padding:32px 0 0; }
 .gift-section .gift-bank { color:#fff4e4; font-size:30px; }
+.gift-section .gift-currencies { font-size:17px; margin:8px 0 26px; }
+.gift-section .gift-currencies-label { font-size:12px; }
 .gift-section .gift-number { color:#fff4e4; font-size:clamp(32px,3.2vw,46px); letter-spacing:.08em; margin:30px 0 12px; }
 .gift-section .gift-tag, .gift-section .gift-owner, .gift-section .gift-note, .gift-section .gift-details dd { color:#e6cda7; }
 .gift-section .gift-owner { font-size:15px; }
