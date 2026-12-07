@@ -26,6 +26,7 @@
   let closed = false;
   let flushing = false;
   let stream = null;
+  let revealTimer = 0;
   let facingMode = 'environment';
   let dbPromise;
 
@@ -146,6 +147,23 @@
     }
     const albumDialogStatus = document.getElementById('cameraAlbumDialogStatus');
     if (albumDialogStatus) albumDialogStatus.textContent = galleryStatus.textContent;
+    // `revealAt` is the sheet's "Album reveal at", sent to the Worker by Apps
+    // Script. Re-fetch when that time (or the close time) arrives so the
+    // "Open the album" button and the album grid follow the schedule even when
+    // the invitation stays open across the reveal.
+    if (typeof clearTimeout === 'function') clearTimeout(revealTimer);
+    if (typeof setTimeout === 'function') {
+      const now = Date.now();
+      const next = [data.revealAt, data.closeAt]
+        .map(value => value ? new Date(value).getTime() : NaN)
+        .filter(time => Number.isFinite(time) && time > now)
+        .sort((a, b) => a - b)[0];
+      // While the album is still hidden, also re-check once a minute so a
+      // changed "Album reveal at" reaches a page that is already open.
+      let delay = next ? next - now + 1000 : 0;
+      if (!data.revealed) delay = delay ? Math.min(delay, 60000) : 60000;
+      if (delay) revealTimer = setTimeout(() => { state().catch(() => {}); }, Math.min(delay, 2147483647));
+    }
   }
   async function queueFile(file) {
     if (!file) return;
@@ -227,7 +245,7 @@
   document.getElementById('cameraSwitch')?.addEventListener('click', switchCamera);
   document.getElementById('cameraCancel')?.addEventListener('click', stopStream);
   captureDialog?.addEventListener('close', stopStream);
-  document.addEventListener?.('visibilitychange', () => { if (document.hidden) stopStream(); });
+  document.addEventListener?.('visibilitychange', () => { if (document.hidden) stopStream(); else state().catch(() => {}); });
   document.getElementById('cameraChoosePhoto')?.addEventListener('click',()=>fileInputs[1].click());
   document.getElementById('cameraOpenAlbum')?.addEventListener('click', () => {
     if (!albumDialog || typeof albumDialog.showModal !== 'function') { document.getElementById('cameraGallery')?.scrollIntoView({block:'center'}); return; }

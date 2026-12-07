@@ -68,6 +68,18 @@ camera=await call('/camera/state?code='+code);assert.equal((await camera.json())
 assert.equal((await call('/camera/reveal',{action:'open'})).status,401,'reveal requires admin authorization');
 assert.equal((await call('/camera/admin',undefined)).status,401,'moderation listing requires admin authorization');
 const adminPhotos=await worker.fetch(new Request('https://test.invalid/camera/admin',{headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET}}),env);assert.equal((await adminPhotos.json()).photos[0].id,uploaded.id);
+// The album dashboard signs in with admin/password defaults, adds an approved
+// photo without touching a guest quota, and removes it from R2 and D1.
+const basicAuth='Basic '+Buffer.from('admin:password').toString('base64');
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:'Basic '+Buffer.from('admin:nope').toString('base64')}}),env)).status,401,'wrong dashboard credentials are refused');
+const albumUpload=await worker.fetch(new Request('https://test.invalid/camera/admin/upload',{method:'POST',headers:{Authorization:basicAuth,'Content-Type':'image/jpeg'},body:new Uint8Array([11,12,13])}),env);
+assert.equal(albumUpload.status,200,'the album dashboard can add a photo');
+const albumAdded=await albumUpload.json();
+const albumList=await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:basicAuth}}),env);
+assert.ok((await albumList.json()).photos.some(photo=>photo.id===albumAdded.id&&photo.status==='approved'),'dashboard uploads join the album already approved');
+const albumRemove=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:basicAuth,'Content-Type':'application/json'},body:JSON.stringify({id:albumAdded.id,action:'remove'})}),env);
+assert.equal(albumRemove.status,200,'the album dashboard can remove an approved photo');
+assert.equal(env.PHOTOS.objects.has('album/'+albumAdded.id),false,'removing a dashboard photo deletes its stored object');
 const pendingAdminBeforeReveal=await worker.fetch(new Request('https://test.invalid/camera/photo/'+secondPhoto.id,{headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET}}),env);assert.equal(pendingAdminBeforeReveal.status,200,'admin can privately retrieve an unapproved image without guest code');
 const moderate=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({id:uploaded.id,action:'approve'})}),env);assert.equal(moderate.status,200);
 const reject=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({id:secondPhoto.id,action:'reject'})}),env);assert.equal(reject.status,200);assert.equal(env.PHOTOS.objects.has(await sha256(code)+'/'+secondPhoto.id),false,'rejection also deletes the private image object');

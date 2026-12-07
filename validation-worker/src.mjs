@@ -6,6 +6,10 @@ const headers = {
   'X-Content-Type-Options':'nosniff'
 };
 const reply = (body, status=200) => Response.json(body,{status,headers});
+// Album-dashboard uploads are not tied to a guest invitation. The sentinel
+// owner keeps them out of every guest's exposure count; schema.sql exempts it
+// from the quota trigger.
+const ALBUM_ADMIN_OWNER = 'album-admin';
 const WEDDING_START = Date.parse('2027-01-17T19:00:00+07:00');
 // Fallbacks only: the couple sets all three times in the sheet's Settings tab
 // and every sync replaces these values.
@@ -80,6 +84,24 @@ async function authorized(request,secret) {
   if (!secret) return false;
   return await sha256(request.headers.get('Authorization')||'') === await sha256('Bearer '+secret);
 }
+// The dashboard signs in with a username and password instead of handling the
+// Worker secret in the browser. Both credentials are hashed before comparing
+// so the check does not leak a matching prefix. Set CAMERA_ADMIN_USER and
+// CAMERA_ADMIN_PASSWORD as Worker secrets to replace the admin/password
+// defaults; the long-lived CAMERA_ADMIN_SECRET bearer still works for scripts.
+async function adminAuthorized(request,env) {
+  if (await authorized(request,env.CAMERA_ADMIN_SECRET)) return true;
+  const match=(request.headers.get('Authorization')||'').match(/^Basic\s+([A-Za-z0-9+/=]+)$/i);
+  if(!match) return false;
+  let decoded;
+  try{decoded=atob(match[1]);}catch{return false;}
+  const separator=decoded.indexOf(':');
+  if(separator<0) return false;
+  const user=decoded.slice(0,separator),password=decoded.slice(separator+1);
+  const expectedUser=env.CAMERA_ADMIN_USER||'admin';
+  const expectedPassword=env.CAMERA_ADMIN_PASSWORD||'password';
+  return await sha256(user)===await sha256(expectedUser)&&await sha256(password)===await sha256(expectedPassword);
+}
 export default {
   async fetch(request, env) {
     const path=new URL(request.url).pathname;
@@ -112,23 +134,55 @@ export default {
       }
       if(path==='/camera/reveal'&&request.method==='POST'){
         const body=await request.json().catch(()=>null);
-        if(!body||!['open','close','auto'].includes(body.action)||!await authorized(request,env.CAMERA_ADMIN_SECRET))return reply({ok:false,error:'Unauthorized'},401);
+        if(!body||!['open','close','auto'].includes(body.action)||!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
         if(body.action==='auto')await env.DB.prepare('DELETE FROM camera_reveal_override WHERE id=1').run();
         else await env.DB.prepare('INSERT INTO camera_reveal_override(id,mode,updated_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode,updated_at=excluded.updated_at').bind(body.action==='open'?'open':'closed',Date.now()).run();
         const schedule=await cameraSchedule(env);
         return reply({ok:true,revealed:await albumRevealed(env,schedule),revealAt:new Date(schedule.revealAt).toISOString(),closed:cameraClosed(schedule),closeAt:new Date(schedule.closeAt).toISOString()});
       }
       if(path==='/camera/admin'&&request.method==='GET'){
-        if(!await authorized(request,env.CAMERA_ADMIN_SECRET))return reply({ok:false,error:'Unauthorized'},401);
+        if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
+        const all=new URL(request.url).searchParams.get('all')==='1';
         const schedule=await cameraSchedule(env);
         const override=await env.DB.prepare('SELECT mode FROM camera_reveal_override WHERE id=1').first();
-        const photos=await env.DB.prepare('SELECT id,created_at AS createdAt,byte_size AS byteSize,status FROM camera_photos WHERE status=\'pending\' ORDER BY created_at').all();
+        // The default listing stays focused on pending moderation; the album
+        // dashboard asks for `all=1` so it can add and remove any photo.
+        const photos=await env.DB.prepare(`SELECT id,created_at AS createdAt,byte_size AS byteSize,status FROM camera_photos WHERE ${all?'1=1':"status='pending'"} ORDER BY created_at ${all?'DESC':'ASC'}`).all();
         return reply({ok:true,revealed:await albumRevealed(env,schedule),unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),closeAt:new Date(schedule.closeAt).toISOString(),closed:cameraClosed(schedule),override:override?.mode||'auto',photos:photos.results||[]});
+      }
+      if(path==='/camera/admin/upload'&&request.method==='POST'){
+        if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
+        const type=request.headers.get('Content-Type')||'';
+        if(!/^image\/(jpeg|png|webp)$/.test(type))return reply({ok:false,error:'Unsupported image type'},415);
+        const data=await request.arrayBuffer();
+        if(!data.byteLength||data.byteLength>12582912)return reply({ok:false,error:'Photo must be under 12 MB'},413);
+        const id=crypto.randomUUID(),key='album/'+id;
+        try{await env.PHOTOS.put(key,data,{httpMetadata:{contentType:type}});}
+        catch{return reply({ok:false,error:'Could not store the photo'},503);}
+        try{
+          // Dashboard uploads join the album already approved, so they appear
+          // as soon as the album is visible instead of waiting in moderation.
+          await env.DB.prepare("INSERT INTO camera_photos(id,code_hash,object_key,content_type,byte_size,created_at,status) VALUES(?,?,?,?,?,?,'approved')").bind(id,ALBUM_ADMIN_OWNER,key,type,data.byteLength,Date.now()).run();
+        }catch(error){
+          await env.PHOTOS.delete(key);
+          if(String(error).includes('exposure quota exhausted'))return reply({ok:false,error:'Run the updated schema.sql before using album uploads'},503);
+          throw error;
+        }
+        return reply({ok:true,id});
       }
       if(path==='/camera/moderate'&&request.method==='POST'){
         const body=await request.json().catch(()=>null);
-        if(!await authorized(request,env.CAMERA_ADMIN_SECRET))return reply({ok:false,error:'Unauthorized'},401);
-        if(!body||!['approve','reject'].includes(body.action)||!/^([a-f0-9-]{36})$/.test(body.id||''))return reply({ok:false,error:'Invalid moderation request'},400);
+        if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
+        if(!body||!['approve','reject','remove'].includes(body.action)||!/^([a-f0-9-]{36})$/.test(body.id||''))return reply({ok:false,error:'Invalid moderation request'},400);
+        // `remove` deletes a photo in any state, which is what the album
+        // dashboard uses. `reject` remains the pending-only takedown path.
+        if(body.action==='remove'){
+          const object=await env.DB.prepare('SELECT object_key FROM camera_photos WHERE id=?').bind(body.id).first();
+          if(!object)return reply({ok:false,error:'Photo not found'},404);
+          await env.PHOTOS.delete(object.object_key);
+          await env.DB.prepare('DELETE FROM camera_photos WHERE id=?').bind(body.id).run();
+          return reply({ok:true});
+        }
         const changed=await env.DB.prepare('UPDATE camera_photos SET status=? WHERE id=? AND status=\'pending\'').bind(body.action==='approve'?'approved':'rejected',body.id).run();
         if(!changed.meta?.changes)return reply({ok:false,error:'Photo is no longer awaiting moderation'},404);
         if(body.action==='reject'){
@@ -163,7 +217,7 @@ export default {
       if(path.startsWith('/camera/photo/')&&request.method==='GET'){
         const id=path.slice('/camera/photo/'.length),code=new URL(request.url).searchParams.get('code')||'';
         if(!/^[a-f0-9-]{36}$/.test(id))return reply({ok:false,error:'Not found'},404);
-        const admin=await authorized(request,env.CAMERA_ADMIN_SECRET);
+        const admin=await adminAuthorized(request,env);
         if(!admin&&!/^[a-zA-Z0-9]{8,64}$/.test(code))return reply({ok:false,error:'Not found'},404);
         const hash=await sha256(code);
         if(!admin){

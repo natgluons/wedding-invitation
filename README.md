@@ -128,6 +128,7 @@ The **Words of Love** section above the closing screen lets guests leave a wish.
 - `index.html`, `styles.css`, `main.js`: the working invitation
 - `404.html`: forwards pretty links such as `/alice` on GitHub Pages
 - `config.js`: RSVP endpoint, published site URL, WhatsApp fallback
+- `album-admin.html`: private dashboard for adding and removing Wedding Album photos
 - `rsvp-backend/Code.gs`: Google Apps Script backend for the RSVP sheet
 - `tools/generate-links.js`: builds personalised links from a guest CSV
 - `guests.example.csv`: guest list template (`name,seats`)
@@ -303,3 +304,28 @@ Run `node tests/guest-whitelist.cjs` to cover wishlist visibility, claim locking
 ## Fast Cloudflare invitation validation
 
 The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the existing short links. Apps Script remains responsible for saved responses and writes. Follow `validation-worker/README.md` for the one-time Google-side sync activation. The private configuration file is `rsvp-backend/worker-sync.private.gs` (git-ignored); it is for the Apps Script project, never the website. Before initial sync the site falls back to its existing Apps Script check. Guest edits then sync automatically, with a five-minute backup trigger.
+
+## Wedding album dashboard
+
+Open **<https://wedding-natasha.richardputra.com/album-admin.html>** on the same domain as the invitation. The dashboard lists every Wedding Album photo, lets you add JPEG/PNG/WebP files up to 12 MB, approve pending guest photos, and remove any photo from R2 and D1.
+
+Sign in with the dashboard credentials. The defaults are:
+
+- Username: `admin`
+- Password: `password`
+
+The Worker checks these server-side. To change them, set `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` as Worker secrets; the long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts. The browser keeps the session only in `sessionStorage` for the current tab.
+
+Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open.
+
+Deploy the dashboard and Worker in this order:
+
+```sh
+# 1. The trigger change exempts dashboard uploads from the guest quota.
+npx wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql
+
+# 2. Deploy the Worker with the new admin endpoints.
+npx wrangler deploy --config validation-worker/wrangler.jsonc
+```
+
+The site deploy after that publishes `album-admin.html` at the link above.

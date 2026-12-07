@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <title>Wedding Album Admin</title>
+  <link rel="icon" href="assets/svg/favicon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --ink: #3d3128;
+      --muted: #7b6a58;
+      --paper: #fbf6ec;
+      --paper-deep: #f3e8d6;
+      --line: #d8c5a6;
+      --red: #9e2b25;
+      --red-dark: #7c1f1b;
+      --green: #5f7345;
+      --shadow: 0 18px 50px rgba(75, 51, 29, .12);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 8%, rgba(255, 255, 255, .85), transparent 34rem),
+        radial-gradient(circle at 88% 0%, rgba(216, 178, 128, .22), transparent 40rem),
+        var(--paper);
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.55;
+    }
+    body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background-image: url("assets/svg/paper-texture.svg");
+      background-size: 520px;
+      opacity: .35;
+      z-index: -1;
+    }
+    .shell { width: min(1080px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0 72px; }
+    .masthead { max-width: 720px; margin-bottom: 30px; }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--red);
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+    h1, h2 {
+      font-family: Georgia, "Times New Roman", serif;
+      font-weight: 500;
+      letter-spacing: .01em;
+    }
+    h1 { margin: 0 0 8px; font-size: clamp(2.1rem, 5vw, 3.4rem); line-height: 1.05; }
+    h2 { margin: 0; font-size: 1.25rem; }
+    .lede { margin: 0; max-width: 58ch; color: var(--muted); }
+    .card, .panel {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: rgba(255, 252, 245, .88);
+      box-shadow: var(--shadow);
+    }
+    .card { max-width: 440px; padding: 26px; }
+    form { display: grid; gap: 16px; margin-top: 18px; }
+    label { display: grid; gap: 7px; color: var(--muted); font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 13px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fffdf8;
+      color: var(--ink);
+      font: inherit;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    input:focus-visible, button:focus-visible, .dropzone:focus-within { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 18px;
+      background: var(--red);
+      color: #fff9f0;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .16s ease, transform .16s ease;
+    }
+    button:hover { background: var(--red-dark); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .55; cursor: wait; }
+    button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    button.ghost:hover { background: var(--paper-deep); }
+    button.remove { color: var(--red); border-color: rgba(158, 43, 37, .35); }
+    button.remove:hover { background: #fbeceb; }
+    .hint { margin: 14px 0 0; color: var(--muted); font-size: .82rem; }
+    code { padding: 1px 5px; border-radius: 5px; background: var(--paper-deep); font-size: .92em; }
+    .panel { padding: 24px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 22px; }
+    .state { margin: 0; color: var(--muted); font-size: .88rem; }
+    .toolbar-actions { display: flex; gap: 8px; }
+    .upload-card {
+      display: grid;
+      grid-template-columns: minmax(180px, 1fr) minmax(230px, 1.2fr);
+      gap: 18px;
+      align-items: center;
+      padding: 18px;
+      border: 1px dashed var(--line);
+      border-radius: 14px;
+      background: rgba(243, 232, 214, .35);
+    }
+    .dropzone {
+      display: grid;
+      place-items: center;
+      gap: 3px;
+      min-height: 104px;
+      padding: 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #fffdf8;
+      color: var(--ink);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .dropzone:hover, .dropzone.is-drag { border-color: var(--red); background: #fff8f4; }
+    .dropzone.is-busy { opacity: .62; pointer-events: none; }
+    .dropzone-title { font-family: Georgia, "Times New Roman", serif; font-size: 1.2rem; }
+    .dropzone-note { color: var(--muted); font-size: .82rem; }
+    .upload-queue { grid-column: 1 / -1; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .82rem; }
+    .upload-queue li { padding: 7px 10px; border-radius: 8px; background: var(--paper); color: var(--muted); }
+    .upload-queue li[data-kind="done"] { color: var(--green); }
+    .upload-queue li[data-kind="error"] { color: var(--red); }
+    .list-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; justify-content: space-between; margin: 30px 0 14px; }
+    .count { margin: 0; color: var(--muted); font-size: .85rem; }
+    .empty { margin: 0; padding: 30px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); text-align: center; }
+    .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+    .photo-card { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .photo-frame { position: relative; aspect-ratio: 1; background: var(--paper-deep); }
+    .photo-frame::after {
+      content: "Loading";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: .78rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .photo-frame img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease; }
+    .photo-card.is-loaded .photo-frame::after { content: none; }
+    .photo-card.is-loaded .photo-frame img { opacity: 1; }
+    .photo-card.is-failed .photo-frame::after { content: "No preview"; }
+    .badge {
+      position: absolute;
+      top: 9px;
+      left: 9px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(61, 49, 40, .82);
+      color: #fff9f0;
+      font-size: .66rem;
+      font-weight: 700;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .badge[data-status="approved"] { background: rgba(95, 115, 69, .9); }
+    .badge[data-status="pending"] { background: rgba(158, 43, 37, .9); }
+    .photo-meta { margin: 0; padding: 10px 12px 0; color: var(--muted); font-size: .74rem; }
+    .photo-actions { display: flex; gap: 8px; padding: 10px 12px 12px; }
+    .photo-actions button { flex: 1; padding: 8px 10px; font-size: .78rem; }
+    .status { min-height: 1.5em; margin: 18px 0 0; color: var(--muted); font-size: .88rem; }
+    .status[data-kind="error"] { color: var(--red); }
+    .status[data-kind="ok"] { color: var(--green); }
+    @media (max-width: 640px) {
+      .shell { padding-top: 30px; }
+      .upload-card { grid-template-columns: 1fr; }
+      .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <p class="eyebrow">Private · Richard &amp; Natasha</p>
+      <h1>Wedding Album</h1>
+      <p class="lede">Add photos to the shared album or remove ones you no longer want. Uploaded photos are already approved, so they join the album as soon as it is revealed.</p>
+    </header>
+
+    <section class="card" id="loginCard">
+      <h2>Sign in</h2>
+      <form id="loginForm">
+        <label for="username">Username
+          <input id="username" name="username" autocomplete="username" value="admin" required />
+        </label>
+        <label for="password">Password
+          <input id="password" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" id="loginButton">Open dashboard</button>
+      </form>
+      <p class="hint">Default credentials: <code>admin</code> / <code>password</code>. Set <code>CAMERA_ADMIN_USER</code> and <code>CAMERA_ADMIN_PASSWORD</code> as Worker secrets to change them.</p>
+    </section>
+
+    <section class="panel" id="dashboard" hidden>
+      <div class="toolbar">
+        <p id="albumState" class="state"></p>
+        <div class="toolbar-actions">
+          <button id="refreshButton" type="button" class="ghost">Refresh</button>
+          <button id="signOutButton" type="button" class="ghost">Sign out</button>
+        </div>
+      </div>
+
+      <div class="upload-card">
+        <div>
+          <h2>Add photos</h2>
+          <p class="hint">JPEG, PNG or WebP · up to 12 MB each.</p>
+        </div>
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <span class="dropzone-title">Choose photos</span>
+          <span class="dropzone-note">or drop them here</span>
+        </label>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+        <ul id="uploadQueue" class="upload-queue" aria-live="polite"></ul>
+      </div>
+
+      <div class="list-head">
+        <h2>Photos</h2>
+        <p id="countLine" class="count"></p>
+      </div>
+      <p id="emptyState" class="empty" hidden>No photos in the album yet.</p>
+      <ul id="photoGrid" class="photo-grid"></ul>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </main>
+
+  <template id="photoTemplate">
+    <li class="photo-card">
+      <div class="photo-frame">
+        <img alt="" loading="lazy" decoding="async" />
+        <span class="badge"></span>
+      </div>
+      <p class="photo-meta"></p>
+      <div class="photo-actions">
+        <button type="button" data-action="approve" class="approve">Approve</button>
+        <button type="button" data-action="remove" class="remove">Remove</button>
+      </div>
+    </li>
+  </template>
+
+  <script src="config.js"></script>
+  <script>
+    (() => {
+      const config = window.WEDDING_CONFIG || {};
+      const endpoint = String(config.cameraEndpoint || 'https://wedding-invitation-validation.richardputra2910.workers.dev').replace(/\/$/, '');
+      const SESSION_KEY = 'weddingAlbumAdminSession';
+      const MAX_BYTES = 12 * 1024 * 1024;
+      const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+      const loginCard = document.getElementById('loginCard');
+      const loginForm = document.getElementById('loginForm');
+      const loginButton = document.getElementById('loginButton');
+      const usernameInput = document.getElementById('username');
+      const passwordInput = document.getElementById('password');
+      const dashboard = document.getElementById('dashboard');
+      const albumState = document.getElementById('albumState');
+      const refreshButton = document.getElementById('refreshButton');
+      const signOutButton = document.getElementById('signOutButton');
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('fileInput');
+      const uploadQueue = document.getElementById('uploadQueue');
+      const photoGrid = document.getElementById('photoGrid');
+      const emptyState = document.getElementById('emptyState');
+      const countLine = document.getElementById('countLine');
+      const statusLine = document.getElementById('status');
+      const photoTemplate = document.getElementById('photoTemplate');
+
+      let authorization = '';
+      let photos = [];
+      const objectUrls = new Set();
+
+      const setStatus = (text, kind = '') => {
+        statusLine.textContent = text;
+        statusLine.dataset.kind = kind;
+      };
+      const formatTime = value => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'an unset time';
+        return new Intl.DateTimeFormat('en-GB', {
+          day: 'numeric', month: 'short', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'
+        }).format(date) + ' WIB';
+      };
+      const basicAuth = (username, password) => {
+        const bytes = new TextEncoder().encode(`${username}:${password}`);
+        let binary = '';
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return `Basic ${btoa(binary)}`;
+      };
+      const releasePreviews = () => {
+        for (const url of objectUrls) URL.revokeObjectURL(url);
+        objectUrls.clear();
+      };
+
+      async function api(path, options = {}) {
+        const response = await fetch(`${endpoint}${path}`, {
+          ...options,
+          headers: { Authorization: authorization, ...(options.headers || {}) },
+          cache: 'no-store'
+        });
+        const isJson = (response.headers.get('Content-Type') || '').includes('application/json');
+        const data = isJson ? await response.json().catch(() => null) : null;
+        if (!response.ok) {
+          const error = new Error((data && data.error) || `Request failed (${response.status}).`);
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      }
+
+      function signOut(message = 'Signed out.') {
+        sessionStorage.removeItem(SESSION_KEY);
+        authorization = '';
+        photos = [];
+        releasePreviews();
+        photoGrid.replaceChildren();
+        uploadQueue.replaceChildren();
+        dashboard.hidden = true;
+        loginCard.hidden = false;
+        passwordInput.value = '';
+        setStatus(message);
+        usernameInput.focus();
+      }
+
+      function photoCard(photo) {
+        const card = photoTemplate.content.firstElementChild.cloneNode(true);
+        const image = card.querySelector('img');
+        const badge = card.querySelector('.badge');
+        const meta = card.querySelector('.photo-meta');
+        const approveButton = card.querySelector('[data-action="approve"]');
+        const removeButton = card.querySelector('[data-action="remove"]');
+        badge.textContent = photo.status;
+        badge.dataset.status = photo.status;
+        meta.textContent = `${Math.round(photo.byteSize / 1024)} KB · ${formatTime(photo.createdAt)}`;
+        if (photo.status !== 'pending') approveButton.hidden = true;
+        approveButton.addEventListener('click', () => moderate(photo, 'approve'));
+        removeButton.addEventListener('click', () => moderate(photo, 'remove'));
+        image.alt = `Album photo from ${formatTime(photo.createdAt)}`;
+        const preview = async () => {
+          try {
+            const response = await fetch(`${endpoint}/camera/photo/${encodeURIComponent(photo.id)}`, {
+              headers: { Authorization: authorization },
+              cache: 'no-store'
+            });
+            if (!response.ok) throw new Error('Preview unavailable');
+            const url = URL.createObjectURL(await response.blob());
+            objectUrls.add(url);
+            if (!card.isConnected) { URL.revokeObjectURL(url); objectUrls.delete(url); return; }
+            image.src = url;
+            card.classList.add('is-loaded');
+          } catch {
+            card.classList.add('is-failed');
+          }
+        };
+        preview();
+        return card;
+      }
+
+      function render(data) {
+        photos = data.photos || [];
+        const pending = photos.filter(photo => photo.status === 'pending').length;
+        const visibility = data.revealed
+          ? 'Album live for guests'
+          : data.override === 'closed'
+            ? 'Album hidden by an override'
+            : `Album hidden until ${formatTime(data.revealAt)}`;
+        albumState.textContent = `${visibility} · camera closes ${formatTime(data.closeAt)}`;
+        releasePreviews();
+        photoGrid.replaceChildren();
+        photos.forEach(photo => photoGrid.append(photoCard(photo)));
+        emptyState.hidden = photos.length > 0;
+        countLine.textContent = `${photos.length} photo${photos.length === 1 ? '' : 's'}` + (pending ? ` · ${pending} awaiting approval` : '');
+      }
+
+      async function refresh(quiet = false) {
+        if (!quiet) setStatus('Loading the album…');
+        const data = await api('/camera/admin?all=1');
+        render(data);
+        if (!quiet) setStatus('');
+      }
+
+      async function signIn(username, password) {
+        authorization = basicAuth(username, password);
+        try {
+          await refresh(true);
+        } catch (error) {
+          authorization = '';
+          if (error.status === 401) {
+            setStatus('Wrong username or password.', 'error');
+          } else {
+            setStatus(error.message, 'error');
+          }
+          return false;
+        }
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ username, password }));
+        loginCard.hidden = true;
+        dashboard.hidden = false;
+        setStatus('');
+        return true;
+      }
+
+      async function moderate(photo, action) {
+        if (action === 'remove' && !confirm('Remove this photo from the wedding album? It will be deleted from storage.')) return;
+        try {
+          setStatus(action === 'remove' ? 'Removing photo…' : 'Approving photo…');
+          await api('/camera/moderate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: photo.id, action })
+          });
+          await refresh(true);
+          setStatus(action === 'remove' ? 'Photo removed.' : 'Photo approved.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function uploadFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        uploadQueue.replaceChildren();
+        dropzone.classList.add('is-busy');
+        let added = 0;
+        for (const file of files) {
+          const row = document.createElement('li');
+          row.textContent = `${file.name} — waiting`;
+          uploadQueue.append(row);
+          if (!TYPES.has(file.type)) {
+            row.textContent = `${file.name} — choose a JPEG, PNG or WebP`;
+            row.dataset.kind = 'error';
+            continue;
+          }
+          if (file.size > MAX_BYTES) {
+            row.textContent = `${file.name} — larger than 12 MB`;
+            row.dataset.kind = 'error';
+            continue;
+          }
+          try {
+            row.textContent = `${file.name} — uploading…`;
+            await api('/camera/admin/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': file.type },
+              body: file
+            });
+            row.textContent = `${file.name} — added`;
+            row.dataset.kind = 'done';
+            added++;
+          } catch (error) {
+            if (error.status === 401) {
+              signOut('Your session expired. Sign in again.');
+              return;
+            }
+            row.textContent = `${file.name} — ${error.message}`;
+            row.dataset.kind = 'error';
+          }
+        }
+        dropzone.classList.remove('is-busy');
+        fileInput.value = '';
+        if (added) {
+          try {
+            await refresh(true);
+            setStatus(`${added} photo${added === 1 ? '' : 's'} added to the album.`, 'ok');
+          } catch (error) {
+            if (error.status === 401) signOut('Your session expired. Sign in again.');
+            else setStatus(error.message, 'error');
+          }
+        }
+      }
+
+      loginForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        loginButton.disabled = true;
+        await signIn(usernameInput.value.trim(), passwordInput.value);
+        loginButton.disabled = false;
+      });
+      refreshButton.addEventListener('click', () => {
+        refresh().catch(error => {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        });
+      });
+      signOutButton.addEventListener('click', () => signOut());
+      fileInput.addEventListener('change', () => uploadFiles(fileInput.files));
+      dropzone.addEventListener('dragover', event => {
+        event.preventDefault();
+        dropzone.classList.add('is-drag');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-drag'));
+      dropzone.addEventListener('drop', event => {
+        event.preventDefault();
+        dropzone.classList.remove('is-drag');
+        uploadFiles(event.dataTransfer.files);
+      });
+
+      const saved = (() => {
+        try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); }
+        catch { return null; }
+      })();
+      if (saved && saved.username && saved.password) {
+        signIn(saved.username, saved.password);
+      }
+    })();
+  </script>
+</body>
+</html>
