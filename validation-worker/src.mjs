@@ -84,11 +84,9 @@ async function authorized(request,secret) {
   if (!secret) return false;
   return await sha256(request.headers.get('Authorization')||'') === await sha256('Bearer '+secret);
 }
-// The dashboard signs in with a username and password instead of handling the
+// The dashboard signs in with required Worker secrets instead of handling the
 // Worker secret in the browser. Both credentials are hashed before comparing
-// so the check does not leak a matching prefix. Set CAMERA_ADMIN_USER and
-// CAMERA_ADMIN_PASSWORD as Worker secrets to replace the admin/password
-// defaults; the long-lived CAMERA_ADMIN_SECRET bearer still works for scripts.
+// so the check does not leak a matching prefix.
 async function adminAuthorized(request,env) {
   if (await authorized(request,env.CAMERA_ADMIN_SECRET)) return true;
   const match=(request.headers.get('Authorization')||'').match(/^Basic\s+([A-Za-z0-9+/=]+)$/i);
@@ -98,8 +96,9 @@ async function adminAuthorized(request,env) {
   const separator=decoded.indexOf(':');
   if(separator<0) return false;
   const user=decoded.slice(0,separator),password=decoded.slice(separator+1);
-  const expectedUser=env.CAMERA_ADMIN_USER||'admin';
-  const expectedPassword=env.CAMERA_ADMIN_PASSWORD||'password';
+  const expectedUser=env.CAMERA_ADMIN_USER;
+  const expectedPassword=env.CAMERA_ADMIN_PASSWORD;
+  if(typeof expectedUser!=='string'||!expectedUser||typeof expectedPassword!=='string'||!expectedPassword)return false;
   return await sha256(user)===await sha256(expectedUser)&&await sha256(password)===await sha256(expectedPassword);
 }
 export default {
@@ -142,12 +141,9 @@ export default {
       }
       if(path==='/camera/admin'&&request.method==='GET'){
         if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
-        const all=new URL(request.url).searchParams.get('all')==='1';
         const schedule=await cameraSchedule(env);
         const override=await env.DB.prepare('SELECT mode FROM camera_reveal_override WHERE id=1').first();
-        // The default listing stays focused on pending moderation; the album
-        // dashboard asks for `all=1` so it can add and remove any photo.
-        const photos=await env.DB.prepare(`SELECT id,created_at AS createdAt,byte_size AS byteSize,status FROM camera_photos WHERE ${all?'1=1':"status='pending'"} ORDER BY created_at ${all?'DESC':'ASC'}`).all();
+        const photos=await env.DB.prepare('SELECT id,created_at AS createdAt,byte_size AS byteSize,status FROM camera_photos ORDER BY created_at DESC').all();
         return reply({ok:true,revealed:await albumRevealed(env,schedule),unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),closeAt:new Date(schedule.closeAt).toISOString(),closed:cameraClosed(schedule),override:override?.mode||'auto',photos:photos.results||[]});
       }
       if(path==='/camera/admin/upload'&&request.method==='POST'){
@@ -173,23 +169,11 @@ export default {
       if(path==='/camera/moderate'&&request.method==='POST'){
         const body=await request.json().catch(()=>null);
         if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
-        if(!body||!['approve','reject','remove'].includes(body.action)||!/^([a-f0-9-]{36})$/.test(body.id||''))return reply({ok:false,error:'Invalid moderation request'},400);
-        // `remove` deletes a photo in any state, which is what the album
-        // dashboard uses. `reject` remains the pending-only takedown path.
-        if(body.action==='remove'){
-          const object=await env.DB.prepare('SELECT object_key FROM camera_photos WHERE id=?').bind(body.id).first();
-          if(!object)return reply({ok:false,error:'Photo not found'},404);
-          await env.PHOTOS.delete(object.object_key);
-          await env.DB.prepare('DELETE FROM camera_photos WHERE id=?').bind(body.id).run();
-          return reply({ok:true});
-        }
-        const changed=await env.DB.prepare('UPDATE camera_photos SET status=? WHERE id=? AND status=\'pending\'').bind(body.action==='approve'?'approved':'rejected',body.id).run();
-        if(!changed.meta?.changes)return reply({ok:false,error:'Photo is no longer awaiting moderation'},404);
-        if(body.action==='reject'){
-          const object=await env.DB.prepare('SELECT object_key FROM camera_photos WHERE id=?').bind(body.id).first();
-          if(object)await env.PHOTOS.delete(object.object_key);
-          await env.DB.prepare('DELETE FROM camera_photos WHERE id=?').bind(body.id).run();
-        }
+        if(!body||body.action!=='remove'||!/^([a-f0-9-]{36})$/.test(body.id||''))return reply({ok:false,error:'Invalid moderation request'},400);
+        const object=await env.DB.prepare('SELECT object_key FROM camera_photos WHERE id=?').bind(body.id).first();
+        if(!object)return reply({ok:false,error:'Photo not found'},404);
+        await env.PHOTOS.delete(object.object_key);
+        await env.DB.prepare('DELETE FROM camera_photos WHERE id=?').bind(body.id).run();
         return reply({ok:true});
       }
       if(path==='/camera/upload'&&request.method==='POST'){
@@ -208,10 +192,10 @@ export default {
         const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE code_hash=? AND status!='rejected'").bind(hash).first()).n;
         if(!guest.camera_exposures||used>=guest.camera_exposures)return reply({ok:false,error:'No exposures remain'},409);
         const id=crypto.randomUUID(),key=hash+'/'+id;
-        try{await env.DB.prepare('INSERT INTO camera_photos(id,code_hash,object_key,content_type,byte_size,created_at) VALUES(?,?,?,?,?,?)').bind(id,hash,key,type,data.byteLength,Date.now()).run();}
+        try{await env.DB.prepare("INSERT INTO camera_photos(id,code_hash,object_key,content_type,byte_size,created_at,status) VALUES(?,?,?,?,?,?,'approved')").bind(id,hash,key,type,data.byteLength,Date.now()).run();}
         catch(error){await env.PHOTOS.delete(key);if(String(error).includes('exposure quota exhausted'))return reply({ok:false,error:'No exposures remain'},409);throw error;}
         try{await env.PHOTOS.put(key,data,{httpMetadata:{contentType:type}});}
-        catch(error){await env.DB.prepare('DELETE FROM camera_photos WHERE id=? AND status=\'pending\'').bind(id).run();throw error;}
+        catch(error){await env.DB.prepare('DELETE FROM camera_photos WHERE id=?').bind(id).run();throw error;}
         return reply({ok:true,id,used:used+1,remaining:guest.camera_exposures-used-1});
       }
       if(path.startsWith('/camera/photo/')&&request.method==='GET'){

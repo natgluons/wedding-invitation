@@ -9,3 +9,10 @@ wrangler.json
 wrangler.jsonc
 .env
 .env.*
+.dev.vars*
+*.md
+*.csv
+tests/**
+tools/**
+validation-worker/**
+rsvp-backend/**

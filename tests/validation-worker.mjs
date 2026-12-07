@@ -4,8 +4,13 @@ import {readFileSync} from 'node:fs';
 import worker,{sha256,validateSnapshot} from '../validation-worker/src.mjs';
 const sqlite=new DatabaseSync(':memory:');
 sqlite.exec(readFileSync(new URL('../validation-worker/schema.sql',import.meta.url),'utf8'));
+sqlite.exec('DROP TRIGGER camera_exposure_quota');
+sqlite.prepare("INSERT INTO camera_photos(id,code_hash,object_key,content_type,byte_size,created_at,status) VALUES('legacy-pending','legacy-owner','legacy/key','image/jpeg',1,0,'pending')").run();
+sqlite.exec(readFileSync(new URL('../validation-worker/schema.sql',import.meta.url),'utf8'));
+assert.equal(sqlite.prepare("SELECT status FROM camera_photos WHERE id='legacy-pending'").get().status,'approved','schema migration publishes previously pending guest photos');
+sqlite.prepare("DELETE FROM camera_photos WHERE id='legacy-pending'").run();
 const wrap=(sql,args=[])=>({sql,args,bind(...values){return wrap(sql,values)},async first(){return sqlite.prepare(sql).get(...args)||null},async all(){return {results:sqlite.prepare(sql).all(...args)}},async run(){const result=sqlite.prepare(sql).run(...args);return {meta:{changes:Number(result.changes)}}}});
-const env={SYNC_SECRET:'test-only-secret',CAMERA_ADMIN_SECRET:'admin-test-secret',MAX_SYNC_AGE_SECONDS:'900',PHOTOS:{objects:new Map(),failPut:false,async put(key,data){if(this.failPut)throw Error('simulated R2 failure');this.objects.set(key,data)},async get(key){const data=this.objects.get(key);return data?{body:data}:null},async delete(key){this.objects.delete(key)}},DB:{prepare:sql=>wrap(sql),async batch(statements){sqlite.exec('BEGIN');try{for(const {sql,args}of statements)sqlite.prepare(sql).run(...args);sqlite.exec('COMMIT');}catch(error){sqlite.exec('ROLLBACK');throw error;}}}};
+const env={SYNC_SECRET:'test-only-secret',CAMERA_ADMIN_SECRET:'admin-test-secret',CAMERA_ADMIN_USER:'test-admin',CAMERA_ADMIN_PASSWORD:'test-only-password',MAX_SYNC_AGE_SECONDS:'900',PHOTOS:{objects:new Map(),failPut:false,async put(key,data){if(this.failPut)throw Error('simulated R2 failure');this.objects.set(key,data)},async get(key){const data=this.objects.get(key);return data?{body:data}:null},async delete(key){this.objects.delete(key)}},DB:{prepare:sql=>wrap(sql),async batch(statements){sqlite.exec('BEGIN');try{for(const {sql,args}of statements)sqlite.prepare(sql).run(...args);sqlite.exec('COMMIT');}catch(error){sqlite.exec('ROLLBACK');throw error;}}}};
 const call=(path,body,auth)=>worker.fetch(new Request('https://test.invalid'+path,{method:body===undefined?'GET':'POST',headers:{'Content-Type':'text/plain',...(auth?{Authorization:'Bearer '+auth}:{})},body:body===undefined?undefined:JSON.stringify(body)}),env);
 const code='TESTCODE123',other='OTHER12345';
 const realNow=Date.now;
@@ -57,6 +62,7 @@ await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
 const uploadUnlocked=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([1,2,3])}),env);
 assert.equal(uploadUnlocked.status,200,'verified guest can use the confirmed party exposure quota after unlock');
 const uploaded=await uploadUnlocked.json();assert.equal(uploaded.remaining,23);
+assert.equal(sqlite.prepare('SELECT status FROM camera_photos WHERE id=?').get(uploaded.id).status,'approved','guest uploads are approved as soon as they are received');
 const noRsvp=await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':other},body:new Uint8Array([2,2,2])}),env);assert.equal(noRsvp.status,403,'camera upload requires confirmed attendance');
 Date.now=()=>Date.parse('2027-01-17T19:30:00+07:00');
 await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
@@ -67,11 +73,15 @@ const secondUpload=await worker.fetch(new Request('https://test.invalid/camera/u
 camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).used,2);
 assert.equal((await call('/camera/reveal',{action:'open'})).status,401,'reveal requires admin authorization');
 assert.equal((await call('/camera/admin',undefined)).status,401,'moderation listing requires admin authorization');
-const adminPhotos=await worker.fetch(new Request('https://test.invalid/camera/admin',{headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET}}),env);assert.equal((await adminPhotos.json()).photos[0].id,uploaded.id);
-// The album dashboard signs in with admin/password defaults, adds an approved
-// photo without touching a guest quota, and removes it from R2 and D1.
-const basicAuth='Basic '+Buffer.from('admin:password').toString('base64');
+const adminPhotos=await worker.fetch(new Request('https://test.invalid/camera/admin',{headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET}}),env);assert.ok((await adminPhotos.json()).photos.some(photo=>photo.id===uploaded.id));
+// The album dashboard uses configured credentials, adds an approved photo
+// without touching a guest quota, and removes photos from R2 and D1.
+const basicAuth='Basic '+Buffer.from(`${env.CAMERA_ADMIN_USER}:${env.CAMERA_ADMIN_PASSWORD}`).toString('base64');
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:'Basic '+Buffer.from('admin:nope').toString('base64')}}),env)).status,401,'wrong dashboard credentials are refused');
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:'Basic '+Buffer.from('admin:password').toString('base64')}}),env)).status,401,'the old default credentials are refused');
+const noAdminCredentials={...env,CAMERA_ADMIN_USER:'',CAMERA_ADMIN_PASSWORD:''};
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:basicAuth}}),noAdminCredentials)).status,401,'dashboard access is disabled when admin credentials are not configured');
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:basicAuth,'Content-Type':'application/json'},body:JSON.stringify({id:uploaded.id,action:'approve'})}),env)).status,400,'the dashboard no longer accepts approval actions');
 const albumUpload=await worker.fetch(new Request('https://test.invalid/camera/admin/upload',{method:'POST',headers:{Authorization:basicAuth,'Content-Type':'image/jpeg'},body:new Uint8Array([11,12,13])}),env);
 assert.equal(albumUpload.status,200,'the album dashboard can add a photo');
 const albumAdded=await albumUpload.json();
@@ -80,10 +90,10 @@ assert.ok((await albumList.json()).photos.some(photo=>photo.id===albumAdded.id&&
 const albumRemove=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:basicAuth,'Content-Type':'application/json'},body:JSON.stringify({id:albumAdded.id,action:'remove'})}),env);
 assert.equal(albumRemove.status,200,'the album dashboard can remove an approved photo');
 assert.equal(env.PHOTOS.objects.has('album/'+albumAdded.id),false,'removing a dashboard photo deletes its stored object');
-const pendingAdminBeforeReveal=await worker.fetch(new Request('https://test.invalid/camera/photo/'+secondPhoto.id,{headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET}}),env);assert.equal(pendingAdminBeforeReveal.status,200,'admin can privately retrieve an unapproved image without guest code');
-const moderate=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({id:uploaded.id,action:'approve'})}),env);assert.equal(moderate.status,200);
-const reject=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({id:secondPhoto.id,action:'reject'})}),env);assert.equal(reject.status,200);assert.equal(env.PHOTOS.objects.has(await sha256(code)+'/'+secondPhoto.id),false,'rejection also deletes the private image object');
-camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).used,1,'rejection frees the rejected exposure');
+const adminPhotoBeforeReveal=await worker.fetch(new Request('https://test.invalid/camera/photo/'+secondPhoto.id,{headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET}}),env);assert.equal(adminPhotoBeforeReveal.status,200,'admin can retrieve a guest photo without guest code');
+const removeGuestPhoto=await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET,'Content-Type':'application/json'},body:JSON.stringify({id:secondPhoto.id,action:'remove'})}),env);assert.equal(removeGuestPhoto.status,200,'admin can remove a guest photo');
+assert.equal(env.PHOTOS.objects.has(await sha256(code)+'/'+secondPhoto.id),false,'removal deletes the private image object');
+camera=await call('/camera/state?code='+code);assert.equal((await camera.json()).used,1,'removing a photo frees the exposure');
 assert.ok((await call('/camera/state?code='+code).then(response=>response.json())).photos.some(photo=>photo.id===uploaded.id),'the uploader sees their own photo in the album before reveal');
 await sqlite.prepare('UPDATE guests SET revoked=0 WHERE code_hash=?').run(await sha256(other));
 assert.equal((await call('/camera/state?code='+other).then(response=>response.json())).photos.length,0,'another guest sees no photos before reveal');
@@ -117,7 +127,7 @@ await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now()-901000)
 assert.equal((await call('/camera/photo/'+uploaded.id+'?code='+other)).status,503,'stale invitation data cannot authorize photo access');
 await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
 await sqlite.prepare('UPDATE guests SET revoked=1 WHERE code_hash=?').run(await sha256(other));
-const pendingGuest=await worker.fetch(new Request('https://test.invalid/camera/photo/'+secondPhoto.id+'?code='+code),env);assert.equal(pendingGuest.status,404,'rejected photos are never guest-visible');
+const removedGuestPhoto=await worker.fetch(new Request('https://test.invalid/camera/photo/'+secondPhoto.id+'?code='+code),env);assert.equal(removedGuestPhoto.status,404,'removed photos are no longer guest-visible');
 const ownPhoto=await call('/camera/photo/'+uploaded.id+'?code='+code);assert.equal(ownPhoto.status,200);assert.equal(ownPhoto.headers.get('Content-Type'),'image/jpeg');
 Date.now=()=>Date.parse('2027-01-17T19:30:00+07:00');
 await sqlite.prepare('UPDATE sync_state SET synced_at=?').run(Date.now());
@@ -137,7 +147,7 @@ await sqlite.prepare('UPDATE camera_state SET revealed=0 WHERE id=1').run();
 env.PHOTOS.failPut=true;
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Invitation-Code':code},body:new Uint8Array([6,6,6])}),env)).status,503);
 env.PHOTOS.failPut=false;
-assert.equal((await call('/camera/state?code='+code).then(response=>response.json())).used,0,'an R2 failure releases its pending database reservation');
+assert.equal((await call('/camera/state?code='+code).then(response=>response.json())).used,0,'an R2 failure releases its database reservation');
 Date.now=realNow;
 assert.equal((await call('/sync',{version:101,guests:[{...guests[0],revoked:true}],...content},env.SYNC_SECRET)).status,200);
 assert.equal((await call('/validate',{code})).status,403,'revocation applies on the next sync');

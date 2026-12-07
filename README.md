@@ -6,7 +6,23 @@
 
 Open `index.html` in a browser (or serve the repo root with any static server). Tap the wax seal / **Open the letter** button. The envelope has a separately animated flap, front pocket, emerging letter, wax seal, and tassel. The invitation then shows a couple hero, event details, story, RSVP, gift details and closing. The background song starts when the letter is opened, and the note button in the bottom-right pauses or resumes it.
 
-For best results, from the repo root run: `python -m http.server 8000` and open `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`.
+Local testing:
+`python -m http.server 8000`
+`http://localhost:8000/?code=HDUQCDH404&lang=en&name=testing`
+
+(`http://localhost:8000/testing` now rediects to `http://localhost:8000/?code=HDUQCDH404&lang=en&name=testing`)
+
+Prod:
+`https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`.
+
+(`https://wedding-natasha.richardputra.com/testing` now rediects to `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`)
+
+Dashboard:
+`http://localhost:8000/album-admin`
+`https://wedding-natasha.richardputra.com/album-admin`
+
+username: admin
+password: 1234
 
 ## Current invitation
 
@@ -22,11 +38,11 @@ Sync on edit (2026-11-30): the Settings tab now syncs like the other mirrored ta
 
 Settings reads (2026-11-30): Settings is read from the populated box only, not with `getDataRange()`. A stray cell or form control far down the tab (the couple's sheet had one in C13) makes `getLastRow()` report a huge or out-of-range sheet, and every sync then fails before it reaches the Worker with `range exceeds grid limits`; that is why edits did nothing while other data looked fine. A real time typed into a date-formatted cell arrives as a `Date`, so its instant is used unchanged; only a `Date` at exactly 00:00 is read as that calendar day in Jakarta, so a date-only cell is not shifted twice. The album may reveal at the same moment the camera opens, or later; a reveal *before* the opening is refused and the Worker keeps the last good schedule. `diagnoseInvitationSync()` prints the Settings rows, the schedule it would send, and the Worker's answer, and every sync result now ends with the schedule that was sent.
 
-Camera schedule (2026-11-29, date handling 2026-11-30, separate close 2026-11-30): three times are set in the sheet's **Settings** tab, as separate rows named `Camera opens at`, `Album reveal at` and `Camera closes at`. A specific time such as `2027-01-17 19:00` or `2027-01-17T19:00:00+07:00` is Jakarta time (WIB) unless it carries an offset. A cell containing only a date, such as `11/30/2026`, means the start of that day, 00:00 WIB—it does not mean midnight in the script's or spreadsheet's timezone, which is why a date-only pair earlier showed the fallback 7:00 PM. A reveal or close before the opening is refused, and so is unreadable text, so the last good schedule stays active instead of the camera opening in the wrong window. `setup()` adds the rows with defaults `2027-01-17 18:30`, `2027-01-17 19:00` and `2027-01-17 22:00` and never overwrites values the couple edited. Editing Settings syncs immediately, like the other mirrored tabs. The Worker stores all three times separately: it refuses uploads before the camera time, the album becomes visible at the reveal time without any admin call, and uploads stop only at the close time. **The album reveal no longer closes the camera.** A sheet without the close row sends no `closeAt`; the Worker then keeps the camera open for three hours after the reveal, so an older sheet cannot shut the camera the moment the album appears. The camera may also close before the album is revealed. Rejected photos are deleted and never appear; approved moderation is not required for a revealed photo to show, so a photo uploaded during the event appears in the album as soon as it lands. The couple's admin actions still work: `open` reveals early, `close` hides the album even after the scheduled time, and `auto` clears the override so the sheet wins again. A missing, unreadable or backwards pair is not sent, so the last good schedule stays active; until the first schedule arrives the Worker falls back to 18:30 and 19:00 WIB. Deploying this needs the `camera_schedule`, `camera_close` and `camera_reveal_override` tables from `schema.sql`, and the updated `rsvp-backend/Code.gs` pasted into Apps Script.
+Camera schedule (2026-11-29, date handling 2026-11-30, separate close 2026-11-30): three times are set in the sheet's **Settings** tab, as separate rows named `Camera opens at`, `Album reveal at` and `Camera closes at`. A specific time such as `2027-01-17 19:00` or `2027-01-17T19:00:00+07:00` is Jakarta time (WIB) unless it carries an offset. A cell containing only a date, such as `11/30/2026`, means the start of that day, 00:00 WIB—it does not mean midnight in the script's or spreadsheet's timezone, which is why a date-only pair earlier showed the fallback 7:00 PM. A reveal or close before the opening is refused, and so is unreadable text, so the last good schedule stays active instead of the camera opening in the wrong window. `setup()` adds the rows with defaults `2027-01-17 18:30`, `2027-01-17 19:00` and `2027-01-17 22:00` and never overwrites values the couple edited. Editing Settings syncs immediately, like the other mirrored tabs. The Worker stores all three times separately: it refuses uploads before the camera time, the album becomes visible at the reveal time without any admin call, and uploads stop only at the close time. **The album reveal no longer closes the camera.** A sheet without the close row sends no `closeAt`; the Worker then keeps the camera open for three hours after the reveal, so an older sheet cannot shut the camera the moment the album appears. The camera may also close before the album is revealed. Guest uploads are approved immediately and remain hidden from guests until the scheduled album reveal; new photos then appear without a manual approval step. The couple's admin actions still work: `open` reveals early, `close` hides the album even after the scheduled time, and `auto` clears the override so the sheet wins again. A missing, unreadable or backwards pair is not sent, so the last good schedule stays active; until the first schedule arrives the Worker falls back to 18:30 and 19:00 WIB. Deploying this needs the `camera_schedule`, `camera_close` and `camera_reveal_override` tables from `schema.sql`, and the updated `rsvp-backend/Code.gs` pasted into Apps Script.
 
 Camera review fixes (2026-11-28): downloads reject unknown, revoked and stale invitations; upload preflight allows the invitation header. Capture closes at reveal and is keyboard-accessible. Icons are a local Lucide 0.468.0 subset. Device queues are scoped to their invitation and retain rejected uploads. Legacy queue entries without an invitation remain untouched in IndexedDB and are not automatically assigned or uploaded. Run `node tests/camera-behavior.cjs` for client state and queue checks. Exact mockup copy/visual matching remains unverified because the current image reader cannot render the reference.
 
-Album visibility (2026-11-29, live during the event and preview strip 2026-11-30): before the album opens, a guest's Wedding Album shows only their own uploads; nobody sees another guest's photo until the reveal time or an explicit `open`. After reveal, every photo that was not rejected is visible and downloadable, including ones uploaded later while the camera is still open. The camera card shows a short preview strip of the newest album photos plus a full-width **Open the album** button that names the count (`Open the album · 11 photos`); the button opens the whole album in its own dialog with every photo and its download link. The album also has an `Album` item in the header menu (`#wedding-album`) and a line explaining an empty album. The button is disabled before the reveal only when the guest has no photo of their own, so nothing opens onto an empty album that they cannot fill. Photos are not held back for moderation: every photo joins the album as it is uploaded, and rejecting one deletes it from storage so it disappears. That is a takedown model, not a pre-approval queue; the couple can still review `GET /camera/admin` and remove a photo during or after the event.
+Album visibility (2026-11-29, live during the event and preview strip 2026-11-30): before the album opens, a guest's Wedding Album shows only their own uploads; nobody sees another guest's photo until the reveal time or an explicit `open`. After reveal, every photo that was not rejected is visible and downloadable, including ones uploaded later while the camera is still open. The camera card shows a short preview strip of the newest album photos plus a full-width **Open the album** button that names the count (`Open the album · 11 photos`); the button opens the whole album in its own dialog with every photo and its download link. The album also has an `Album` item in the header menu (`#wedding-album`) and a line explaining an empty album. The button is disabled before the reveal only when the guest has no photo of their own, so nothing opens onto an empty album that they cannot fill. Photos are approved when uploaded and become visible to guests at the scheduled reveal. The dashboard is remove-only, so the couple can take down anything inappropriate during or after the event.
 
 Photo scaling (2026-11-30): hosting is the repo itself—images are served from the same GitHub Pages site as the page, and guest uploads live in the private R2 bucket reached through the Worker. The three oversized photos are replaced by sized WebP copies: hero `assets/before-prewed/20261120_214446078.webp` (1600px, 244 KB, was 389 KB), portrait and closing `IMG_20261120_212214.webp` (1198px, 133 KB, was 616 KB), and RSVP card and archive tile `1795070522637.webp` (1440px, 121 KB, was 1.1 MB at 5184×3888). `tools/downscale-photos.cjs` regenerates those files and `tests/image-budget.cjs` fails if a referenced asset is missing, a cover exceeds 1600px, a tile exceeds 1440px, a photo exceeds 340 KB, or a replaced original returns. The remaining archive photos are 1440px WebP shown at about 173px on a phone and at most 310px in the carousel.
 
@@ -52,6 +68,8 @@ Name-only links below are supported for preview or legacy use when the backend i
 - `?lang=id` or `?lang=en` switches the whole invitation language (also `/id` and `/en`). Domestic and International transfer tabs are independent of the language, with Domestic selected by default.
 
 Path links (`/alice`) keep the URL clean, but they need a host that serves `index.html` for unknown paths. `404.html` makes GitHub Pages forward `/alice` to `index.html?name=alice` (the address changes after the forward). Cloudflare Workers does not rewrite unknown paths by default, so use the query-string links above there.
+
+The `/testing` route is an explicit exception: it redirects to the testing invitation URL with its code and English language settings.
 
 Names are rendered with `textContent`, so names from a URL cannot inject HTML. When the backend is connected, only a verified code can reveal a saved response or submit changes.
 
@@ -127,8 +145,9 @@ The **Words of Love** section above the closing screen lets guests leave a wish.
 
 - `index.html`, `styles.css`, `main.js`: the working invitation
 - `404.html`: forwards pretty links such as `/alice` on GitHub Pages
+- `testing/index.html`: explicit `/testing` invitation redirect
 - `config.js`: RSVP endpoint, published site URL, WhatsApp fallback
-- `album-admin.html`: private dashboard for adding and removing Wedding Album photos
+- `album-admin/index.html`: private dashboard for adding and removing Wedding Album photos
 - `rsvp-backend/Code.gs`: Google Apps Script backend for the RSVP sheet
 - `tools/generate-links.js`: builds personalised links from a guest CSV
 - `guests.example.csv`: guest list template (`name,seats`)
@@ -307,14 +326,16 @@ The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the 
 
 ## Wedding album dashboard
 
-Open **<https://wedding-natasha.richardputra.com/album-admin.html>** on the same domain as the invitation. The dashboard lists every Wedding Album photo, lets you add JPEG/PNG/WebP files up to 12 MB, approve pending guest photos, and remove any photo from R2 and D1.
+Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. Both dashboard pages use the Worker endpoint in `config.js`, so they access the same album and use the same credentials.
 
-Sign in with the dashboard credentials. The defaults are:
+The dashboard requires `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` Worker secrets; there are no built-in default credentials. Set them for the deployed Worker with:
 
-- Username: `admin`
-- Password: `password`
+```sh
+npx wrangler secret put CAMERA_ADMIN_USER --config validation-worker/wrangler.jsonc
+npx wrangler secret put CAMERA_ADMIN_PASSWORD --config validation-worker/wrangler.jsonc
+```
 
-The Worker checks these server-side. To change them, set `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` as Worker secrets; the long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts. The browser keeps the session only in `sessionStorage` for the current tab.
+Wrangler prompts for each value without adding it to this repository. For local Worker development, put the same variable names in `validation-worker/.dev.vars` (git-ignored). The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 
 Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open.
 
@@ -328,4 +349,4 @@ npx wrangler d1 execute wedding-invitation-validation --remote --file validation
 npx wrangler deploy --config validation-worker/wrangler.jsonc
 ```
 
-The site deploy after that publishes `album-admin.html` at the link above.
+The site deploy after that publishes the dashboard at `/album-admin`.

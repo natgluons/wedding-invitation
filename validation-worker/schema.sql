@@ -50,13 +50,14 @@ CREATE TABLE IF NOT EXISTS camera_photos (
   content_type TEXT NOT NULL,
   byte_size INTEGER NOT NULL CHECK(byte_size BETWEEN 1 AND 12582912),
   created_at INTEGER NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected'))
+  status TEXT NOT NULL DEFAULT 'approved' CHECK(status IN ('pending','approved','rejected'))
 );
 CREATE INDEX IF NOT EXISTS camera_photos_owner ON camera_photos(code_hash, created_at);
 -- Photos added from the album dashboard are not tied to a guest invitation,
 -- so they use this sentinel owner and do not consume anyone's exposure quota.
 -- Keep the value in sync with ALBUM_ADMIN_OWNER in src.mjs.
 DROP TRIGGER IF EXISTS camera_exposure_quota;
+UPDATE camera_photos SET status='approved' WHERE status='pending';
 CREATE TRIGGER camera_exposure_quota BEFORE INSERT ON camera_photos
-WHEN NEW.code_hash!='album-admin' AND (NEW.status!='pending' OR (SELECT count(*) FROM camera_photos WHERE code_hash=NEW.code_hash AND status!='rejected') >= COALESCE((SELECT camera_exposures FROM guests WHERE code_hash=NEW.code_hash),0))
+WHEN NEW.code_hash!='album-admin' AND (NEW.status!='approved' OR (SELECT count(*) FROM camera_photos WHERE code_hash=NEW.code_hash AND status!='rejected') >= COALESCE((SELECT camera_exposures FROM guests WHERE code_hash=NEW.code_hash),0))
 BEGIN SELECT RAISE(ABORT,'exposure quota exhausted'); END;

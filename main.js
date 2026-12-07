@@ -1226,9 +1226,12 @@
       const choiceKey = group + '-' + giftMethod[group];
       let account = accounts.find(row => row.id === giftAccount[choiceKey]) || accounts[0];
       if (accounts.length > 1 || account.method === 'crypto') {
-        const label = giftText('label', t(account.method === 'crypto' ? 'gift.network' : 'gift.accountNumber'), 'form-label');
+        const isCrypto = account.method === 'crypto';
+        const label = giftText('label', t(isCrypto ? 'gift.network' : 'gift.accountNumber'), 'form-label');
+        if (isCrypto) label.classList.add('gift-network-label');
         label.htmlFor = group + '-gift-account';
         const select = document.createElement('select'); select.id = label.htmlFor; select.className = 'field gift-network';
+        if (isCrypto) select.classList.add('gift-network--crypto');
         for (const row of accounts) select.add(new Option(row.network || row.label, row.id));
         select.value = account.id;
         select.addEventListener('change', () => {giftAccount[choiceKey] = select.value; renderGifts(); document.getElementById(select.id)?.focus();});
@@ -2008,7 +2011,20 @@
     archiveToggle.hidden = false;
     archiveToggle.addEventListener('click', () => {
       archiveExpanded = !archiveExpanded;
-      archiveItems.forEach((item, index) => { item.hidden = !archiveExpanded && index >= archiveVisibleCount; });
+      archiveItems.forEach((item, index) => {
+        const revealMore = index >= archiveVisibleCount;
+        if (archiveExpanded) {
+          item.hidden = false;
+          if (revealMore && !reducedMotion.matches) {
+            item.style.setProperty('--archive-reveal-delay', `${(index - archiveVisibleCount) * 70}ms`);
+            item.classList.add('archive-item-revealing');
+          }
+        } else {
+          item.classList.remove('archive-item-revealing');
+          item.style.removeProperty('--archive-reveal-delay');
+          item.hidden = revealMore;
+        }
+      });
       const key = archiveExpanded ? 'gallery.showLess' : 'gallery.showMore';
       archiveToggle.dataset.i18n = key;
       archiveToggle.textContent = t(key);
