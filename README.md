@@ -22,7 +22,7 @@ Dashboard:
 `https://wedding-natasha.richardputra.com/album-admin`
 
 username: admin
-password: 1234
+password: password
 
 ## Current invitation
 
@@ -154,7 +154,7 @@ The **Words of Love** section above the closing screen lets guests leave a wish.
 - `assets/svg/`: all vector assets, including the Vowfable icon and outro ornaments
 - `assets/images/`: decorative WebP artwork (blossoms, ink-wash, paintings; provenance in its README)
 - `assets/before-prewed/`: older prewedding photos, featured alongside the new set in the "Together, Always" gallery
-- `assets/prewed-pics/`: the current prewedding photo originals, plus `web/` copies resized to 1400 px on the long edge and used for the hero, interlude, Our Story, gallery, RSVP accent and closing portrait
+- `assets/prewed-pics/`: the current prewedding photo originals, plus `web/` copies resized to 1400 px on the long edge; the updated interlude, story, gallery and closing images use WebP
 - `assets/bgsong/a-heartbeats-turn.mp3`: background music, starts when the letter is opened
 - `references/design-reference.png`: earlier generated visual design reference; **not intended as a directly usable interface**
 - `design-tokens.json`: colors, spacing, motion and typography values
@@ -199,7 +199,7 @@ The header links to the existing sections. No additional pages or sections were 
 
 ## Replace with the real photos
 
-The page uses the new prewedding photos in `assets/prewed-pics/web/`: the hero uses `DSC_7510-cover.jpg` (a bottom-weighted crop of `DSC_7510.jpg` that removes the wall above the moon gate), the interlude `DSC_7470.jpg`, Our Story `DSC_7492.jpg`, the closing portrait `DSC_7581.jpg`, the gallery `DSC_7475.jpg`, `DSC_7528.jpg`, `DSC_7472.jpg`, `DSC_7559.jpg`, `DSC_7492.jpg`, `DSC_7541.jpg`, `DSC_7518.jpg` and `DSC_7566.jpg`, and the desktop RSVP accent `DSC_7528.jpg`. The gallery also keeps the earlier photos from `assets/before-prewed/`, interleaved with the new set. The untouched camera originals stay in `assets/prewed-pics/`; the `web/` copies are resized to 1400 px on the long edge. Swap those paths in `index.html` and `desktop.css` to change any photo. Keep names, date, address, and RSVP text as HTML, not rasterized images.
+The page uses the new prewedding photos in `assets/prewed-pics/web/`: the hero uses `DSC_7510-cover.jpg` (a bottom-weighted crop of `DSC_7510.jpg` that removes the wall above the moon gate), the interlude `DSC_7470.webp`, Our Story `DSC_7492.webp`, the closing portrait `DSC_7581.webp`, the gallery `DSC_7475.jpg`, `DSC_7528.webp`, `DSC_7472.jpg`, `DSC_7559.jpg`, `DSC_7492.webp`, `DSC_7541.jpg`, `DSC_7518.jpg` and `DSC_7566.jpg`, and the desktop RSVP accent `DSC_7528.webp`. The gallery also keeps the earlier photos from `assets/before-prewed/`, interleaved with the new set. The untouched camera originals stay in `assets/prewed-pics/`; the `web/` copies are resized to 1400 px on the long edge. Swap those paths in `index.html` and `desktop.css` to change any photo. Keep names, date, address, and RSVP text as HTML, not rasterized images.
 
 ## Core interaction sequence
 
