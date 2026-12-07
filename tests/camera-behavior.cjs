@@ -41,7 +41,13 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
     location:{search:options.code === undefined ? '?code=TESTCODE123' : `?code=${options.code}`}, URLSearchParams, URL, Intl, Date, Blob, File,
     navigator, addEventListener(){},
     document:{
-      getElementById:element, querySelectorAll:() => [], hidden:false, addEventListener(){},
+      getElementById:element,
+      querySelectorAll(selector) {
+        if (selector === '.camera-actions input, .camera-actions button') return [element('cameraTakePhoto'),element('cameraChoosePhoto')];
+        if (selector === '#cameraInput,#cameraFileInput') return [element('cameraInput'),element('cameraFileInput')];
+        return [];
+      },
+      hidden:false, addEventListener(){},
       createElement(tag) {
         if (tag === 'canvas') return {width:0,height:0,getContext:() => ({drawImage(){}}),toBlob(resolve){resolve(new Blob(['frame'],{type:'image/jpeg'}));}};
         return makeElement(tag);
@@ -72,17 +78,28 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.equal(result.element('cameraLockCard').hidden,true,'a missing camera endpoint does not pretend the invite code is invalid');
   assert.match(result.element('cameraStatus').textContent,/camera service/);
   result = await camera({});
-  assert.equal(result.element('cameraActions').hidden,true);
+  assert.equal(result.element('cameraActions').hidden,false,'the locked camera controls remain visible');
   assert.match(result.element('cameraStatus').textContent,/film roll is ready/);
   assert.equal(result.element('cameraStatus').hidden,true,'normal locked state has one notice, not duplicate copy');
   assert.equal(result.element('cameraLockTitle').textContent,'Camera opens\nJan 17, 2027 at 6:30 PM');
+  assert.equal(result.element('cameraTakePhoto').disabled,true,'camera controls stay disabled before the open time');
+  assert.match(result.element('cameraActionNote').textContent,/cannot be used until Jan 17, 2027 at 6:30 PM WIB/,'the disabled controls explain when they unlock');
+  assert.equal(result.element('cameraRollCard').hidden,false,'the film roll remains visible while locked');
+  assert.equal(result.element('cameraExposureCount').textContent,'','the locked roll does not duplicate its camera-open date');
+  assert.equal(result.element('cameraUploadCount').textContent,'0 uploaded','the locked roll only shows its upload count');
   assert.match(result.element('cameraGalleryStatus').textContent,/^Album opens Jan 17, 2027 at 9:00 PM$/,'the album shows its own configured time');
-  assert.match(result.element('cameraLockNote').textContent,/Photos stay private until the album opens Jan 17, 2027 at 9:00 PM WIB/,'a locked guest is told when the album appears');
-  assert.equal(result.element('cameraLockNote').hidden,false,'the album time is always explained');
+  assert.equal(result.element('cameraLockNote').textContent,'','the lock card has no extra photo-privacy copy');
+  assert.equal(result.element('cameraLockNote').hidden,true,'the unused lock note stays hidden');
+  result = await camera({photos:[{id:'p1'}]});
+  assert.equal(result.element('cameraGallery').children.length,1,'an invitee can see their own existing photo before the camera opens');
+  assert.equal(result.element('cameraAlbumGrid').children.length,1,'the full album dialog includes photos already visible to this invitee');
+  assert.equal(result.element('cameraOpenAlbum').disabled,true,'the full album remains locked until reveal');
   result = await camera({revealAt:'2027-01-17T12:00:00Z'});
-  assert.match(result.element('cameraLockNote').textContent,/album opens Jan 17, 2027 at 7:00 PM/,'the note follows the configured album time, not a fixed gap');
+  assert.equal(result.element('cameraLockNote').hidden,true,'the lock card has no album note at alternate reveal times');
   result = await camera({unlocked:true});
   assert.equal(result.element('cameraActions').hidden,false);
+  assert.equal(result.element('cameraTakePhoto').disabled,false,'camera controls enable at the open time');
+  assert.equal(result.element('cameraActionNote').hidden,true,'the unlock note disappears once controls are available');
   // Revealing the album no longer takes the shutter away: the couple shows the
   // album mid-evening and guests keep adding photos until the close time.
   result = await camera({unlocked:true,revealed:true,closeAt:'2027-01-17T15:00:00Z'});
@@ -109,11 +126,11 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.match(result.element('cameraStatus').textContent,/safely queued/);
 
   result = await camera({unlocked:true,photos:[{id:'p1'}]});
-  assert.equal(result.element('cameraGallery').children.length,0,'uploaded photos stay hidden from the album before reveal');
-  assert.equal(result.element('cameraAlbumGrid').children.length,0,'the full album does not expose photos before reveal');
-  assert.equal(result.element('cameraAlbumEmpty').hidden,false,'the album explains when photos will appear');
+  assert.equal(result.element('cameraGallery').children.length,1,'the preview keeps showing photos this invitee can access before reveal');
+  assert.equal(result.element('cameraAlbumGrid').children.length,1,'the full album shows photos this invitee can access before reveal');
+  assert.equal(result.element('cameraAlbumEmpty').hidden,true,'the empty message stays hidden when an authorized photo exists');
   assert.equal(result.element('cameraOpenAlbum').disabled,true,'guests cannot open the album before reveal');
-  assert.equal(result.element('cameraOpenAlbum').textContent,'Open the album','the pre-reveal button does not expose a photo count');
+  assert.equal(result.element('cameraOpenAlbum').textContent,'Open the album · 1 photo','the disabled button still reports the visible photo count');
   result = await camera({unlocked:true,revealed:true,photos:[{id:'p1'},{id:'p2'}]});
   assert.equal(result.element('cameraGallery').children.length,2,'the preview strip shows the newest photos');
   assert.equal(result.element('cameraAlbumGrid').children.length,2,'the full album holds every approved photo');

@@ -1037,7 +1037,8 @@ img.skeleton:not(.is-loaded) { color: transparent; }
 .camera-primary,.camera-secondary {display:flex;flex:1;align-items:center;justify-content:center;gap:.5rem;min-height:3.1rem;padding:.55rem .8rem;border:1px solid #b99566;border-radius:999px;font:600 1rem 'Cormorant Garamond',Georgia,serif;cursor:pointer;}
 .camera-primary svg,.camera-secondary svg,.camera-rsvp-link svg,.camera-roll-card svg {width:1.35rem;height:1.35rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .camera-primary {border-color:#511923;background:linear-gradient(130deg,#8a343b,#6f1d2c);color:#fff8ed;box-shadow:0 3px 0 #511923,0 8px 20px #671f211c;}.camera-secondary {background:#fffaf0;color:var(--burgundy);}
-.camera-primary:disabled,.camera-secondary:disabled {opacity:.5;cursor:not-allowed;}
+.camera-primary:disabled,.camera-secondary:disabled {opacity:.55;filter:grayscale(.85);box-shadow:none;cursor:not-allowed;}
+.camera-action-note {margin:.3rem auto 0;color:#7a6b60;font:.9rem/1.35 'Cormorant Garamond',Georgia,serif;text-align:center;}
 .camera-status {margin:.5rem 0;color:#72583d;font-size:.95rem;}
 .camera-queue,.camera-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(6rem,1fr));gap:.6rem;margin-top:1rem;}
 .camera-queue:empty,.camera-grid:empty {display:none;}.camera-grid img,.camera-queue img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.5rem;}
@@ -1056,7 +1057,7 @@ img.skeleton:not(.is-loaded) { color: transparent; }
 .camera-preview>a {display:block;}
 .album-open {justify-content:center;width:100%;margin:.9rem 0 0;min-height:3rem;}
 .album-open svg {width:1.3rem;height:1.3rem;}
-.album-open:disabled {opacity:.55;cursor:not-allowed;}
+.album-open:disabled {opacity:.55;filter:grayscale(.85);cursor:not-allowed;}
 .album-empty {margin:.9rem 0 0;color:#72583d;font:.95rem/1.4 'Cormorant Garamond',Georgia,serif;}
 .album-empty[hidden] {display:none;}
 .camera-album-dialog {width:min(94vw,44rem);max-height:90dvh;padding:1.1rem;border:1px solid #d6bd9d;border-radius:1rem;background:#fcf7ef;color:#382719;}

@@ -25,6 +25,7 @@
   let revealed = false;
   let closed = false;
   let flushing = false;
+  let pendingUploadCount = 0;
   let stream = null;
   let revealTimer = 0;
   let facingMode = 'environment';
@@ -53,6 +54,9 @@
   const allQueued = async () => (await transact('readonly', store => store.getAll())).filter(photo => photo.code === code);
   const deleteQueued = id => transact('readwrite', store => store.delete(id));
   const setStatus = text => { status.textContent = text; status.hidden = false; };
+  function updateUploadCount() {
+    usedLabel.textContent = `${used} uploaded${pendingUploadCount ? ` · ${pendingUploadCount} waiting to upload` : ''}`;
+  }
   const photoUrl = photo => `${endpoint}/camera/photo/${encodeURIComponent(photo.id)}?code=${encodeURIComponent(code)}`;
   function addImage(container, src, alt) {
     // The thumbnail reserves its square and shows a placeholder until the photo
@@ -66,10 +70,11 @@
     frame.append(image); container.append(frame);
   }
   async function drawQueue() {
-    queue.replaceChildren();
-    for (const photo of await allQueued()) addImage(queue, URL.createObjectURL(photo.blob), 'Waiting to upload');
     const pending = await allQueued();
-    usedLabel.textContent = pending.length ? `${pending.length} waiting to upload` : '';
+    queue.replaceChildren();
+    for (const photo of pending) addImage(queue, URL.createObjectURL(photo.blob), 'Waiting to upload');
+    pendingUploadCount = pending.length;
+    updateUploadCount();
   }
   async function state() {
     const response = await fetch(`${endpoint}/camera/state?code=${encodeURIComponent(code)}`, {cache:'no-store'});
@@ -88,18 +93,19 @@
     const full = used >= exposureLimit;
     document.getElementById('cameraLockCard').hidden = !confirmed || unlocked;
     document.getElementById('cameraRsvpLink').hidden = confirmed;
-    document.getElementById('cameraRollCard').hidden = !unlocked;
+    document.getElementById('cameraRollCard').hidden = !confirmed;
     // The camera stays usable after the album reveals; only the close time or a
     // used-up roll takes the shutter away.
-    document.getElementById('cameraActions').hidden = !confirmed || !unlocked || closed || full;
+    document.getElementById('cameraActions').hidden = !confirmed || closed || full;
     document.getElementById('cameraLockTitle').textContent = `Camera opens\n${releaseLabel}`;
-    // The album time is what a locked guest needs next; the old fixed
-    // "30 minutes before" note was tied to the reveal and is now misleading.
     const lockNote = document.getElementById('cameraLockNote');
-    lockNote.textContent = revealLabel ? `Photos stay private until the album opens ${revealLabel} WIB.` : '';
-    lockNote.hidden = !revealLabel;
-    counter.textContent = !confirmed ? 'RSVP to Access' : !unlocked ? `Camera opens\n${releaseLabel}` : closed ? 'Camera closed' : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
-    usedLabel.textContent = `${used} uploaded`;
+    lockNote.textContent = '';
+    lockNote.hidden = true;
+    const actionNote = document.getElementById('cameraActionNote');
+    actionNote.textContent = !unlocked ? `These controls cannot be used until ${releaseLabel} WIB.` : '';
+    actionNote.hidden = !confirmed || unlocked || closed || full;
+    counter.textContent = !confirmed ? 'RSVP to Access' : !unlocked ? '' : closed ? 'Camera closed' : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
+    updateUploadCount();
     document.querySelectorAll('.camera-actions input, .camera-actions button').forEach(input => { input.disabled = !confirmed || !unlocked || closed || full; });
     fileInputs.forEach(input => { input.disabled = !confirmed || !unlocked || closed || full; });
     if (!confirmed || !unlocked || closed || full) stopStream();
@@ -116,7 +122,7 @@
     status.hidden = !(closed || (confirmed && unlocked && full));
     galleryStatus.textContent = revealed ? 'Live now · See photos as they’re added.' : revealLabel ? `Album opens ${revealLabel}` : 'Available during the celebration.';
     document.getElementById('cameraAlbum').dataset.live = String(revealed);
-    const albumPhotos = revealed ? data.photos : [];
+    const albumPhotos = data.photos;
     const emptyCopy = revealed
       ? 'No photos yet. The album fills as your guests add theirs.'
       : revealLabel
@@ -126,7 +132,7 @@
       const empty = document.getElementById(id);
       if (empty) { empty.hidden = albumPhotos.length > 0; empty.textContent = emptyCopy; }
     }
-    // Keep uploaded photos private from the album UI until its reveal time.
+    // Before reveal, the API returns only this invitee's own photos.
     const preview = albumPhotos.slice(0, previewCount());
     for (const photo of preview) {
       const link = document.createElement('a'); link.href=photoUrl(photo);link.download=`wedding-photo-${photo.id}`;link.setAttribute('aria-label','Download photo');
