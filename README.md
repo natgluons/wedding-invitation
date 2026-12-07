@@ -6,7 +6,7 @@
 
 Open `index.html` in a browser (or serve the repo root with any static server). Tap the wax seal / **Open the letter** button. The envelope has a separately animated flap, front pocket, emerging letter, wax seal, and tassel. The invitation then shows a couple hero, event details, story, RSVP, gift details and closing. The background song starts when the letter is opened, and the note button in the bottom-right pauses or resumes it.
 
-For best results, from the repo root run: `python -m http.server 8000` and open `http://localhost:8000/?code=HDUQCDH404&lang=en&name=testing`.
+For best results, from the repo root run: `python -m http.server 8000` and open `https://wedding-natasha.richardputra.com/?code=testing&lang=en&name=testing`.
 
 ## Current invitation
 

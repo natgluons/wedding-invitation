@@ -115,14 +115,18 @@
     status.hidden = !(closed || (confirmed && unlocked && full));
     galleryStatus.textContent = revealed ? 'Live now · See photos as they’re added.' : revealLabel ? `Album opens ${revealLabel}` : 'Available during the celebration.';
     document.getElementById('cameraAlbum').dataset.live = String(revealed);
-    const emptyCopy = revealed ? 'No photos yet. The album fills as your guests add theirs.' : 'Your photos appear here as you add them. Everyone else’s join the album when it opens.';
+    const albumPhotos = revealed ? data.photos : [];
+    const emptyCopy = revealed
+      ? 'No photos yet. The album fills as your guests add theirs.'
+      : revealLabel
+        ? `Photos will appear here when the wedding album opens ${revealLabel} WIB.`
+        : 'Photos will appear here when the wedding album opens.';
     for (const id of ['cameraAlbumEmpty', 'cameraAlbumDialogEmpty']) {
       const empty = document.getElementById(id);
-      if (empty) { empty.hidden = data.photos.length > 0; empty.textContent = emptyCopy; }
+      if (empty) { empty.hidden = albumPhotos.length > 0; empty.textContent = emptyCopy; }
     }
-    // The camera card shows a preview strip so the album is visible without
-    // opening anything; the button opens the full album in its own dialog.
-    const preview = data.photos.slice(0, previewCount());
+    // Keep uploaded photos private from the album UI until its reveal time.
+    const preview = albumPhotos.slice(0, previewCount());
     for (const photo of preview) {
       const link = document.createElement('a'); link.href=photoUrl(photo);link.download=`wedding-photo-${photo.id}`;link.setAttribute('aria-label','Download photo');
       addImage(link, photoUrl(photo), 'A moment from the wedding'); gallery.append(link);
@@ -130,17 +134,15 @@
     const albumGrid = document.getElementById('cameraAlbumGrid');
     if (albumGrid) {
       albumGrid.replaceChildren();
-      for (const photo of data.photos) {
+      for (const photo of albumPhotos) {
         const link = document.createElement('a'); link.href=photoUrl(photo);link.download=`wedding-photo-${photo.id}`;link.setAttribute('aria-label','Download photo');
         addImage(link, photoUrl(photo), 'A moment from the wedding'); albumGrid.append(link);
       }
     }
     const openAlbum = document.getElementById('cameraOpenAlbum');
     if (openAlbum) {
-      // The album can open whenever there is something to show, or the album is
-      // already public and even an empty one explains itself.
-      openAlbum.disabled = !confirmed || (!revealed && data.photos.length === 0);
-      openAlbum.textContent = data.photos.length ? `Open the album · ${data.photos.length} photo${data.photos.length === 1 ? '' : 's'}` : 'Open the album';
+      openAlbum.disabled = !confirmed || !revealed;
+      openAlbum.textContent = albumPhotos.length ? `Open the album · ${albumPhotos.length} photo${albumPhotos.length === 1 ? '' : 's'}` : 'Open the album';
     }
     const albumDialogStatus = document.getElementById('cameraAlbumDialogStatus');
     if (albumDialogStatus) albumDialogStatus.textContent = galleryStatus.textContent;
@@ -234,13 +236,20 @@
   document.querySelectorAll('#cameraInput,#cameraFileInput').forEach(input=>input.addEventListener('click',event=>{if(input.disabled)event.preventDefault();}));
   for (const input of fileInputs) input.addEventListener('change',()=>{for(const file of input.files)queueFile(file);input.value='';});
   addEventListener('online',flushQueue);
-  if (!/^[a-zA-Z0-9]{8,64}$/.test(code) || !endpoint) {
+  if (!/^[a-zA-Z0-9]{8,64}$/.test(code)) {
     counter.textContent='Open this camera from your personal invitation link.';
+    document.getElementById('cameraRsvpLink').hidden = true;
     document.getElementById('cameraLockCard').hidden = false;
     document.getElementById('cameraLockTitle').textContent = 'Your invitation unlocks your film roll';
     document.getElementById('cameraLockNote').textContent = 'Open this page from your personal invite.';
     document.getElementById('wedding-album').hidden = true;
     document.getElementById('cameraAlbum').hidden = true;
+    for(const input of fileInputs)input.disabled=true;
+  } else if (!endpoint) {
+    counter.textContent='Camera unavailable. Please try again later.';
+    document.getElementById('cameraRollCard').hidden = false;
+    document.getElementById('cameraGalleryStatus').textContent='The wedding album is temporarily unavailable.';
+    setStatus('We could not connect to the private camera service.');
     for(const input of fileInputs)input.disabled=true;
   } else {
     Promise.all([state(),drawQueue()]).then(flushQueue).catch(()=>{counter.textContent='Camera unavailable. Please try again later.';setStatus('We could not load your private film roll.');});

@@ -347,9 +347,14 @@ body::after { content:""; position:fixed; inset:18px; z-index:0; border:1px soli
 .rsvp-section .rsvp-copy { padding-left:14px; }
 .rsvp-section .rsvp-copy::after { width:90%; margin-top:26px; }
 .rsvp-section .rsvp-layout { gap:64px; }
+.camera-section { padding:2.75rem 2rem; }
+.camera-shell { max-width:54rem; padding:2rem 3rem 1.75rem; }
+.camera-visual { max-width:31rem; margin-block:.85rem .35rem; }
+.camera-gallery { margin-top:.85rem; }
 @media(max-width:1100px) {
   .rsvp-section .rsvp-layout { gap:36px; }
   .rsvp-section .painting-rsvp-side { width:240px; }
+  .camera-shell { max-width:48rem; padding-inline:2rem; }
 }
 
 /* Optical alignment with the inset strokes of the countdown numerals. */

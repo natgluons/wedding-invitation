@@ -37,8 +37,8 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   const navigator = {onLine:true};
   if (options.media) navigator.mediaDevices = {getUserMedia:async () => ({getTracks:() => tracks, getVideoTracks:() => tracks})};
   vm.runInNewContext(source, {
-    window:{WEDDING_CONFIG:{cameraEndpoint:'https://camera.invalid'}, isSecureContext:options.secure !== false},
-    location:{search:'?code=TESTCODE123'}, URLSearchParams, URL, Intl, Date, Blob, File,
+    window:{WEDDING_CONFIG:{cameraEndpoint:options.endpoint === false ? '' : 'https://camera.invalid'}, isSecureContext:options.secure !== false},
+    location:{search:options.code === undefined ? '?code=TESTCODE123' : `?code=${options.code}`}, URLSearchParams, URL, Intl, Date, Blob, File,
     navigator, addEventListener(){},
     document:{
       getElementById:element, querySelectorAll:() => [], hidden:false, addEventListener(){},
@@ -62,6 +62,15 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.match(result.element('cameraStatus').textContent, /RSVP/);
   assert.equal(result.element('cameraActions').hidden,true);
   assert.equal(result.element('cameraLockCard').hidden,true,'pre-RSVP shows only the RSVP action');
+  assert.equal(result.element('cameraRsvpLink').hidden,false,'a confirmed invite that has not RSVP’d can reach the RSVP form');
+  result = await camera({});
+  assert.equal(result.element('cameraRsvpLink').hidden,true,'the RSVP link stays hidden for an attending invitation');
+  result = await camera({},[],200,{code:''});
+  assert.equal(result.element('cameraRsvpLink').hidden,true,'a missing personal code does not show the RSVP access link');
+  assert.equal(result.element('cameraLockCard').hidden,false,'a missing personal code explains how to open the invitation');
+  result = await camera({},[],200,{endpoint:false});
+  assert.equal(result.element('cameraLockCard').hidden,true,'a missing camera endpoint does not pretend the invite code is invalid');
+  assert.match(result.element('cameraStatus').textContent,/camera service/);
   result = await camera({});
   assert.equal(result.element('cameraActions').hidden,true);
   assert.match(result.element('cameraStatus').textContent,/film roll is ready/);
@@ -100,8 +109,11 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.match(result.element('cameraStatus').textContent,/safely queued/);
 
   result = await camera({unlocked:true,photos:[{id:'p1'}]});
-  assert.equal(result.element('cameraGallery').children.length,1,'the uploader sees their own photo before reveal');
-  assert.equal(result.element('cameraOpenAlbum').disabled,false,'a guest with their own photo can open the album');
+  assert.equal(result.element('cameraGallery').children.length,0,'uploaded photos stay hidden from the album before reveal');
+  assert.equal(result.element('cameraAlbumGrid').children.length,0,'the full album does not expose photos before reveal');
+  assert.equal(result.element('cameraAlbumEmpty').hidden,false,'the album explains when photos will appear');
+  assert.equal(result.element('cameraOpenAlbum').disabled,true,'guests cannot open the album before reveal');
+  assert.equal(result.element('cameraOpenAlbum').textContent,'Open the album','the pre-reveal button does not expose a photo count');
   result = await camera({unlocked:true,revealed:true,photos:[{id:'p1'},{id:'p2'}]});
   assert.equal(result.element('cameraGallery').children.length,2,'the preview strip shows the newest photos');
   assert.equal(result.element('cameraAlbumGrid').children.length,2,'the full album holds every approved photo');

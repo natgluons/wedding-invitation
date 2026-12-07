@@ -99,6 +99,8 @@
       "gallery.previous": "Previous photo",
       "gallery.next": "Next photo",
       "gallery.close": "Close photo",
+      "gallery.showMore": "Show more photos",
+      "gallery.showLess": "Show fewer photos",
       "rsvp.intro": "WE SAVED YOU A SEAT",
       "rsvp.title": "Will You Join Us?",
       "rsvp.body": 'Your presence would mean the world to us.<br /><span class="rsvp-deadline">Kindly respond by 3 January 2027.</span>',
@@ -306,6 +308,8 @@
       "gallery.previous": "Foto sebelumnya",
       "gallery.next": "Foto berikutnya",
       "gallery.close": "Tutup foto",
+      "gallery.showMore": "Lihat foto lainnya",
+      "gallery.showLess": "Tampilkan lebih sedikit",
       "rsvp.intro": "KAMI MENYIAPKAN TEMPAT UNTUK ANDA",
       "rsvp.title": "Maukah Anda Bergabung?",
       "rsvp.body": 'Kehadiran Anda sangat berarti bagi kami.<br /><span class="rsvp-deadline">Mohon konfirmasi kehadiran sebelum 3 Januari 2027.</span>',
@@ -1993,6 +1997,24 @@
       scrollToPhoto(index, reducedMotion.matches ? 'instant' : 'smooth');
     });
   });
+
+  const archiveGrid = document.querySelector('.archive-grid');
+  const archiveToggle = document.querySelector('.archive-toggle');
+  const archiveItems = [...archiveGrid.children];
+  const archiveVisibleCount = 4;
+  let archiveExpanded = false;
+  if (archiveItems.length > archiveVisibleCount) {
+    archiveItems.forEach((item, index) => { item.hidden = index >= archiveVisibleCount; });
+    archiveToggle.hidden = false;
+    archiveToggle.addEventListener('click', () => {
+      archiveExpanded = !archiveExpanded;
+      archiveItems.forEach((item, index) => { item.hidden = !archiveExpanded && index >= archiveVisibleCount; });
+      const key = archiveExpanded ? 'gallery.showLess' : 'gallery.showMore';
+      archiveToggle.dataset.i18n = key;
+      archiveToggle.textContent = t(key);
+      archiveToggle.setAttribute('aria-expanded', String(archiveExpanded));
+    });
+  }
 
   // A photo shows a warm placeholder and fades in when it arrives, so a slow
   // connection gets the layout instead of alt text or a broken-image icon. The

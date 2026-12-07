@@ -14,11 +14,12 @@ const cameraMarkup=html.slice(html.indexOf('id="wedding-camera"'),html.indexOf('
 assert.doesNotMatch(cameraMarkup,/camera-photo-stack|assets\/before-prewed/);
 assert.match(html,/Wedding Album/);
 assert.match(html,/Help us remember the moments we might miss/);
-assert.match(html,/camera\.js\?v=20261130-3/);
+assert.match(html,/camera\.js\?v=[\w-]+/);
 assert.match(html,/<button id="cameraTakePhoto"/);
 assert.match(cameraMarkup,/camera-icons\.svg#camera/);
-assert.match(html,/styles\.css\?v=pattern-7/);
+assert.match(html,/styles\.css\?v=[\w-]+/);
 assert.match(html,/cameraRsvpLink/);
+assert.match(html,/<a[^>]*id="cameraRsvpLink"[^>]*hidden/,'the RSVP link stays hidden while camera access is checked');
 assert.match(html,/id="cameraCapture"/);
 assert.match(html,/id="cameraPreview" playsinline autoplay muted/);
 assert.match(script,/getUserMedia/);
