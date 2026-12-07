@@ -8,3 +8,4 @@ guests.example.csv
 design-tokens.json
 asset-manifest.json
 .DS_Store
+assets/prewed-pics/*.JPG

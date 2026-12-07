@@ -116,7 +116,8 @@ The **Words of Love** section above the closing screen lets guests leave a wish.
 - `guests.example.csv`: guest list template (`name,seats`)
 - `assets/svg/`: all vector assets, including the Vowfable icon and outro ornaments
 - `assets/images/`: decorative WebP artwork (blossoms, ink-wash, paintings; provenance in its README)
-- `assets/before-prewed/`: the couple's real prewedding photos used for the hero, interlude, Our Story, gallery and closing portrait
+- `assets/before-prewed/`: older prewedding photos, featured alongside the new set in the "Together, Always" gallery
+- `assets/prewed-pics/`: the current prewedding photo originals, plus `web/` copies resized to 1400 px on the long edge and used for the hero, interlude, Our Story, gallery, RSVP accent and closing portrait
 - `assets/bgsong/a-heartbeats-turn.mp3`: background music, starts when the letter is opened
 - `references/design-reference.png`: earlier generated visual design reference; **not intended as a directly usable interface**
 - `design-tokens.json`: colors, spacing, motion and typography values
@@ -161,7 +162,7 @@ The header links to the existing sections. No additional pages or sections were 
 
 ## Replace with the real photos
 
-The page now uses the real photos in `assets/before-prewed/`: the hero uses `cover.jpg`, the interlude `beforeprewed-4.webp`, Our Story `503000574_18483465487067188_5709899345888219375_n.webp` (the wedding rings), the gallery `502737586_18483465451067188_7855030166555426316_n.webp`, `beforeprewed-5.webp` and `beforeprewed-3.webp`, the RSVP accent `1795070522637.jpg`, and the closing portrait `couple-lanterns-square.webp`. Swap those paths in `index.html` and `desktop.css` to change any photo. Keep names, date, address, and RSVP text as HTML, not rasterized images.
+The page uses the new prewedding photos in `assets/prewed-pics/web/`: the hero uses `DSC_7510-cover.jpg` (a bottom-weighted crop of `DSC_7510.jpg` that removes the wall above the moon gate), the interlude `DSC_7470.jpg`, Our Story `DSC_7458.jpg`, the closing portrait `DSC_7581.jpg`, the gallery `DSC_7475.jpg`, `DSC_7528.jpg`, `DSC_7472.jpg`, `DSC_7559.jpg`, `DSC_7492.jpg`, `DSC_7541.jpg`, `DSC_7518.jpg` and `DSC_7566.jpg`, and the desktop RSVP accent `DSC_7528.jpg`. The gallery also keeps the earlier photos from `assets/before-prewed/`, interleaved with the new set. The untouched camera originals stay in `assets/prewed-pics/`; the `web/` copies are resized to 1400 px on the long edge. Swap those paths in `index.html` and `desktop.css` to change any photo. Keep names, date, address, and RSVP text as HTML, not rasterized images.
 
 ## Core interaction sequence
 
