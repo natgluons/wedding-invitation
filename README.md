@@ -340,6 +340,8 @@ Open the dashboard locally at <http://localhost:8000/album-admin> or in producti
 
 The dashboard signs in with a fixed `admin` user and `password` password hardcoded as `ADMIN_USER` and `ADMIN_PASSWORD` in `validation-worker/src.mjs`. No `CAMERA_ADMIN_USER` / `CAMERA_ADMIN_PASSWORD` Worker secrets or `.dev.vars` entries are needed — edit those two constants to rotate the pair. The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 
+The Wishlist tab has ordering controls: **↑ / ↓** move a gift one place, and the dotted handle at the left of each card drags it anywhere in the list. Both save the whole order in one `POST /wishlist/admin/reorder`, so two quick moves cannot interleave. The arrows are disabled at the ends of the list. The handle also takes the keyboard: focus it and press the up or down arrow. Reordering is offered only while D1 owns the list, because a sheet-owned list would be reordered back by the next sync.
+
 Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open. The Wishlist tab takes the list over from the sheet; see [Wishlist and claims](#wishlist-and-claims).
 
 Deploy the dashboard and Worker in this order:

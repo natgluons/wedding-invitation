@@ -496,6 +496,24 @@ export default {
         await env.DB.prepare('INSERT INTO wishlist_config(id,source) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source').bind(source).run();
         return reply({ok:true,source});
       }
+      if(path==='/wishlist/admin/reorder' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before reordering it here'},409);
+        const body=await request.json().catch(()=>null);
+        // The dashboard sends the whole order it just dropped into place, so a
+        // single statement can rewrite every position and no half-applied
+        // order can be left behind by a second click.
+        if(!body||!Array.isArray(body.order)||body.order.length>1000) return reply({ok:false,error:'Invalid order'},400);
+        const order=body.order.map(id=>String(id||''));
+        if(order.some(id=>!/^[a-z0-9_-]{1,64}$/.test(id))||new Set(order).size!==order.length) return reply({ok:false,error:'Invalid order'},400);
+        const known=await env.DB.prepare('SELECT id FROM wishlist_items').all();
+        const ids=new Set((known.results||[]).map(row=>row.id));
+        if(order.length!==ids.size||order.some(id=>!ids.has(id))) return reply({ok:false,error:'The list changed; refresh and try again'},409);
+        const now=Date.now();
+        await env.DB.batch(order.map((id,index)=>env.DB.prepare('UPDATE wishlist_items SET sort=?,updated_at=? WHERE id=?').bind(index,now,id)));
+        return reply({ok:true,count:order.length});
+      }
       // Proxies read-only Apps Script queries (guest lookup, wishes feed,
       // receipt poll) server-side. The invitation page cannot call that
       // endpoint directly from a phone: Apps Script answers with a 302 to
