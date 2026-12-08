@@ -7,7 +7,7 @@
 
   const translations = {
     en: {
-      'meta.title': 'Wishlist · Richard & Natasha',
+      'meta.title': 'Our Wedding Gift Wishlist · Richard & Natasha',
       'wishlist.intro': 'WITH GRATITUDE',
       'wishlist.title': 'Our Wedding Gift Wishlist',
       'wishlist.body': 'As we begin our married life together, we have put together a list of items we would love to receive for our new home. Should you wish to gift us an item from this list, simply mark it as claimed to let other guests know that you have chosen to gift it to us.',
@@ -41,10 +41,10 @@
       'wishlist.failed': 'That did not go through. Please try again.'
     },
     id: {
-      'meta.title': 'Daftar Hadiah · Richard & Natasha',
+      'meta.title': 'Daftar Hadiah Impian Kami · Richard & Natasha',
       'wishlist.intro': 'DENGAN RASA SYUKUR',
-      'wishlist.title': 'Daftar Hadiah',
-      'wishlist.body': 'Jika ingin memberikan hadiah, berikut beberapa hal yang akan membantu kami memulai rumah pertama. Menandai suatu hadiah hanya memberi tahu tamu lain bahwa hadiah tersebut sudah dipenuhi.',
+      'wishlist.title': 'Daftar Hadiah Impian Kami',
+      'wishlist.body': 'Saat kami merencanakan kehidupan berumah tangga, kami telah menyusun daftar barang impian yang ingin kami terima untuk rumah baru kami. Jika Anda ingin memberikan salah satu barang dari daftar ini, cukup tandai hadiah ini agar tamu lain mengetahui bahwa Anda telah memilih untuk memberikannya kepada kami.',
       'wishlist.back': 'Kembali ke undangan',
       'wishlist.toGift': 'Cara lain memberi hadiah',
       'wishlist.empty': 'Daftar hadiah sedang disiapkan.',
