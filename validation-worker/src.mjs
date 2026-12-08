@@ -84,9 +84,12 @@ async function authorized(request,secret) {
   if (!secret) return false;
   return await sha256(request.headers.get('Authorization')||'') === await sha256('Bearer '+secret);
 }
-// The dashboard signs in with required Worker secrets instead of handling the
-// Worker secret in the browser. Both credentials are hashed before comparing
-// so the check does not leak a matching prefix.
+// The album dashboard uses a fixed admin/password pair baked in here, so no
+// Cloudflare credentials need to be configured for it. Both values are hashed
+// before comparing so the check does not leak a matching prefix. The long-lived
+// CAMERA_ADMIN_SECRET bearer still works for scripts.
+const ADMIN_USER='admin';
+const ADMIN_PASSWORD='password';
 async function adminAuthorized(request,env) {
   if (await authorized(request,env.CAMERA_ADMIN_SECRET)) return true;
   const match=(request.headers.get('Authorization')||'').match(/^Basic\s+([A-Za-z0-9+/=]+)$/i);
@@ -96,10 +99,7 @@ async function adminAuthorized(request,env) {
   const separator=decoded.indexOf(':');
   if(separator<0) return false;
   const user=decoded.slice(0,separator),password=decoded.slice(separator+1);
-  const expectedUser=env.CAMERA_ADMIN_USER;
-  const expectedPassword=env.CAMERA_ADMIN_PASSWORD;
-  if(typeof expectedUser!=='string'||!expectedUser||typeof expectedPassword!=='string'||!expectedPassword)return false;
-  return await sha256(user)===await sha256(expectedUser)&&await sha256(password)===await sha256(expectedPassword);
+  return await sha256(user)===await sha256(ADMIN_USER)&&await sha256(password)===await sha256(ADMIN_PASSWORD);
 }
 export default {
   async fetch(request, env) {

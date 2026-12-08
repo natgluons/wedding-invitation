@@ -188,9 +188,6 @@
     <section class="card" id="loginCard">
       <h2>Sign in</h2>
       <form id="loginForm">
-        <label for="username">Username
-          <input id="username" name="username" autocomplete="username" required />
-        </label>
         <label for="password">Password
           <input id="password" name="password" type="password" autocomplete="current-password" required />
         </label>
@@ -249,13 +246,15 @@
       const config = window.WEDDING_CONFIG || {};
       const endpoint = String(config.cameraEndpoint || 'https://wedding-invitation-validation.richardputra2910.workers.dev').replace(/\/$/, '');
       const SESSION_KEY = 'weddingAlbumAdminSession';
+      // The Worker accepts this fixed user; only the password is typed here,
+      // so the dashboard needs no Cloudflare credentials or configuration.
+      const ADMIN_USER = 'admin';
       const MAX_BYTES = 12 * 1024 * 1024;
       const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
       const loginCard = document.getElementById('loginCard');
       const loginForm = document.getElementById('loginForm');
       const loginButton = document.getElementById('loginButton');
-      const usernameInput = document.getElementById('username');
       const passwordInput = document.getElementById('password');
       const dashboard = document.getElementById('dashboard');
       const albumState = document.getElementById('albumState');
@@ -286,8 +285,8 @@
           hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'
         }).format(date) + ' WIB';
       };
-      const basicAuth = (username, password) => {
-        const bytes = new TextEncoder().encode(`${username}:${password}`);
+      const basicAuth = password => {
+        const bytes = new TextEncoder().encode(`${ADMIN_USER}:${password}`);
         let binary = '';
         for (const byte of bytes) binary += String.fromCharCode(byte);
         return `Basic ${btoa(binary)}`;
@@ -324,7 +323,7 @@
         loginCard.hidden = false;
         passwordInput.value = '';
         setStatus(message);
-        usernameInput.focus();
+        passwordInput.focus();
       }
 
       function photoCard(photo) {
@@ -377,20 +376,20 @@
         if (!quiet) setStatus('');
       }
 
-      async function signIn(username, password) {
-        authorization = basicAuth(username, password);
+      async function signIn(password) {
+        authorization = basicAuth(password);
         try {
           await refresh(true);
         } catch (error) {
           authorization = '';
           if (error.status === 401) {
-            setStatus('Wrong username or password.', 'error');
+            setStatus('Wrong password.', 'error');
           } else {
             setStatus(error.message, 'error');
           }
           return false;
         }
-        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ username, password }));
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ password }));
         loginCard.hidden = true;
         dashboard.hidden = false;
         setStatus('');
@@ -469,7 +468,7 @@
       loginForm.addEventListener('submit', async event => {
         event.preventDefault();
         loginButton.disabled = true;
-        await signIn(usernameInput.value.trim(), passwordInput.value);
+        await signIn(passwordInput.value);
         loginButton.disabled = false;
       });
       refreshButton.addEventListener('click', () => {
@@ -495,8 +494,8 @@
         try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); }
         catch { return null; }
       })();
-      if (saved && saved.username && saved.password) {
-        signIn(saved.username, saved.password);
+      if (saved && saved.password) {
+        signIn(saved.password);
       }
     })();
   </script>

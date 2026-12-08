@@ -21,8 +21,7 @@ Dashboard:
 `http://localhost:8000/album-admin`
 `https://wedding-natasha.richardputra.com/album-admin`
 
-username: admin
-password: password
+Credentials: the dashboard uses the built-in `admin` / `password` pair hardcoded in `validation-worker/src.mjs`; no Cloudflare Worker secrets are needed. See the dashboard instructions below to change them.
 
 ## Current invitation
 
@@ -199,7 +198,9 @@ The header links to the existing sections. No additional pages or sections were 
 
 ## Replace with the real photos
 
-The page uses the new prewedding photos in `assets/prewed-pics/web/`: the hero uses `DSC_7512.jpg`, the top-cropped interlude uses `DSC_7492-interlude.jpg` (the uncropped `DSC_7492.webp` remains in the gallery), Our Story uses `DSC_7533.jpg`, the closing portrait `DSC_7581.webp`, and the desktop RSVP accent `DSC_7528.webp`. The 30-photo gallery includes `DSC_7272.jpg`, `DSC_7287.jpg`, `DSC_7300.jpg`, `DSC_7308.jpg`, `DSC_7321.jpg`, `DSC_7331.jpg`, `DSC_7405.jpg`, `DSC_7412.jpg`, `DSC_7458.jpg`, `DSC_7470.webp`, `DSC_7472.jpg`, `DSC_7475.jpg`, `DSC_7492.webp`, `DSC_7510.jpg`, `DSC_7518.jpg`, `DSC_7528.webp`, `DSC_7533.jpg`, `DSC_7541.jpg`, `DSC_7559.jpg`, `DSC_7566.jpg`, `DSC_7572.jpg` and `DSC_7581.webp`, interleaved with earlier photos from `assets/before-prewed/`. Gallery JPEGs are resized to at most 1200 px on the long edge and compressed at quality 60; existing WebP assets are unchanged. The untouched camera originals stay in `assets/prewed-pics/`. Swap paths in `index.html` and `desktop.css` to change photos. Keep names, date, address, and RSVP text as HTML, not rasterized images.
+The hero and Our Story originals have 1200px WebP derivatives encoded at quality 78.
+
+The page uses the new prewedding photos in `assets/prewed-pics/web/`: the hero uses `DSC_7512.webp`, the top-cropped interlude uses `DSC_7492-interlude.jpg` (the uncropped `DSC_7492.webp` remains in the gallery), Our Story uses `DSC_7533.webp`, the closing portrait `DSC_7581.webp`, and the desktop RSVP accent `DSC_7528.webp`. The 30-photo gallery includes `DSC_7272.jpg`, `DSC_7287.jpg`, `DSC_7300.jpg`, `DSC_7308.jpg`, `DSC_7321.jpg`, `DSC_7331.jpg`, `DSC_7405.jpg`, `DSC_7412.jpg`, `DSC_7458.jpg`, `DSC_7470.webp`, `DSC_7472.jpg`, `DSC_7475.jpg`, `DSC_7492.webp`, `DSC_7510.jpg`, `DSC_7518.jpg`, `DSC_7528.webp`, `DSC_7533.webp`, `DSC_7541.jpg`, `DSC_7559.jpg`, `DSC_7566.jpg`, `DSC_7572.jpg` and `DSC_7581.webp`, interleaved with earlier photos from `assets/before-prewed/`. Gallery JPEGs are resized to at most 1200 px on the long edge and compressed at quality 60; existing WebP assets are unchanged. The untouched camera originals stay in `assets/prewed-pics/`. Swap paths in `index.html` and `desktop.css` to change photos. Keep names, date, address, and RSVP text as HTML, not rasterized images.
 
 ## Core interaction sequence
 
@@ -328,14 +329,7 @@ The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the 
 
 Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. Both dashboard pages use the Worker endpoint in `config.js`, so they access the same album and use the same credentials.
 
-The dashboard requires `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` Worker secrets; there are no built-in default credentials. Set them for the deployed Worker with:
-
-```sh
-npx wrangler secret put CAMERA_ADMIN_USER --config validation-worker/wrangler.jsonc
-npx wrangler secret put CAMERA_ADMIN_PASSWORD --config validation-worker/wrangler.jsonc
-```
-
-Wrangler prompts for each value without adding it to this repository. For local Worker development, put the same variable names in `validation-worker/.dev.vars` (git-ignored). The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
+The dashboard signs in with a fixed `admin` user and `password` password hardcoded as `ADMIN_USER` and `ADMIN_PASSWORD` in `validation-worker/src.mjs`. No `CAMERA_ADMIN_USER` / `CAMERA_ADMIN_PASSWORD` Worker secrets or `.dev.vars` entries are needed — edit those two constants to rotate the pair. The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 
 Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open.
 

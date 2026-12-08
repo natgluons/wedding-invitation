@@ -74,13 +74,13 @@ camera=await call('/camera/state?code='+code);assert.equal((await camera.json())
 assert.equal((await call('/camera/reveal',{action:'open'})).status,401,'reveal requires admin authorization');
 assert.equal((await call('/camera/admin',undefined)).status,401,'moderation listing requires admin authorization');
 const adminPhotos=await worker.fetch(new Request('https://test.invalid/camera/admin',{headers:{Authorization:'Bearer '+env.CAMERA_ADMIN_SECRET}}),env);assert.ok((await adminPhotos.json()).photos.some(photo=>photo.id===uploaded.id));
-// The album dashboard uses configured credentials, adds an approved photo
-// without touching a guest quota, and removes photos from R2 and D1.
-const basicAuth='Basic '+Buffer.from(`${env.CAMERA_ADMIN_USER}:${env.CAMERA_ADMIN_PASSWORD}`).toString('base64');
+// The album dashboard uses the hardcoded admin/password pair, adds an approved
+// photo without touching a guest quota, and removes photos from R2 and D1.
+const basicAuth='Basic '+Buffer.from('admin:password').toString('base64');
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:'Basic '+Buffer.from('admin:nope').toString('base64')}}),env)).status,401,'wrong dashboard credentials are refused');
-assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:'Basic '+Buffer.from('admin:password').toString('base64')}}),env)).status,401,'the old default credentials are refused');
-const noAdminCredentials={...env,CAMERA_ADMIN_USER:'',CAMERA_ADMIN_PASSWORD:''};
-assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:basicAuth}}),noAdminCredentials)).status,401,'dashboard access is disabled when admin credentials are not configured');
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:basicAuth}}),env)).status,200,'the hardcoded dashboard credentials work');
+const noAdminCredentials={...env,CAMERA_ADMIN_USER:'',CAMERA_ADMIN_PASSWORD:'',CAMERA_ADMIN_SECRET:''};
+assert.equal((await worker.fetch(new Request('https://test.invalid/camera/admin?all=1',{headers:{Authorization:basicAuth}}),noAdminCredentials)).status,200,'dashboard access does not depend on Cloudflare credentials');
 assert.equal((await worker.fetch(new Request('https://test.invalid/camera/moderate',{method:'POST',headers:{Authorization:basicAuth,'Content-Type':'application/json'},body:JSON.stringify({id:uploaded.id,action:'approve'})}),env)).status,400,'the dashboard no longer accepts approval actions');
 const albumUpload=await worker.fetch(new Request('https://test.invalid/camera/admin/upload',{method:'POST',headers:{Authorization:basicAuth,'Content-Type':'image/jpeg'},body:new Uint8Array([11,12,13])}),env);
 assert.equal(albumUpload.status,200,'the album dashboard can add a photo');
