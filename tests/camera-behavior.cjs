@@ -66,9 +66,11 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
 (async () => {
   let result = await camera({confirmed:false,exposures:0});
   assert.match(result.element('cameraStatus').textContent, /RSVP/);
-  assert.equal(result.element('cameraActions').hidden,true);
-  assert.equal(result.element('cameraLockCard').hidden,true,'pre-RSVP shows only the RSVP action');
-  assert.equal(result.element('cameraRsvpLink').hidden,false,'a confirmed invite that has not RSVP’d can reach the RSVP form');
+  assert.equal(result.element('cameraActions').hidden,false,'the shutter stays on screen before RSVP, disabled with an explanation');
+  assert.equal(result.element('cameraLockCard').hidden,false,'pre-RSVP shows the lock card with its unlock time');
+  assert.equal(result.element('cameraRsvpLink').hidden,true,'pre-RSVP uses the in-card RSVP note instead of a separate link');
+  assert.match(result.element('cameraActionTitle').textContent,/RSVP to Unlock/,'a guest who has not RSVPed is told how to unlock the camera');
+  assert.equal(result.element('cameraTakePhoto').disabled,true,'the visible shutter stays disabled before RSVP');
   result = await camera({});
   assert.equal(result.element('cameraRsvpLink').hidden,true,'the RSVP link stays hidden for an attending invitation');
   result = await camera({},[],200,{code:''});
@@ -83,7 +85,7 @@ async function camera(data, records = [], uploadStatus = 200, options = {}) {
   assert.equal(result.element('cameraStatus').hidden,true,'normal locked state has one notice, not duplicate copy');
   assert.equal(result.element('cameraLockTitle').textContent,'Camera opens\nJan 17, 2027 at 6:30 PM');
   assert.equal(result.element('cameraTakePhoto').disabled,true,'camera controls stay disabled before the open time');
-  assert.match(result.element('cameraActionNote').textContent,/cannot be used until Jan 17, 2027 at 6:30 PM WIB/,'the disabled controls explain when they unlock');
+  assert.match(result.element('cameraActionDescription').textContent,/cannot be used until Jan 17, 2027 at 6:30 PM WIB/,'the disabled controls explain when they unlock');
   assert.equal(result.element('cameraRollCard').hidden,false,'the film roll remains visible while locked');
   assert.equal(result.element('cameraExposureCount').textContent,'','the locked roll does not duplicate its camera-open date');
   assert.equal(result.element('cameraUploadCount').textContent,'0 uploaded','the locked roll only shows its upload count');

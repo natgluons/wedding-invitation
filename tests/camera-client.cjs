@@ -32,9 +32,11 @@ assert.match(script,/data\.confirmed \?\? exposureLimit > 0/);
 assert.match(script,/data\.unlocked/);
 // The controls stay on screen before the camera opens (disabled, with a note
 // saying when they unlock) and disappear only when the camera is closed or the
-// roll is used up; the album reveal does not hide them.
-assert.match(script,/cameraActions.*hidden = !confirmed \|\| closed \|\| full/,'the shutter depends on the close time and the roll, not the album reveal');
-assert.match(script,/actionNote\.textContent = !unlocked \? `These controls cannot be used until/,'a locked camera explains when its controls unlock');
+// roll is used up; neither the RSVP state nor the album reveal hides them.
+assert.match(script,/cameraActions.*hidden = closed \|\| full/,'the shutter is hidden only when the camera closes or the roll fills');
+assert.match(script,/input\.disabled = !confirmed \|\| !unlocked \|\| closed \|\| full/,'the shutter stays disabled until RSVP and the open time');
+assert.match(script,/actionTitle\.textContent = needsRsvp \? 'RSVP to Unlock'/,'a guest who has not RSVPed is told how to unlock the camera');
+assert.ok(script.includes('These controls cannot be used until ${releaseLabel} WIB.'),'a locked camera explains when its controls unlock');
 assert.match(fs.readFileSync('styles.css','utf8'),/\.camera-actions\[hidden\].*display:none!important/);
 assert.match(worker,/2027-01-17T19:00:00\+07:00/);
 assert.match(script,/RSVP “attending” to receive 12 photos per confirmed guest/);
