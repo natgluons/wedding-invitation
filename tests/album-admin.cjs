@@ -60,4 +60,33 @@ for (const route of ['save', 'remove', 'release', 'reorder']) {
   assert.match(block, /wishlistSource\(env\)\)!=='edge'/, `${route} requires the edge wishlist`);
 }
 assert.match(worker, /if\(!count\?\.n\) return reply\(\{ok:false,error:'The local wishlist is empty; let one sheet sync run first'\},409\)/);
-console.log('Dashboard checks passed: photo and wishlist tabs, wishlist form and actions, sheet-owner guard, and schema safety.');
+
+// Gift pictures are copied, resized and served by us instead of hotlinked from
+// the shop, so a CDN change cannot leave a broken frame on the invitation.
+assert.match(page, /id="copyImagesButton"/, 'the couple can fill in copies for the imported list');
+assert.match(page, /\/wishlist\/admin\/image-source/, 'the Worker downloads the original, because a browser fetch is blocked by CORS');
+assert.match(page, /createImageBitmap/, 'the picture is really resized, not just proxied');
+assert.match(page, /image\/webp/, 'the copy is WebP');
+assert.match(page, /const IMAGE_MAX_EDGE = 900/, 'the copy fits a phone-sized card');
+assert.match(page, /Math\.min\(1, IMAGE_MAX_EDGE/, 'a small picture is never enlarged');
+assert.match(page, /\/wishlist\/admin\/image\?id=/, 'the resized bytes are stored on the Worker');
+assert.match(page, /pictureChanged/, 'a new picture is copied as part of the save, not by a separate step');
+assert.match(page, /data-action="copy"/, 'a failed copy can be retried on its own');
+assert.match(page, /Still loading from the shop/, 'the row says whether guests load our copy');
+assert.doesNotMatch(page, /img\.src = pictureSource/, 'the thumbnail never hotlinks the shop link being replaced');
+assert.doesNotMatch(page, /object-fit: contain/, 'gift thumbnails are cropped, not letterboxed');
+// The guest page prefers the stored copy and keeps the original link only when
+// no copy exists yet.
+const guest = fs.readFileSync('wishlist.js', 'utf8');
+assert.match(guest, /gift\.imagePath/, 'the guest page asks for the stored copy');
+assert.match(guest, /stored \|\|/, 'an uncopied gift still shows its original link');
+assert.match(guest, /new URL\(gift\.imagePath, base/, 'the path is resolved against the Worker origin');
+
+// The Worker side: a public read of our own copy, an authenticated download,
+// and an authenticated store, with the store cleaning up the old object.
+assert.match(worker, /path\.startsWith\('\/wishlist\/image\/'\)/, 'the copy has its own public route');
+assert.match(worker, /'Cache-Control':'public, max-age=31536000, immutable'/, 'the copy is cached hard');
+assert.match(worker, /isPrivateHost/, 'a pasted link cannot probe the local network');
+assert.match(worker, /fetchWishlistImage/, 'one download path enforces the size and type limits');
+assert.match(worker, /storeWishlistImage/, 'one store path keeps the row and the bucket in step');
+console.log('Dashboard checks passed: photo and wishlist tabs, wishlist form and actions, gift picture copies, sheet-owner guard, and schema safety.');

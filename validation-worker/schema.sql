@@ -43,6 +43,23 @@ CREATE TABLE IF NOT EXISTS wishlist_items (
   claimed_at INTEGER
 );
 CREATE INDEX IF NOT EXISTS wishlist_items_order ON wishlist_items(hidden, sort, name);
+-- Gifts used to point at whatever CDN the couple copied the picture from, so a
+-- guest's phone fetched Google and Tokopedia thumbnails directly (and saw a
+-- broken frame whenever one moved). The Worker now stores its own copy and the
+-- guest page is served from here. `display_key` is the resized WebP the
+-- dashboard produces; `original_key` is the untouched download, kept so a
+-- resize can be redone without going back to the internet.
+CREATE TABLE IF NOT EXISTS wishlist_images (
+  item_id TEXT PRIMARY KEY,
+  source_url TEXT NOT NULL DEFAULT '',
+  original_key TEXT NOT NULL DEFAULT '',
+  display_key TEXT NOT NULL DEFAULT '',
+  content_type TEXT NOT NULL DEFAULT '',
+  byte_size INTEGER NOT NULL DEFAULT 0,
+  width INTEGER NOT NULL DEFAULT 0,
+  height INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS camera_state (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),
