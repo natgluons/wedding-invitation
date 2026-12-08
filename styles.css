@@ -853,8 +853,10 @@ body { text-wrap:pretty; }
 /* Bridge from the transfer cards to the separate wishlist page. */
 .gift-wishlist { max-width:340px; margin:30px auto 40px; padding-top:26px; border-top:1px solid #d8c5ac; }
 .gift-wishlist-text { margin:0 auto 16px; font-size:12.5px; line-height:1.8; color:#5a443e; }
-.gift-wishlist-link { display:inline-flex; align-items:center; gap:7px; padding:11px 22px; border:1px solid #b99472; border-radius:999px; color:var(--burgundy); font-size:10px; letter-spacing:.14em; text-transform:uppercase; text-decoration:none; }
-.gift-wishlist-link:hover { background:#fff9f0; border-color:var(--burgundy); }
+/* Shares the .primary red treatment with "Edit response"; only the sizing is
+   specific to this smaller link. */
+.gift-wishlist-link { display:inline-flex; align-items:center; gap:7px; padding:11px 22px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; }
+.gift-wishlist-link:hover { filter:brightness(1.08); }
 .gift-wishlist-link:focus-visible { outline:2px solid var(--rose); outline-offset:2px; }
 .gift-copy-inline svg { width:15px; height:15px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
 .gift-section .gift-details dd .gift-copy-inline:hover { background:#fff3d9; }
@@ -1033,6 +1035,8 @@ img.skeleton:not(.is-loaded) { color: transparent; }
 .camera-shell::after { bottom:0;left:0;transform:rotate(180deg); }
 .camera-shell h2 { margin:0;color:var(--burgundy);font:italic clamp(2.6rem,9vw,3.6rem)/1 'Cormorant Garamond',Georgia,serif; }
 .camera-intro { max-width:24rem;margin:.7rem auto 0;font:1.15rem/1.45 'Cormorant Garamond',Georgia,serif;color:#6b524a; }
+.camera-credit { display:flex;align-items:center;justify-content:center;gap:.5rem;margin:.75rem auto 0;color:#7a5a4c;font:italic 1.05rem/1 'Cormorant Garamond',Georgia,serif; }
+.camera-credit img { display:block;width:1.4rem;height:1.4rem;flex:none;border-radius:.2rem; }
 .camera-visual {max-width:32rem;margin:1.25rem auto .5rem;display:grid;place-items:center;}
 .camera-device {display:block;width:100%;height:auto;object-fit:contain;}
 .camera-roll-card { display:flex;align-items:center;justify-content:center;gap:.5rem;max-width:18rem;min-height:0;margin:.35rem auto;padding:0;color:#806b54;font:500 .9rem/1.4 'Cormorant Garamond',Georgia,serif; }

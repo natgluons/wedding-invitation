@@ -213,36 +213,53 @@
     return span;
   }
 
-  function figure(gift) {
+  // Reuse loaded image nodes across re-renders (claiming refreshes the whole
+  // list) so a confirmed claim does not make every photo download again.
+  const imageNodes = new Map();
+
+  function figure(gift, index = 0) {
     const wrap = document.createElement('div');
     // A linked image is decorative: the name sits right below it, so the alt
     // text is left empty to avoid announcing the item twice.
     if (!gift.image) {
+      imageNodes.delete(gift.id);
       wrap.className = 'wishlist-figure wishlist-figure--plain';
       wrap.append(ornament());
       return wrap;
     }
-    wrap.className = 'wishlist-figure';
-    const img = document.createElement('img');
-    img.src = gift.image;
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.referrerPolicy = 'no-referrer';
-    img.addEventListener('error', () => {
-      // A dead image link must not leave a broken frame behind.
-      wrap.replaceWith(figure({...gift, image: ''}));
-    }, {once: true});
+    wrap.className = 'wishlist-figure skeleton';
+    let img = imageNodes.get(gift.id);
+    if (!img || img.dataset.src !== gift.image) {
+      img = document.createElement('img');
+      img.alt = '';
+      img.decoding = 'async';
+      img.referrerPolicy = 'no-referrer';
+      // The first cards are on screen the moment the list arrives. Start those
+      // downloads at once; only the cards further down wait for a scroll.
+      img.loading = index < 3 ? 'eager' : 'lazy';
+      if (index < 2) img.fetchPriority = 'high';
+      img.dataset.src = gift.image;
+      img.addEventListener('load', () => img.parentElement?.classList.add('is-loaded'), {once: true});
+      img.addEventListener('error', () => {
+        // A dead image link must not leave a broken frame behind.
+        imageNodes.delete(gift.id);
+        img.parentElement?.replaceWith(figure({...gift, image: ''}));
+      }, {once: true});
+      img.src = gift.image;
+      imageNodes.set(gift.id, img);
+    }
     wrap.append(img);
+    // A cached hit can be complete before the load listener is attached.
+    if (img.complete && img.naturalWidth > 0) wrap.classList.add('is-loaded');
     return wrap;
   }
 
-  function card(gift, busy) {
+  function card(gift, busy, index) {
     const mine = gift.mine === true;
     const item = document.createElement('li');
     item.className = 'wishlist-card' + (gift.claimed ? ' wishlist-card--claimed' : '') + (busy ? ' wishlist-card--busy' : '');
 
-    item.append(figure(gift));
+    item.append(figure(gift, index));
 
     const body = document.createElement('div');
     body.className = 'wishlist-body';
@@ -355,7 +372,7 @@
     if (loadState === 'loading') {
       for (let i = 0; i < 4; i += 1) grid.append(skeletonCard());
     } else {
-      for (const gift of list) grid.append(card(gift, busyClaim === gift.id));
+      for (const [index, gift] of list.entries()) grid.append(card(gift, busyClaim === gift.id, index));
     }
     for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
     document.title = t('meta.title');
@@ -371,6 +388,24 @@
     const from = (params.get('from') || '').trim();
     if (/^#[a-z-]+$/i.test(from)) return 'index.html' + from;
     return 'index.html#gift';
+  }
+
+  // Open the connections for the first cards as soon as their addresses are
+  // known, so the images can reuse a warm connection instead of paying DNS and
+  // TLS on first paint.
+  const warmedOrigins = new Set();
+  function warmImageConnections(list) {
+    for (const gift of list.slice(0, 4)) {
+      if (!gift.image) continue;
+      let origin;
+      try { origin = new URL(gift.image).origin; } catch { continue; }
+      if (origin === location.origin || warmedOrigins.has(origin)) continue;
+      warmedOrigins.add(origin);
+      const link = document.createElement('link');
+      link.rel = 'preconnect';
+      link.href = origin;
+      document.head.append(link);
+    }
   }
 
   // `notice` keeps a confirmation visible across the refresh that follows a
@@ -400,6 +435,7 @@
         return;
       }
       wishlist = Array.isArray(result.wishlist) ? result.wishlist.map(normalize) : [];
+      warmImageConnections(wishlist);
       canClaim = true;
       loadState = 'ready';
       setStatus(notice ? notice.text : '', notice ? notice.tone : '');
