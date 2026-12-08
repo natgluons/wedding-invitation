@@ -112,25 +112,13 @@
     .toolbar { display: flex; flex-wrap: wrap; flex-direction: column; gap: 14px; align-items: center; justify-content: center; margin-bottom: 22px; text-align: center; }
     .state { margin: 0; color: var(--muted); font-size: .88rem; text-align: center; }
     .toolbar-actions { display: flex; justify-content: center; gap: 8px; }
-    .upload-card {
-      display: grid;
-      grid-template-columns: minmax(180px, 1fr) minmax(230px, 1.2fr);
-      gap: 18px;
-      align-items: center;
-      padding: 18px;
-      border: 1px dashed var(--line);
-      border-radius: 14px;
-      background: rgba(243, 232, 214, .35);
-    }
-    .upload-card > div { text-align: center; }
     .dropzone {
       display: grid;
       place-items: center;
-      gap: 3px;
-      min-height: 104px;
-      padding: 18px;
+      gap: 8px;
+      padding: 28px 18px;
       border: 1px solid var(--line);
-      border-radius: 12px;
+      border-radius: 14px;
       background: #fffdf8;
       color: var(--ink);
       text-align: center;
@@ -139,9 +127,9 @@
     }
     .dropzone:hover, .dropzone.is-drag { border-color: var(--red); background: #fff8f4; }
     .dropzone.is-busy { opacity: .62; pointer-events: none; }
-    .dropzone-title { font-family: var(--font-display); font-size: 1.2rem; }
+    .dropzone-title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 500; letter-spacing: .01em; }
     .dropzone-note { color: var(--muted); font-size: .82rem; }
-    .upload-queue { grid-column: 1 / -1; display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: .82rem; }
+    .upload-queue { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; font-size: .82rem; }
     .upload-queue li { padding: 7px 10px; border-radius: 8px; background: var(--paper); color: var(--muted); }
     .upload-queue li[data-kind="done"] { color: var(--green); }
     .upload-queue li[data-kind="error"] { color: var(--red); }
@@ -198,7 +186,6 @@
     .gift-actions button { padding: 7px 12px; font-size: .78rem; }
     @media (max-width: 640px) {
       .shell { padding-top: 30px; }
-      .upload-card { grid-template-columns: 1fr; }
       .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .wishlist-form { grid-template-columns: 1fr; }
       .gift-card { grid-template-columns: 1fr; }
@@ -239,18 +226,12 @@
       </nav>
 
       <div id="photosPanel" role="tabpanel" aria-labelledby="photosTab">
-        <div class="upload-card">
-          <div>
-            <h2>Add photos</h2>
-            <p class="hint">JPEG, PNG or WebP · up to 12 MB each.</p>
-          </div>
-          <label class="dropzone" id="dropzone" for="fileInput">
-            <span class="dropzone-title">Choose photos</span>
-            <span class="dropzone-note">or drop them here</span>
-          </label>
-          <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
-          <ul id="uploadQueue" class="upload-queue" aria-live="polite"></ul>
-        </div>
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <span class="dropzone-title">Add photos</span>
+          <span class="dropzone-note">JPEG, PNG or WebP · up to 12 MB each.</span>
+        </label>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+        <ul id="uploadQueue" class="upload-queue" aria-live="polite"></ul>
 
         <div class="list-head">
           <h2>Photos</h2>
