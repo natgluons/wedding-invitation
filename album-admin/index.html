@@ -206,6 +206,7 @@
     .gift-actions button.move { padding: 7px 10px; font-size: .9rem; line-height: 1; }
     .gift-actions button.move:disabled { opacity: .3; cursor: default; }
     .gift-actions button.move:disabled:hover { background: transparent; }
+    .gift-actions button[data-action="release"]:disabled { opacity: .4; cursor: not-allowed; }
     @media (max-width: 640px) {
       .shell { padding-top: 30px; }
       .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -287,10 +288,10 @@
             <input id="giftPrice" name="giftPrice" maxlength="40" placeholder="Optional" />
           </label>
           <label for="giftLink">Link (optional)
-            <input id="giftLink" name="giftLink" type="url" maxlength="1000" placeholder="https://" />
+            <input id="giftLink" name="giftLink" type="url" maxlength="1000" placeholder="Optional" />
           </label>
           <label for="giftDescription" class="wide">Description (optional)
-            <textarea id="giftDescription" name="giftDescription" rows="2" maxlength="500"></textarea>
+            <textarea id="giftDescription" name="giftDescription" rows="2" maxlength="500" placeholder="Optional"></textarea>
           </label>
           <div class="wishlist-form-actions">
             <button type="submit" id="giftSaveButton">Save gift</button>
@@ -305,6 +306,7 @@
         </div>
         <p id="wishlistEmpty" class="empty" hidden>The wishlist is empty.</p>
         <ul id="giftGrid" class="gift-grid"></ul>
+        <p class="hint">Gifts can only be claimed using an invitation link with an invite code.</p>
       </div>
     </section>
 
@@ -339,8 +341,7 @@
         <button type="button" data-action="down" class="ghost move" aria-label="Move down" title="Move down">↓</button>
         <button type="button" data-action="edit" class="ghost">Edit</button>
         <button type="button" data-action="hide" class="ghost">Hide</button>
-        <button type="button" data-action="release" class="ghost" hidden>Release</button>
-        <button type="button" data-action="claim" class="ghost" hidden>Claim</button>
+        <button type="button" data-action="release" class="ghost" disabled>Release</button>
         <button type="button" data-action="remove" class="remove">Remove</button>
       </div>
     </li>
@@ -652,11 +653,8 @@
         card.querySelector('[data-action="hide"]').textContent = item.hidden ? 'Show' : 'Hide';
         card.querySelector('[data-action="hide"]').addEventListener('click', () => saveGift({...item, hidden: !item.hidden}));
         const release = card.querySelector('[data-action="release"]');
-        release.hidden = !item.claimed;
+        release.disabled = !item.claimed;
         release.addEventListener('click', () => releaseGift(item));
-        const claimButton = card.querySelector('[data-action="claim"]');
-        claimButton.hidden = Boolean(item.claimed);
-        claimButton.addEventListener('click', () => claimGift(item));
         card.querySelector('[data-action="remove"]').addEventListener('click', () => removeGift(item));
         return card;
       }
@@ -878,20 +876,6 @@
           });
           await refreshWishlist();
           setStatus('Claim released.', 'ok');
-        } catch (error) {
-          if (error.status === 401) signOut('Your session expired. Sign in again.');
-          else setStatus(error.message, 'error');
-        }
-      }
-
-      async function claimGift(item) {
-        if (!confirm(`Claim ${item.name}? Guests will see it as claimed.`)) return;
-        try {
-          await api('/wishlist/admin/claim', {
-            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: item.id})
-          });
-          await refreshWishlist();
-          setStatus('Gift claimed.', 'ok');
         } catch (error) {
           if (error.status === 401) signOut('Your session expired. Sign in again.');
           else setStatus(error.message, 'error');

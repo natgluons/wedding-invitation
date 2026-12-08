@@ -95,7 +95,6 @@ const sheetEdit=await json(await call('/wishlist/admin/save',{id:'kettle',name:'
 assert.equal(sheetEdit.status,409,'editing is refused while the sheet owns the list');
 assert.equal((await call('/wishlist/admin/remove',{id:'kettle'},{auth:adminShell})).status,409,'removing is refused while the sheet owns the list');
 assert.equal((await call('/wishlist/admin/release',{id:'kettle'},{auth:adminShell})).status,409,'releasing is refused while the sheet owns the list');
-assert.equal((await call('/wishlist/admin/claim',{id:'kettle'},{auth:adminShell})).status,409,'admin claims are refused while the sheet owns the list');
 assert.equal(sqlite.prepare("SELECT name FROM wishlist_items WHERE id='kettle'").get().name,'Kettle','a refused edit changes nothing');
 
 // Taking over is one authenticated call and needs no import step.
@@ -162,20 +161,6 @@ const saved=await json(await call('/wishlist/admin/save',{name:'Espresso machine
 assert.equal(saved.status,200);
 assert.equal(saved.body.id,'espresso-machine','a new gift gets a readable id');
 assert.equal(sqlite.prepare("SELECT hidden FROM wishlist_items WHERE id='espresso-machine'").get().hidden,0);
-
-const adminClaim=await json(await call('/wishlist/admin/claim',{id:'espresso-machine'},{auth:adminShell}));
-assert.equal(adminClaim.status,200,'the admin can claim a gift');
-assert.equal(sqlite.prepare("SELECT claimed_by_hash FROM wishlist_items WHERE id='espresso-machine'").get().claimed_by_hash,'admin');
-assert.equal((await call('/wishlist/admin/claim',{id:'espresso-machine'},{auth:adminShell})).status,409,'a claimed gift cannot be claimed twice');
-invite=await json(await call('/invite?code='+CODE));
-assert.equal(invite.body.wishlist.find(item=>item.id==='espresso-machine').claimed,true,'guests see an admin claim');
-claim=await json(await call('/wishlist/claim',
-  {id:'espresso-machine',release:true,requestId:'4f4f3d87-753f-4f4c-88a5-a101e03c2448'},
-  {method:{headers:{'X-Invitation-Code':CODE}}}
-));
-assert.equal(claim.status,409,'guests cannot release an admin claim');
-await call('/wishlist/admin/release',{id:'espresso-machine'},{auth:adminShell});
-assert.equal(sqlite.prepare("SELECT claimed_by_hash FROM wishlist_items WHERE id='espresso-machine'").get().claimed_by_hash,'','the admin can release its own claim');
 
 await call('/wishlist/admin/save',{id:'espresso-machine',name:'Espresso machine',hidden:true},{auth:adminShell});
 assert.equal((await json(await call('/invite?code='+CODE))).body.wishlist.some(item=>item.id==='espresso-machine'),false,'hiding a gift removes it from the guest page');
