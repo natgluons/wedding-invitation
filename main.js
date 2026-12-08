@@ -1952,6 +1952,26 @@
     });
   }
 
+  // Every visit gets its own gallery arrangement. The carousel and the "show
+  // more" grid share one order in the markup, so use a single shuffled index
+  // list for both and keep them in sync. This runs before the slide references
+  // are captured below.
+  (function shuffleGallery() {
+    const track = document.querySelector('.archive-carousel');
+    const grid = document.querySelector('.archive-grid');
+    if (!track || !grid) return;
+    const carouselItems = [...track.children];
+    const gridItems = [...grid.children];
+    const count = Math.min(carouselItems.length, gridItems.length);
+    const order = Array.from({length: count}, (_, index) => index);
+    for (let index = count - 1; index > 0; index -= 1) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      [order[index], order[swap]] = [order[swap], order[index]];
+    }
+    track.append(...order.map(index => carouselItems[index]));
+    grid.append(...order.map(index => gridItems[index]));
+  })();
+
   const carousel = document.querySelector('.archive-carousel');
   const slides = [...carousel.children];
   const archiveControls = document.querySelector('.archive-controls');
