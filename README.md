@@ -21,8 +21,7 @@ Dashboard:
 `http://localhost:8000/album-admin`
 `https://wedding-natasha.richardputra.com/album-admin`
 
-username: admin
-password: password
+Sign in with the `CAMERA_ADMIN_USER` / `CAMERA_ADMIN_PASSWORD` Worker secrets. They are deliberately not in this file; see [Wedding dashboard](#wedding-dashboard) for how to set or change them.
 
 ## Current invitation
 
@@ -337,14 +336,17 @@ The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the 
 
 Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has two tabs: **Photos** and **Wishlist**.
 
-The dashboard requires `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` Worker secrets; there are no built-in default credentials. Set them for the deployed Worker with:
+The dashboard requires `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` Worker secrets; there are no built-in default credentials. They live only in Cloudflare, not in this repository:
 
 ```sh
+npx wrangler secret list --config validation-worker/wrangler.jsonc
 npx wrangler secret put CAMERA_ADMIN_USER --config validation-worker/wrangler.jsonc
 npx wrangler secret put CAMERA_ADMIN_PASSWORD --config validation-worker/wrangler.jsonc
 ```
 
-Wrangler prompts for each value without adding it to this repository. For local Worker development, put the same variable names in `validation-worker/.dev.vars` (git-ignored). The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
+Wrangler prompts for each value without adding it to this repository, and `secret put` overwrites an existing value in place. To recover the current password instead of replacing it, read it from wherever it was first chosen — Cloudflare never prints a stored secret back. For local Worker development, put the same variable names in `validation-worker/.dev.vars` (git-ignored). The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
+
+If `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` are unset, every dashboard sign-in is refused, even with the bearer secret. Only the two secrets above appear in `wrangler secret list` at the time of writing, so set both once before using the dashboard.
 
 Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open. The Wishlist tab takes the list over from the sheet; see [Wishlist and claims](#wishlist-and-claims).
 
