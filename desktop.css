@@ -55,7 +55,7 @@ h2 { font-family:"Cormorant Garamond",Georgia,serif; font-size:84px; font-weight
 }
 #couple .section-head { align-self:center; text-align:left; margin:0; }
 #couple h2 { font-size:94px; max-width:8ch; line-height:.9; margin-block:26px; }
-#couple .divider-img { margin-left:0; }
+#couple .section-head .divider-img { margin-left:0; }
 #couple .couple-intro { margin:0; max-width:340px; font-size:16px; }
 #couple::after {
   left:88px;
