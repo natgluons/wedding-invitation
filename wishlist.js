@@ -510,10 +510,26 @@
     await loadWishlist(notice);
   }
 
-  // Writes still go straight to Apps Script, exactly like RSVP and wishes; the
-  // Worker only ever proxies reads. A lost response is recovered through the
-  // receipt lookup so a claim is never reported as failed when it landed.
+  // Claims are written at the edge once the wishlist has been taken over
+  // there: a single conditional update answers in milliseconds, with no
+  // Apps Script round trip and no forced re-sync. While the sheet still owns
+  // the list the Worker answers `sheet`, and the claim falls back to Apps
+  // Script exactly as before, so this switch needs no client release of its own.
   async function postClaim(payload) {
+    const worker = workerBase().replace(/\/$/, '');
+    if (worker) {
+      try {
+        const response = await fetch(`${worker}/wishlist/claim`, {
+          method: 'POST',
+          headers: {'Content-Type': 'text/plain;charset=utf-8', 'X-Invitation-Code': payload.code},
+          body: JSON.stringify({id: payload.id, release: payload.release, requestId: payload.requestId})
+        });
+        const result = await response.json().catch(() => null);
+        if (result && result.ok === true) return result;
+        if (result && result.byOther) return {ok: false, byOther: true};
+        // 404 on an older Worker, 409 for "still in the sheet": fall back.
+      } catch {}
+    }
     const endpoint = backendEndpoint();
     if (!endpoint) return {ok: false, reason: 'unconfigured'};
     try {

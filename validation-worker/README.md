@@ -10,6 +10,17 @@ The camera uses the same verified invitation codes: `GET /camera/state?code=...`
 
 Saved RSVP answers and wishes deliberately stay in the spreadsheet, because they are per-guest private data. A guest lookup therefore still finishes on Apps Script, but only to fill in those two fields: the invitation, the guest's name, the gift methods and the wishlist are already on screen from the edge.
 
+## Wishlist: sheet mirror, then optional edge takeover
+
+`wishlist_config.source` decides who owns the wishlist.
+
+- `sheet` (default; every existing deployment) — each sync copies the whole `Wishlist` tab into `wishlist_items`, hidden rows included, with the claiming guest as a code hash. `GET /invite` serves that copy exactly as before, and claims keep going to Apps Script.
+- `edge` — D1 is the database. `GET /invite` reads `wishlist_items`, and `POST /wishlist/claim` with `X-Invitation-Code` and `{"id":"…","release":false,"requestId":"…"}` performs one conditional `UPDATE`. Later syncs no longer overwrite the list, so edge claims survive; the sheet's wishlist is ignored.
+
+The takeover is `POST /wishlist/admin/source` `{"source":"edge"}` and is refused while the local copy is empty, so it cannot blank the guest page. `{"source":"sheet"}` hands control back, and the next sync replaces the copy from the tab. Admin wishlist routes are `GET /wishlist/admin` (all rows, hidden included, plus the claiming guest's name resolved from `guests`), `POST /wishlist/admin/save` (`{id?,name,description,image,link,price,hidden,sort?}`, upsert, id derived from the name when absent), `POST /wishlist/admin/remove` and `POST /wishlist/admin/release`.
+
+Guests can claim only while the source is `edge`; before that the claim route answers 409 and the page falls back to Apps Script by itself, so the switch needs no client release. The claim is idempotent: repeating the same `requestId` after a lost response returns success instead of a second write, and a lost race answers 409 with `byOther`.
+
 ## One-time Google-side activation
 
 Cloudflare and D1 are deployed. Google access was not available through the connected tools, so activate the saved-script sync once:
@@ -32,7 +43,7 @@ Edits on Guests, Gifts and the Wishlist all trigger a sync automatically. A five
 
 Typing in a cell can fire the edit trigger repeatedly, so a sync that ran less than three seconds ago is skipped; the timer catches whatever the debounce drops. Claims always push regardless, because a guest who just claimed must not wait. The installer seeds the mirror itself, so a reinstall also refreshes the edge copy. If a push fails, its debounce mark is cleared so the retry is not blocked by the failure.
 
-Claims are the exception to the debounce: `doPost` re-syncs itself after a successful claim, because Google's `onEdit` trigger does not fire for cells written by a script and a guest must not see their own claim go missing.
+Claims are the exception to the debounce: `doPost` re-syncs itself after a successful claim, because Google's `onEdit` trigger does not fire for cells written by a script and a guest must not see their own claim go missing. Once the wishlist is taken over by the edge, claims no longer touch Apps Script and that forced re-sync stops happening.
 
 Revocations become effective for the opening gate after the next successful sync. Apps Script still checks the current private sheet when reading saved responses or saving RSVP/wishes, independently of the mirror. A mirror older than 15 minutes returns unavailable, causing a fallback to the original sheet check. This is distinct from an invalid code: Worker errors do not incorrectly reject invitations.
 
@@ -44,6 +55,7 @@ The frontend opens immediately after a successful edge check; the Apps Script re
 npx wrangler deploy --config validation-worker/wrangler.jsonc
 node tests/validation-worker.mjs
 node tests/invite-mirror.mjs
+node tests/wishlist-edge.mjs
 node tests/guest-whitelist.cjs
 node tests/camera-schedule.cjs
 node tests/camera-behavior.cjs
@@ -51,4 +63,4 @@ node tests/camera-behavior.cjs
 
 The D1 schema is in `schema.sql`. `wrangler secret bulk` sets the Worker `SYNC_SECRET`; the Apps Script `INVITE_WORKER_SYNC_SECRET` must match. The secret is never part of committed source or browser responses. Avoid changing it without updating both sides.
 
-**A schema change needs `wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql` before the new Worker is deployed.** Every statement is `CREATE TABLE IF NOT EXISTS`, so running it repeatedly is safe. Until the `content` table exists, `GET /invite` answers 503 and the page quietly reads the sheet instead, exactly as before the mirror.
+**A schema change needs `wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql` before the new Worker is deployed.** Every statement is `CREATE TABLE IF NOT EXISTS`, so running it repeatedly is safe. Until the `content` table exists, `GET /invite` answers 503 and the page quietly reads the sheet instead, exactly as before the mirror. Until `wishlist_config` exists, every wishlist route behaves as if the source were `sheet`, so an older database keeps serving the mirror while the schema is applied.

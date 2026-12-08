@@ -49,6 +49,13 @@ assert.match(frontend, /function abandonDeepLink/, 'a failed guest check must re
 assert.doesNotMatch(wishlistScript, /\.innerHTML\s*=\s*gift\./, 'sheet content is never injected as HTML');
 assert.doesNotMatch(wishlistScript, /\.insertAdjacentHTML\(/, 'sheet content is never injected as HTML');
 assert.doesNotMatch(wishlistScript, /textContent\s*\+=/, 'item text is assigned, never concatenated');
+// Claims go to the edge first, because a claim through Apps Script costs a
+// round trip plus a forced re-sync. The Apps Script path stays as the fallback
+// for a site deployed before the wishlist takeover, so both must be present.
+assert.match(wishlistScript, /\/wishlist\/claim`/, 'the fast claim path is the Worker');
+assert.match(wishlistScript, /X-Invitation-Code/, 'the fast claim authenticates with the guest code');
+const claimBlock = wishlistScript.slice(wishlistScript.indexOf('async function postClaim'), wishlistScript.indexOf('function setLanguage'));
+assert.ok(claimBlock.indexOf('/wishlist/claim') < claimBlock.indexOf('const endpoint = backendEndpoint()'), 'the edge claim is tried before the Apps Script fallback');
 
 const code = 'K7ZM3PQ8X2';
 const other = 'b'.repeat(32);

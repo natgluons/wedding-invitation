@@ -851,19 +851,22 @@ function validationSnapshot_() {
 }
 
 // The wishlist as the edge mirror needs it: the same rows the page shows, plus
-// who claimed each one. The claimer travels as a code hash so the raw
-// invitation code never leaves the spreadsheet.
+// who claimed each one and whether the couple hid it. Hidden rows travel too,
+// so taking the list over in the dashboard keeps them instead of silently
+// dropping them; the guest route filters them out. The claimer travels as a
+// code hash so the raw invitation code never leaves the spreadsheet.
 function wishlistSnapshot_() {
   const info = wishlistRows_();
   const seen = new Set();
   return info.rows.flatMap(row => {
     const gift = wishlistFromRow_(row, info.headers);
-    if (gift.hidden || !/^[a-zA-Z0-9_-]{1,64}$/.test(gift.id) || seen.has(gift.id)) return [];
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(gift.id) || seen.has(gift.id)) return [];
     if (!gift.name) return [];
     seen.add(gift.id);
     const holder = String(row[info.headers.indexOf('Claimed by')] || '').trim();
     return [{id: gift.id, name: gift.name, description: gift.description,
       image: gift.image, link: gift.link, price: gift.price, claimed: gift.claimed,
+      hidden: gift.hidden,
       claimedByHash: gift.claimed ? hashCode_(holder) : ''}];
   });
 }

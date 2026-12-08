@@ -57,6 +57,87 @@ async function albumRevealed(env,schedule) {
 function cameraClosed(schedule) {
   return Date.now()>=schedule.closeAt;
 }
+// ---- Wishlist ------------------------------------------------------------
+// The wishlist is the one part of the sheet the couple manages most often, and
+// every claim used to be a round trip to Apps Script plus a full re-sync. It
+// now lives in D1. `wishlist_config.source` says who owns it: while it is
+// 'sheet' the sync mirrors the tab and the page keeps claiming through Apps
+// Script, so deploying changes nothing; taking it over is one dashboard click.
+async function wishlistSource(env) {
+  try {
+    const row=await env.DB.prepare('SELECT source FROM wishlist_config WHERE id=1').first();
+    return row?.source==='edge'?'edge':'sheet';
+  } catch { return 'sheet'; }
+}
+// True when the wishlist tables exist. A database that has not run the new
+// schema yet keeps the old mirror-only behaviour instead of failing.
+async function wishlistReady(env) {
+  try { await env.DB.prepare('SELECT 1 FROM wishlist_config LIMIT 1').first(); return true; }
+  catch { return false; }
+}
+function safeImageUrl(value) {
+  const url=String(value||'').trim();
+  return /^https:\/\/[^\s]+$/i.test(url)&&url.length<=1000?url:'';
+}
+function safeLinkUrl(value) {
+  const url=String(value||'').trim();
+  try {
+    const parsed=new URL(url);
+    if(!/^https?:$/.test(parsed.protocol)) return '';
+    return parsed.href.slice(0,1000);
+  } catch { return ''; }
+}
+function wishlistId(value) {
+  return String(value||'').trim().toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48);
+}
+// One shared shape for the guest route and the dashboard. `mine` is decided by
+// the caller's own code hash, so the raw invitation code never reaches the row.
+function publicWishlistItem(item,hash) {
+  return {id:item.id,name:item.name,description:item.description,image:item.image,
+    link:item.link,price:item.price,
+    claimed:Boolean(item.claimed_by_hash),
+    mine:Boolean(item.claimed_by_hash)&&item.claimed_by_hash===hash};
+}
+async function readWishlist(env,hash) {
+  const rows=await env.DB.prepare('SELECT id,name,description,image,link,price,claimed_by_hash FROM wishlist_items WHERE hidden=0 ORDER BY sort, name').all();
+  return (rows.results||[]).map(item=>publicWishlistItem(item,hash));
+}
+// Rewrites the local copy from one snapshot. Rows the sheet dropped are
+// removed; claims come from the sheet, because that is who owns them until the
+// takeover. Guards on the snapshot version keep a late sync from undoing a
+// newer one, exactly like the guest table.
+function mirrorWishlistStatements(env,items,version) {
+  const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
+  const payload=JSON.stringify(items);
+  return [
+    env.DB.prepare(`DELETE FROM wishlist_items WHERE ${condition} AND id NOT IN (SELECT json_extract(value,'$.id') FROM json_each(?))`).bind(version,payload),
+    env.DB.prepare(`INSERT INTO wishlist_items(id,name,description,image,link,price,hidden,sort,created_at,updated_at,claimed_by_hash,claim_id,claimed_at)
+      SELECT json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.description'),json_extract(value,'$.image'),
+        json_extract(value,'$.link'),json_extract(value,'$.price'),json_extract(value,'$.hidden'),json_extract(value,'$.sort'),?,?,json_extract(value,'$.claimedByHash'),'',NULL
+      FROM json_each(?) WHERE ${condition}
+      ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,image=excluded.image,link=excluded.link,
+        price=excluded.price,hidden=excluded.hidden,sort=excluded.sort,updated_at=excluded.updated_at,claimed_by_hash=excluded.claimed_by_hash
+      WHERE ${condition}`).bind(Date.now(),Date.now(),payload,version,version)
+  ];
+}
+// Claims and releases are single conditional statements, so two guests racing
+// for the last kettle cannot both win and a retried request is a no-op rather
+// than an error.
+async function changeWishlistClaim(env,hash,id,release,claimId) {
+  const item=await env.DB.prepare('SELECT id,name,claimed_by_hash FROM wishlist_items WHERE id=? AND hidden=0').bind(id).first();
+  if(!item) return {ok:false,reason:'missing'};
+  const now=Date.now();
+  if(release) {
+    if(item.claimed_by_hash&&item.claimed_by_hash!==hash) return {ok:false,reason:'other'};
+    await env.DB.prepare("UPDATE wishlist_items SET claimed_by_hash='',claim_id='',claimed_at=NULL,updated_at=? WHERE id=? AND claimed_by_hash=?").bind(now,id,hash).run();
+    return {ok:true,id:item.id,name:item.name,claimed:false};
+  }
+  if(item.claimed_by_hash===hash) return {ok:true,id:item.id,name:item.name,claimed:true};
+  if(item.claimed_by_hash) return {ok:false,reason:'other'};
+  const result=await env.DB.prepare("UPDATE wishlist_items SET claimed_by_hash=?,claim_id=?,claimed_at=?,updated_at=? WHERE id=? AND claimed_by_hash=''").bind(hash,claimId,now,now,id).run();
+  if(!result.meta?.changes) return {ok:false,reason:'other'};
+  return {ok:true,id:item.id,name:item.name,claimed:true};
+}
 export async function sha256(value) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))), b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -72,13 +153,36 @@ export function validateSnapshot(body) {
       if(row.cameraExposures!==undefined&&(!Number.isInteger(row.cameraExposures)||row.cameraExposures<0||row.cameraExposures>1200))throw Error('Invalid guest row');
       return {codeHash:row.codeHash,name:row.name.trim(),maxGuests:row.maxGuests,cameraExposures:row.cameraExposures??0,revoked:row.revoked?1:0};
     }),
-    // Gifts and the wishlist are built and sanitised by Apps Script, which
-    // already drops hidden rows and unsafe links. Only their size is bounded
+    // Gifts are built and sanitised by Apps Script. Only their size is bounded
     // here, so a broken sheet cannot bloat the edge copy.
     gifts: JSON.stringify(body.gifts),
     wishlist: JSON.stringify(body.wishlist),
+    // The wishlist is additionally coerced into the shape the D1 mirror uses,
+    // so taking the list over needs no manual import. An item the sheet
+    // mangled is skipped instead of failing the whole snapshot.
+    wishlistItems: sanitizeWishlist(body.wishlist),
     camera: parseSchedule(body.camera)
   };
+}
+function sanitizeWishlist(items) {
+  const seen=new Set();
+  return items.flatMap((item,index)=>{
+    if(!item||typeof item!=='object') return [];
+    const id=String(item.id||'').trim().toLowerCase();
+    if(!/^[a-z0-9_-]{1,64}$/.test(id)||seen.has(id)) return [];
+    const name=String(item.name||'').trim().slice(0,100);
+    if(!name) return [];
+    seen.add(id);
+    const claimedByHash=/^[a-f0-9]{64}$/.test(String(item.claimedByHash||''))?String(item.claimedByHash):'';
+    return [{id,name,
+      description:String(item.description||'').trim().slice(0,500),
+      image:safeImageUrl(item.image),
+      link:safeLinkUrl(item.link),
+      price:String(item.price||'').trim().slice(0,40),
+      hidden:item.hidden===true?1:0,
+      sort:index,
+      claimedByHash:item.claimed===false?'':claimedByHash}];
+  });
 }
 async function authorized(request,secret) {
   if (!secret) return false;
@@ -243,7 +347,15 @@ export default {
           ]:[]),
           env.DB.prepare('INSERT INTO sync_state(id,synced_at,source_version) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET synced_at=excluded.synced_at,source_version=excluded.source_version WHERE excluded.source_version>=sync_state.source_version').bind(Date.now(),body.version)
         ]);
-        return reply({ok:true,count:rows.length});
+        // While the sheet owns the wishlist, every sync refreshes a full copy
+        // here. Claims still go to Apps Script, so this stays a mirror; the
+        // copy is what makes the takeover a single click with nothing to
+        // import by hand.
+        const wishlist=(await wishlistSource(env))==='edge';
+        if(!wishlist&&await wishlistReady(env)) {
+          await env.DB.batch(mirrorWishlistStatements(env,data.wishlistItems,body.version));
+        }
+        return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet'});
       }
       if(path==='/validate' && request.method==='POST') {
         const text=await request.text();
@@ -277,17 +389,112 @@ export default {
         }
         if(!row || !row.gifts || Date.now()-row.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000) return reply({ok:false,unavailable:true},503);
         if(!row.name || row.revoked) return reply({ok:false,error:'Invalid invitation'},403);
+        // Once the edge owns the wishlist the list and its claims come straight
+        // from D1. Before that, the sheet's mirrored copy is used unchanged.
+        const source=await wishlistSource(env);
+        if(source==='edge') {
+          let wishlist;
+          try { wishlist=await readWishlist(env,hash); }
+          catch { return reply({ok:false,unavailable:true},503); }
+          return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source});
+        }
         // The mirror records who claimed a wish by code hash, so ownership is
         // decided here without the raw code ever reaching the database.
         let wishlist;
         try {wishlist=JSON.parse(row.wishlist);}catch{return reply({ok:false,unavailable:true},503);}
         if(!Array.isArray(wishlist)) return reply({ok:false,unavailable:true},503);
-        wishlist=wishlist.map(item=>({
+        wishlist=wishlist.filter(item=>item&&item.hidden!==true).map(item=>({
           id:item.id,name:item.name,description:item.description,image:item.image,
           link:item.link,price:item.price,claimed:Boolean(item.claimed),
           mine:Boolean(item.claimedByHash)&&item.claimedByHash===hash
         }));
-        return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist});
+        return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source:'sheet'});
+      }
+      // Claims at the edge: one conditional UPDATE instead of a POST to Apps
+      // Script plus a forced re-sync, which is what made claiming feel slow.
+      // Releasing works the same way, and a repeat of the same request is
+      // idempotent so a retried click cannot double-claim or fail.
+      if(path==='/wishlist/claim' && request.method==='POST') {
+        const body=await request.json().catch(()=>null);
+        const code=request.headers.get('X-Invitation-Code')||body?.code||'';
+        if(typeof code!=='string'||!/^[a-zA-Z0-9]{8,64}$/.test(code)) return reply({ok:false,error:'Invalid invitation'},400);
+        if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'The wishlist still lives in the sheet'},409);
+        const id=String(body?.id||'').trim().toLowerCase();
+        if(!/^[a-z0-9_-]{1,64}$/.test(id)) return reply({ok:false,error:'Invalid gift'},400);
+        const claimId=String(body?.requestId||'');
+        if(!/^[a-zA-Z0-9-]{16,80}$/.test(claimId)) return reply({ok:false,error:'Invalid claim request'},400);
+        const hash=await sha256(code);
+        const guest=await env.DB.prepare('SELECT g.revoked,s.synced_at FROM guests g JOIN sync_state s ON s.id=1 WHERE g.code_hash=?').bind(hash).first();
+        if(!guest||guest.revoked) return reply({ok:false,error:'Invalid invitation'},403);
+        if(Date.now()-guest.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000) return reply({ok:false,error:'Invitation data unavailable'},503);
+        const result=await changeWishlistClaim(env,hash,id,body?.release===true,claimId);
+        if(!result.ok&&result.reason==='missing') return reply({ok:false,error:'Gift not found'},404);
+        if(!result.ok) return reply({ok:false,error:'This gift was claimed on another invitation',byOther:true},409);
+        return reply({ok:true,id:result.id,name:result.name,claimed:result.claimed});
+      }
+      // The dashboard owns the list once the edge takes it over: add, edit,
+      // hide, reorder and release someone else's claim.
+      if(path==='/wishlist/admin' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const rows=await env.DB.prepare(`SELECT w.id,w.name,w.description,w.image,w.link,w.price,w.hidden,w.sort,w.claimed_at AS claimedAt,w.claimed_by_hash AS claimedByHash,g.name AS claimedBy
+          FROM wishlist_items w LEFT JOIN guests g ON g.code_hash=w.claimed_by_hash ORDER BY w.sort, w.name`).all();
+        return reply({ok:true,source:await wishlistSource(env),items:(rows.results||[]).map(item=>({
+          id:item.id,name:item.name,description:item.description,image:item.image,link:item.link,price:item.price,
+          hidden:Boolean(item.hidden),sort:item.sort,
+          claimed:Boolean(item.claimedByHash),claimedBy:item.claimedBy||'',claimedAt:item.claimedAt||null
+        }))});
+      }
+      if(path==='/wishlist/admin/save' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before editing it here'},409);
+        const body=await request.json().catch(()=>null);
+        const name=String(body?.name||'').trim().slice(0,100);
+        if(!body||!name) return reply({ok:false,error:'A gift needs a name'},400);
+        const id=body.id?wishlistId(body.id):wishlistId(name);
+        if(!id) return reply({ok:false,error:'A gift needs an id'},400);
+        const now=Date.now();
+        const sort=Number.isInteger(body.sort)?body.sort:now;
+        await env.DB.prepare(`INSERT INTO wishlist_items(id,name,description,image,link,price,hidden,sort,created_at,updated_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?)
+          ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,image=excluded.image,link=excluded.link,
+            price=excluded.price,hidden=excluded.hidden,sort=excluded.sort,updated_at=excluded.updated_at`)
+          .bind(id,name,String(body.description||'').trim().slice(0,500),safeImageUrl(body.image),safeLinkUrl(body.link),
+            String(body.price||'').trim().slice(0,40),body.hidden===true?1:0,sort,now,now).run();
+        return reply({ok:true,id});
+      }
+      if(path==='/wishlist/admin/remove' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before editing it here'},409);
+        const body=await request.json().catch(()=>null);
+        if(!body||!/^[a-z0-9_-]{1,64}$/.test(String(body.id||''))) return reply({ok:false,error:'Invalid gift'},400);
+        await env.DB.prepare('DELETE FROM wishlist_items WHERE id=?').bind(String(body.id)).run();
+        return reply({ok:true});
+      }
+      if(path==='/wishlist/admin/release' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before editing it here'},409);
+        const body=await request.json().catch(()=>null);
+        if(!body||!/^[a-z0-9_-]{1,64}$/.test(String(body.id||''))) return reply({ok:false,error:'Invalid gift'},400);
+        await env.DB.prepare("UPDATE wishlist_items SET claimed_by_hash='',claim_id='',claimed_at=NULL,updated_at=? WHERE id=?").bind(Date.now(),String(body.id)).run();
+        return reply({ok:true});
+      }
+      // Taking the wishlist over is one click, and it is reversible: 'sheet'
+      // hands control back and the next sync replaces the copy with the tab.
+      // A takeover refuses an empty local list, because that would blank the
+      // guest page until the couple rebuilt it by hand.
+      if(path==='/wishlist/admin/source' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const body=await request.json().catch(()=>null);
+        const source=body?.source==='edge'?'edge':'sheet';
+        if(source==='edge') {
+          const count=await env.DB.prepare('SELECT count(*) AS n FROM wishlist_items').first();
+          if(!count?.n) return reply({ok:false,error:'The local wishlist is empty; let one sheet sync run first'},409);
+        }
+        await env.DB.prepare('INSERT INTO wishlist_config(id,source) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source').bind(source).run();
+        return reply({ok:true,source});
       }
       // Proxies read-only Apps Script queries (guest lookup, wishes feed,
       // receipt poll) server-side. The invitation page cannot call that

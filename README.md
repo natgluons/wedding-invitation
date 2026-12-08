@@ -147,7 +147,7 @@ The **Words of Love** section above the closing screen lets guests leave a wish.
 - `404.html`: forwards pretty links such as `/alice` on GitHub Pages
 - `testing/index.html`: explicit `/testing` invitation redirect
 - `config.js`: RSVP endpoint, published site URL, WhatsApp fallback
-- `album-admin/index.html`: private dashboard for adding and removing Wedding Album photos
+- `album-admin/index.html`: private dashboard for album photos and the wishlist (add, edit, hide, release claims, take the list over from the sheet)
 - `rsvp-backend/Code.gs`: Google Apps Script backend for the RSVP sheet
 - `tools/generate-links.js`: builds personalised links from a guest CSV
 - `guests.example.csv`: guest list template (`name,seats`)
@@ -292,17 +292,28 @@ Invitation lookup uses one JSONP request for Apps Script. It fetches the verifie
 
 ## Wishlist and claims
 
-The gift section links to a separate page, `wishlist.html`, that lists the items you have added to the `Wishlist` tab. It opens from the gift section with the guest's invitation code attached; a link without a code can be viewed but not claimed from.
+The gift section links to a separate page, `wishlist.html`, that lists the gifts from the `Wishlist` tab — or, after the takeover described below, from the dashboard. It opens from the gift section with the guest's invitation code attached; a link without a code can be viewed but not claimed from.
 
-After pasting the updated `rsvp-backend/Code.gs`, run `setup()` once and redeploy the **existing** web app to a new version. Setup creates the `Wishlist` tab with four example rows and appends its claim columns if the tab was made by hand. Copy/paste-ready examples are in `rsvp-backend/wishlist.example.tsv`.
+The wishlist has two owners, chosen by `wishlist_config.source` in D1:
 
-The Wishlist headers are:
+- `sheet` (the default, and the state every existing deployment is in) — the `Wishlist` tab is the database. Every sync copies the whole tab into D1 `wishlist_items`, including hidden rows and who claimed them, and claims `POST` to Apps Script exactly as before. Nothing changes for guests.
+- `edge` — D1 is the database. The guest page reads `wishlist_items`, claims and releases are one conditional `UPDATE` at the edge, and the sheet's wishlist is ignored on later syncs. This is the fast path.
+
+Switching is one click in the dashboard's **Wishlist** tab (**Take over the wishlist**), and **Hand it back to the sheet** reverses it — the next sync then replaces the local copy with the tab again. No import step: the mirror is already there because syncs always copy it. The takeover is refused while the local copy is empty, so it cannot blank the guest page.
+
+What is safe about the switch: a claim made at the edge is kept when the sheet syncs afterwards, because the sheet copy is only read while it owns the list. A claim is one atomic conditional update, so two guests racing for the same gift cannot both win, a repeat of the same request is a no-op, and a lost response is retried without risk of a double claim.
+
+One narrow window remains, and it is worth knowing about: a guest page that was already open *before* the takeover still has the old script, so a claim from that tab goes to Apps Script and lands only in the sheet. Their next page load reads D1, sees the gift free, and they claim it again there. Take the list over before the invitations go out and this never happens.
+
+In the dashboard's **Wishlist** tab the couple can add, edit, hide (temporarily delist), remove, and release any claim. A claimed gift shows the claiming guest's name, resolved from `guests` by code hash; the raw invitation code is never sent to the browser.
+
+Before the takeover, the Wishlist headers are:
 
 **ID | Name | Description | Image | Link | Price | Hide | Claimed by | Claimed at | Claim ID**
 
 | Column | Enter |
 | --- | --- |
-| ID | Unique stable ID. Letters, digits, `_`, and `-` only. A row's ID must never change once a guest has claimed it. |
+| ID | Unique stable ID. Letters, digits, `_`, and `-` only. A row's ID must never change once a guest has claimed it. The dashboard derives the ID from the name for new gifts. |
 | Name | Display title. Required; rows with a blank Name are not listed. |
 | Description | Optional short line of context. |
 | Image | Optional full `https://` URL to a photo. Plain `http` links and any other scheme are dropped, and a broken link falls back to an ornament, so the page never shows a broken frame. |
@@ -313,20 +324,18 @@ The Wishlist headers are:
 | Claimed at | **Do not edit.** Written automatically when a gift is claimed. |
 | Claim ID | **Do not edit.** Written automatically; it makes a retried request a no-op instead of a duplicate. |
 
-Claiming is locked to the guest who claimed: other guests see only "Taken", never who took it. Only the claimer sees the **Release** control, and the backend refuses a release from any other invitation. Clear a claim yourself by emptying **Claimed by** in the sheet; that is the manual override, and it takes effect on the next page load.
+Claiming is locked to the guest who claimed: other guests see only "Taken", never who took it. Only the claimer sees the **Release** control, and both backends refuse a release from any other invitation.
 
-Rows resolving to a blank or duplicated ID, or a blank Name, are skipped, so the frontend never receives unrelated custom columns. Claiming writes straight to Apps Script, exactly like RSVP and wishes; the Cloudflare Worker only proxies reads. A claim whose HTTP response is lost is re-read from the sheet through the receipt lookup, so a claim that landed is never reported as failed.
-
-Run `node tests/guest-whitelist.cjs` to cover wishlist visibility, claim locking, owner-only release, revocation, and setup.
+Run `node tests/wishlist-edge.mjs` for the mirror, takeover, edge claims, races, dashboard editing and hand-back, and `node tests/guest-whitelist.cjs` for sheet-side visibility, claim locking, revocation and setup.
 
 
 ## Fast Cloudflare invitation validation
 
 The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the existing short links. Apps Script remains responsible for saved responses and writes. Follow `validation-worker/README.md` for the one-time Google-side sync activation. The private configuration file is `rsvp-backend/worker-sync.private.gs` (git-ignored); it is for the Apps Script project, never the website. Before initial sync the site falls back to its existing Apps Script check. Guest edits then sync automatically, with a five-minute backup trigger.
 
-## Wedding album dashboard
+## Wedding dashboard
 
-Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. Both dashboard pages use the Worker endpoint in `config.js`, so they access the same album and use the same credentials.
+Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has two tabs: **Photos** and **Wishlist**.
 
 The dashboard requires `CAMERA_ADMIN_USER` and `CAMERA_ADMIN_PASSWORD` Worker secrets; there are no built-in default credentials. Set them for the deployed Worker with:
 
@@ -337,16 +346,18 @@ npx wrangler secret put CAMERA_ADMIN_PASSWORD --config validation-worker/wrangle
 
 Wrangler prompts for each value without adding it to this repository. For local Worker development, put the same variable names in `validation-worker/.dev.vars` (git-ignored). The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 
-Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open.
+Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open. The Wishlist tab takes the list over from the sheet; see [Wishlist and claims](#wishlist-and-claims).
 
 Deploy the dashboard and Worker in this order:
 
 ```sh
-# 1. The trigger change exempts dashboard uploads from the guest quota.
+# 1. The schema adds the wishlist tables and exempts dashboard uploads from the quota.
 npx wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql
 
-# 2. Deploy the Worker with the new admin endpoints.
+# 2. Deploy the Worker with the new admin and wishlist endpoints.
 npx wrangler deploy --config validation-worker/wrangler.jsonc
 ```
+
+Those two steps are the whole migration. The next scheduled sync (or a manual `syncInvitationWorker()`) fills the local wishlist copy, and **Take over the wishlist** in the dashboard finishes the cutover. Nothing has to be typed by hand, and until that click the sheet is still in charge.
 
 The site deploy after that publishes the dashboard at `/album-admin`.
