@@ -30,7 +30,11 @@ assert.match(script,/X-Invitation-Code/);
 assert.match(script,/data\.confirmed/);
 assert.match(script,/data\.confirmed \?\? exposureLimit > 0/);
 assert.match(script,/data\.unlocked/);
-assert.match(script,/cameraActions.*hidden = !confirmed \|\| !unlocked \|\| closed/,'the shutter depends on the close time, not the album reveal');
+// The controls stay on screen before the camera opens (disabled, with a note
+// saying when they unlock) and disappear only when the camera is closed or the
+// roll is used up; the album reveal does not hide them.
+assert.match(script,/cameraActions.*hidden = !confirmed \|\| closed \|\| full/,'the shutter depends on the close time and the roll, not the album reveal');
+assert.match(script,/actionNote\.textContent = !unlocked \? `These controls cannot be used until/,'a locked camera explains when its controls unlock');
 assert.match(fs.readFileSync('styles.css','utf8'),/\.camera-actions\[hidden\].*display:none!important/);
 assert.match(worker,/2027-01-17T19:00:00\+07:00/);
 assert.match(script,/RSVP “attending” to receive 12 photos per confirmed guest/);
