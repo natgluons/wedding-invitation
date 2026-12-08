@@ -21,11 +21,11 @@
       'wishlist.retry': 'Try again',
       'wishlist.needsInvite': 'Open your personal invitation link to see and claim gifts.',
       'wishlist.invalidInvite': 'This invitation link is not recognised.',
-      'wishlist.progress': '{taken} of {total} gifts claimed',
+      'wishlist.progress': '{claimed} of {total} gifts claimed',
       'wishlist.claim': 'Claim this gift',
       'wishlist.claimAria': 'Claim {name}',
       'wishlist.releaseAria': 'Release {name}',
-      'wishlist.taken': 'Taken',
+      'wishlist.claimed': 'Claimed',
       'wishlist.claimedByYou': 'Claimed by you',
       'wishlist.release': 'Release',
       'wishlist.viewStore': 'View item',
@@ -55,11 +55,11 @@
       'wishlist.retry': 'Coba lagi',
       'wishlist.needsInvite': 'Buka tautan undangan pribadi Anda untuk melihat dan menandai hadiah.',
       'wishlist.invalidInvite': 'Tautan undangan ini tidak dikenali.',
-      'wishlist.progress': '{taken} dari {total} hadiah sudah ditandai',
+      'wishlist.progress': '{claimed} dari {total} hadiah sudah diklaim',
       'wishlist.claim': 'Tandai hadiah ini',
       'wishlist.claimAria': 'Tandai {name}',
       'wishlist.releaseAria': 'Lepas {name}',
-      'wishlist.taken': 'Sudah diambil',
+      'wishlist.claimed': 'Sudah diklaim',
       'wishlist.claimedByYou': 'Anda tandai',
       'wishlist.release': 'Lepas',
       'wishlist.viewStore': 'Lihat barang',
@@ -303,7 +303,7 @@
     } else if (gift.claimed) {
       const badge = document.createElement('span');
       badge.className = 'wishlist-taken';
-      badge.textContent = t('wishlist.taken');
+      badge.textContent = t('wishlist.claimed');
       actions.append(badge);
     } else if (canClaim) {
       const claim = document.createElement('button');
@@ -368,7 +368,7 @@
     noteBox.hidden = !list.some(gift => gift.mine);
     const claimed = list.filter(gift => gift.claimed).length;
     progressBox.hidden = !list.length;
-    if (list.length) progressBox.textContent = fill(t('wishlist.progress'), {taken: claimed, total: list.length});
+    if (list.length) progressBox.textContent = fill(t('wishlist.progress'), {claimed, total: list.length});
     if (loadState === 'loading') {
       for (let i = 0; i < 4; i += 1) grid.append(skeletonCard());
     } else {

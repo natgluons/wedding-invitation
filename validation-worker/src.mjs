@@ -586,6 +586,22 @@ export default {
         }
         return reply({ok:true});
       }
+      if(path==='/wishlist/admin/claim' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before editing it here'},409);
+        const body=await request.json().catch(()=>null);
+        if(!body||!/^[a-z0-9_-]{1,64}$/.test(String(body.id||''))) return reply({ok:false,error:'Invalid gift'},400);
+        const id=String(body.id);
+        const item=await env.DB.prepare('SELECT claimed_by_hash FROM wishlist_items WHERE id=?').bind(id).first();
+        if(!item) return reply({ok:false,error:'Gift not found'},404);
+        if(item.claimed_by_hash) return reply({ok:false,error:'Gift is already claimed'},409);
+        const now=Date.now();
+        const result=await env.DB.prepare("UPDATE wishlist_items SET claimed_by_hash='admin',claim_id='admin',claimed_at=?,updated_at=? WHERE id=? AND claimed_by_hash=''")
+          .bind(now,now,id).run();
+        if(!result.meta?.changes) return reply({ok:false,error:'Gift is already claimed'},409);
+        return reply({ok:true});
+      }
       if(path==='/wishlist/admin/release' && request.method==='POST') {
         if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
         if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before editing it here'},409);

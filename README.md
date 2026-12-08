@@ -325,7 +325,7 @@ Before the takeover, the Wishlist headers are:
 | Claimed at | **Do not edit.** Written automatically when a gift is claimed. |
 | Claim ID | **Do not edit.** Written automatically; it makes a retried request a no-op instead of a duplicate. |
 
-Claiming is locked to the guest who claimed: other guests see only "Taken", never who took it. Only the claimer sees the **Release** control, and both backends refuse a release from any other invitation.
+Claiming is locked to the guest who claimed: other guests see only "Claimed", never who claimed it. Only the claimer sees the **Release** control, and both backends refuse a release from any other invitation.
 
 Run `node tests/wishlist-edge.mjs` for the mirror, takeover, edge claims, races, dashboard editing and hand-back, and `node tests/guest-whitelist.cjs` for sheet-side visibility, claim locking, revocation and setup.
 

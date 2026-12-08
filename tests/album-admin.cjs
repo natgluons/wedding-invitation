@@ -30,13 +30,23 @@ assert.match(page, /id="giftLink"/);
 assert.match(page, /id="giftImage"/);
 assert.match(page, /id="giftDescription"/);
 assert.match(page, /id="giftTemplate"/);
-for (const action of ['edit', 'hide', 'release', 'remove', 'up', 'down']) {
+const fieldOrder = ['giftName', 'giftImage', 'giftPrice', 'giftLink', 'giftDescription']
+  .map(id => page.indexOf(`for="${id}"`));
+assert.ok(fieldOrder.every((position, index) => position >= 0 && (index === 0 || position > fieldOrder[index - 1])),
+  'the gift form fields follow the requested order');
+assert.match(page, /Price or note \(optional\)/);
+assert.match(page, /Link \(optional\)/);
+assert.match(page, /Description \(optional\)/);
+for (const action of ['edit', 'hide', 'claim', 'release', 'remove', 'up', 'down']) {
   assert.match(page, new RegExp(`data-action="${action}"`), `the dashboard offers ${action}`);
 }
+assert.match(page, /giftCount\.textContent = `\$\{gifts\.length\} gift[\s\S]{0,100}\(\$\{claimed\} of \$\{gifts\.length\} claimed\)`/,
+  'the gift summary includes the claimed count');
 assert.match(page, /class="gift-handle"[^>]*draggable="true"/, 'each gift has a drag handle');
 assert.match(page, /\/wishlist\/admin\/save/);
 assert.match(page, /\/wishlist\/admin\/reorder/, 'the order is saved to the Worker');
 assert.match(page, /\/wishlist\/admin\/remove/);
+assert.match(page, /\/wishlist\/admin\/claim/);
 assert.match(page, /\/wishlist\/admin\/release/);
 assert.match(page, /\/wishlist\/admin\/source/);
 // Ordering has to work without a mouse, so the arrows and the handle's arrow
@@ -55,7 +65,7 @@ assert.match(page, /\[hidden\] \{ display: none !important; \}/);
 
 // The Worker refuses dashboard edits while the sheet owns the list, so a save
 // that would be erased by the next sync fails instead of pretending to work.
-for (const route of ['save', 'remove', 'release', 'reorder']) {
+for (const route of ['save', 'remove', 'claim', 'release', 'reorder']) {
   const block = worker.slice(worker.indexOf(`/wishlist/admin/${route}'`), worker.indexOf(`/wishlist/admin/${route}'`) + 700);
   assert.match(block, /wishlistSource\(env\)\)!=='edge'/, `${route} requires the edge wishlist`);
 }
