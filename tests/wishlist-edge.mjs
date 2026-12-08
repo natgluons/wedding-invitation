@@ -187,11 +187,127 @@ assert.equal((await call('/wishlist/admin/remove',{id:'secret'})).status,401,'ed
 await call('/wishlist/admin/remove',{id:'secret'},{auth:adminShell});
 assert.equal(sqlite.prepare("SELECT count(*) AS n FROM wishlist_items WHERE id='secret'").get().n,0);
 
+// Gift pictures: the Worker keeps its own copy so a guest never loads a shop
+// CDN, and only resized bytes the dashboard sends are served back.
+const objects=new Map();
+env.PHOTOS={
+  async put(key,data,options={}){objects.set(key,{data,type:options?.httpMetadata?.contentType||''});},
+  async get(key){const hit=objects.get(key);return hit?{body:hit.data}:null;},
+  async delete(key){objects.delete(key);}
+};
+const rawCall=(path,bytes,headers={})=>worker.fetch(new Request('https://edge.test'+path,{
+  method:'POST',headers,body:bytes
+}),env);
+const webp=new Uint8Array([82,73,70,70,1,2,3,4]);
+
+assert.equal((await call('/wishlist/image/kettle')).status,404,'a gift without a copy has no image to serve');
+assert.equal((await rawCall('/wishlist/admin/image?id=kettle',webp,{'Content-Type':'image/webp'})).status,401,'storing a picture needs credentials');
+assert.equal((await rawCall('/wishlist/admin/image?id=kettle',webp,{Authorization:adminShell,'Content-Type':'text/plain'})).status,415,'a non-image upload is refused');
+assert.equal((await rawCall('/wishlist/admin/image?id=ghost',webp,{Authorization:adminShell,'Content-Type':'image/webp'})).status,404,'a copy needs a gift');
+// The couple pastes the shop link first; the copy is made from it afterwards.
+await call('/wishlist/admin/save',{id:'kettle',name:'Kettle',image:'https://shop.example/kettle'},{auth:adminShell});
+
+const stored=await json(await rawCall('/wishlist/admin/image?id=kettle',webp,{Authorization:adminShell,'Content-Type':'image/webp','X-Image-Width':'900','X-Image-Height':'600','X-Image-Source':'https://shop.example/kettle'}));
+assert.equal(stored.status,200);
+let image=await call('/wishlist/image/kettle');
+assert.equal(image.status,200);
+assert.equal(image.headers.get('Content-Type'),'image/webp','the served type is the stored one, not a guess');
+assert.equal(image.headers.get('Cache-Control'),'public, max-age=31536000, immutable','our copy can be cached hard');
+assert.equal(image.headers.get('Access-Control-Allow-Origin'),'*','the guest page can load it cross-origin');
+assert.deepEqual(new Uint8Array(await image.arrayBuffer()),webp);
+
+// The guest page is told to use the copy, and keeps the original URL when one
+// does not exist yet, so the list never shows a hole.
+let guestView=await json(await call('/invite?code='+CODE));
+assert.match(guestView.body.wishlist.find(item=>item.id==='kettle').imagePath,/^\/wishlist\/image\/kettle\?v=\d+$/,'the guest page is told to use our copy, with a version that moves when the picture changes');
+assert.equal(guestView.body.wishlist.find(item=>item.id==='mug').imagePath,'','a gift without a copy sends the page back to its original link');
+let adminView=await json(await call('/wishlist/admin',undefined,{auth:adminShell}));
+const kettleRow=adminView.body.items.find(item=>item.id==='kettle');
+assert.equal(kettleRow.hasImage,true);
+assert.equal(kettleRow.imageBytes,webp.byteLength);
+assert.match(kettleRow.imagePath,/^\/wishlist\/image\/kettle\?v=\d+$/);
+
+// Saving the same link keeps the copy; saving a different one drops it, because
+// the old picture belongs to the old URL and would otherwise linger on the page.
+await call('/wishlist/admin/save',{id:'kettle',name:'Kettle',image:'https://shop.example/kettle'},{auth:adminShell});
+assert.equal((await call('/wishlist/image/kettle')).status,200,'an unchanged link keeps its copy');
+const savedNewLink=await json(await call('/wishlist/admin/save',{id:'kettle',name:'Kettle',image:'https://shop.example/kettle-v2'},{auth:adminShell}));
+assert.equal(savedNewLink.body.hasImage,false);
+assert.equal((await call('/wishlist/image/kettle')).status,404,'a new link drops the old picture');
+assert.equal(objects.size,0,'and removes the stored object');
+
+// The dashboard asks the Worker for the original bytes, then resizes in a
+// canvas; a browser fetch of the shop would fail on CORS.
+assert.equal((await call('/wishlist/admin/image-source?id=kettle')).status,401,'the download route needs credentials');
+assert.equal((await call('/wishlist/admin/image-source?id=mug',undefined,{auth:adminShell})).status,400,'a gift without an image link has nothing to download');
+
+const realFetch=globalThis.fetch;
+let upstream=null;
+globalThis.fetch=async url=>{ if(!upstream) throw new Error('unexpected fetch'); return upstream(url); };
+try {
+  const png=new Uint8Array([137,80,78,71]);
+  upstream=async()=>new Response(png,{headers:{'Content-Type':'image/png'}});
+  let source=await call('/wishlist/admin/image-source?id=kettle',undefined,{auth:adminShell});
+  assert.equal(source.status,200);
+  assert.equal(source.headers.get('Content-Type'),'image/png');
+  assert.deepEqual(new Uint8Array(await source.arrayBuffer()),png);
+
+  // A shop that answers with an HTML error page must not be stored as an image.
+  upstream=async()=>new Response('<html>nope</html>',{headers:{'Content-Type':'text/html'}});
+  let bad=await json(await call('/wishlist/admin/image-source?id=kettle',undefined,{auth:adminShell}));
+  assert.equal(bad.status,415);
+  assert.match(bad.body.error,/not an image/);
+
+  // An oversized original is refused before it reaches memory-heavy work.
+  upstream=async()=>new Response(new Uint8Array(9*1024*1024),{headers:{'Content-Type':'image/jpeg'}});
+  assert.equal((await call('/wishlist/admin/image-source?id=kettle',undefined,{auth:adminShell})).status,413,'a 9 MB original is too big');
+
+  upstream=async()=>{throw Object.assign(new Error('boom'),{name:'TypeError'});};
+  assert.equal((await call('/wishlist/admin/image-source?id=kettle',undefined,{auth:adminShell})).status,502,'a dead shop link fails cleanly');
+
+  // The fallback copy route stores the original bytes when the browser cannot
+  // decode the format.
+  upstream=async()=>new Response(png,{headers:{'Content-Type':'image/png'}});
+  const fallback=await json(await call('/wishlist/admin/fetch-image',{id:'kettle',url:'https://shop.example/kettle-v2'},{auth:adminShell}));
+  assert.equal(fallback.status,200);
+  image=await call('/wishlist/image/kettle');
+  assert.equal(image.headers.get('Content-Type'),'image/png');
+  assert.deepEqual(new Uint8Array(await image.arrayBuffer()),png);
+} finally { globalThis.fetch=realFetch; }
+
+// Private and non-HTTPS addresses are refused, so a pasted link cannot probe
+// the local network.
+const ssrfGuards=['http://127.0.0.1/x.png','https://10.0.0.5/x.png','https://192.168.1.2/x.png','https://localhost/x.png','https://169.254.169.254/latest/meta-data'];
+for(const url of ssrfGuards) {
+  const blocked=await json(await call('/wishlist/admin/fetch-image',{id:'kettle',url},{auth:adminShell}));
+  assert.equal(blocked.status,400,`${url} must be refused`);
+}
+
+// Removing a gift takes its picture with it.
+await call('/wishlist/admin/remove',{id:'kettle'},{auth:adminShell});
+assert.equal(objects.size,0,'removing a gift deletes its stored picture');
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM wishlist_images WHERE item_id='kettle'").get().n,0);
+
+// A sheet sync that moves a row's picture leaves the old copy behind; the guest
+// page must fall back to the sheet's new link instead of our stale photo.
+await call('/wishlist/admin/save',{id:'mug',name:'Mug',image:'https://shop.example/mug-old.png'},{auth:adminShell});
+await call('/wishlist/admin/fetch-image',{id:'mug',url:'https://shop.example/mug-old.png'},{auth:adminShell,});
+sqlite.prepare("UPDATE wishlist_items SET image='https://shop.example/mug-new.png' WHERE id='mug'").run();
+assert.equal((await call('/wishlist/image/mug')).status,404,'a copy that no longer matches the link is not served');
+guestView=await json(await call('/invite?code='+CODE));
+assert.equal(guestView.body.wishlist.find(item=>item.id==='mug').imagePath,'','and the page is sent back to the link');
+
+// A later sync sweeps the orphaned copy out of the bucket and the table.
+const prune=await json(await call('/sync',{version:12,guests,gifts:[],wishlist:sheetWishlist},{auth:syncAuth}));
+assert.equal(prune.status,200);
+assert.equal(sqlite.prepare("SELECT count(*) AS n FROM wishlist_images WHERE item_id='mug'").get().n,0,'an orphaned copy is removed');
+assert.equal(objects.size,0,'and its object is deleted');
+
 // Handing it back to the sheet restores the mirrored copy on the next sync,
 // so the switch is reversible.
 const handBack=await json(await call('/wishlist/admin/source',{source:'sheet'},{auth:adminShell}));
 assert.equal(handBack.body.source,'sheet');
-const backToSheet=await json(await call('/sync',{version:12,guests,gifts:[],wishlist:sheetWishlist},{auth:syncAuth}));
+const backToSheet=await json(await call('/sync',{version:13,guests,gifts:[],wishlist:sheetWishlist},{auth:syncAuth}));
 assert.equal(backToSheet.body.wishlist,'sheet');
 assert.deepEqual(sqlite.prepare('SELECT id FROM wishlist_items ORDER BY sort, name').all().map(row=>row.id),['kettle','mug','secret'],'the sheet copy replaces the dashboard list');
 
