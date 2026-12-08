@@ -1016,7 +1016,11 @@
     return date.toLocaleDateString(currentLang === 'id' ? 'id-ID' : 'en-GB', {day:'numeric', month:'long', year:'numeric', timeZone:'Asia/Jakarta'});
   }
   function renderSavedResponse() {
-    if (!savedResponse) { savedRsvp.hidden = true; return; }
+    if (!savedResponse) {
+      savedRsvp.hidden = true;
+      document.dispatchEvent(new CustomEvent('wedding:rsvp-state', {detail:{submitted:false}}));
+      return;
+    }
     const attending = savedResponse.attendance === 'attending';
     const attendanceText = t(attending ? 'dynamic.waAttending' : 'dynamic.waNotAttending');
     const eventText = savedResponse.events ? t(({both:'rsvp.both','holy-matrimony':'rsvp.holyOnly',reception:'rsvp.receptionOnly'})[savedResponse.events] || 'rsvp.both') : '';
@@ -1032,6 +1036,7 @@
     }));
     savedRsvp.hidden = editingSavedResponse;
     rsvpFields.hidden = !editingSavedResponse;
+    document.dispatchEvent(new CustomEvent('wedding:rsvp-state', {detail:{submitted:true}}));
   }
   function beginRsvpEdit() {
     editingSavedResponse = true;

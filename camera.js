@@ -21,6 +21,7 @@
   let exposureLimit = 0;
   let used = 0;
   let confirmed = false;
+  let rsvpCompleted = Boolean(document.getElementById('savedRsvp') && !document.getElementById('savedRsvp').hidden);
   let unlocked = false;
   let revealed = false;
   let closed = false;
@@ -84,27 +85,39 @@
     closed = data.closed ?? Date.now() >= new Date(data.closeAt).getTime();
     const releaseDate = new Date(data.unlockAt);
     const formatDate = value => new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Jakarta'}).format(value);
+    const formatLongDate = value => new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'Asia/Jakarta'}).format(value);
     const formatTime = value => new Intl.DateTimeFormat('en-US',{hour:'numeric',minute:'2-digit',timeZone:'Asia/Jakarta'}).format(value);
     const releaseLabel = `${formatDate(releaseDate)} at ${formatTime(releaseDate)}`;
     const revealDate = data.revealAt ? new Date(data.revealAt) : null;
     const revealLabel = revealDate ? `${formatDate(revealDate)} at ${formatTime(revealDate)}` : '';
     const closeDate = data.closeAt ? new Date(data.closeAt) : null;
     const closeLabel = closeDate ? `${formatDate(closeDate)} at ${formatTime(closeDate)}` : '';
-    const full = used >= exposureLimit;
-    document.getElementById('cameraLockCard').hidden = !confirmed || unlocked;
-    document.getElementById('cameraRsvpLink').hidden = confirmed;
-    document.getElementById('cameraRollCard').hidden = !confirmed;
+    const full = confirmed && used >= exposureLimit;
+    const needsRsvp = !confirmed && !rsvpCompleted;
+    document.getElementById('cameraLockCard').hidden = confirmed && unlocked;
+    document.getElementById('cameraRsvpLink').hidden = true;
+    document.getElementById('cameraRollCard').hidden = false;
     // The camera stays usable after the album reveals; only the close time or a
     // used-up roll takes the shutter away.
-    document.getElementById('cameraActions').hidden = !confirmed || closed || full;
+    document.getElementById('cameraActions').hidden = closed || full;
     document.getElementById('cameraLockTitle').textContent = `Camera opens\n${releaseLabel}`;
     const lockNote = document.getElementById('cameraLockNote');
     lockNote.textContent = '';
     lockNote.hidden = true;
     const actionNote = document.getElementById('cameraActionNote');
-    actionNote.textContent = !unlocked ? `These controls cannot be used until ${releaseLabel} WIB.` : '';
-    actionNote.hidden = !confirmed || unlocked || closed || full;
-    counter.textContent = !confirmed ? 'RSVP to Access' : !unlocked ? '' : closed ? 'Camera closed' : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
+    const actionTitle = document.getElementById('cameraActionTitle');
+    const actionDescription = document.getElementById('cameraActionDescription');
+    const actionAvailability = document.getElementById('cameraActionAvailability');
+    actionTitle.textContent = needsRsvp ? 'RSVP to Unlock' : '';
+    actionDescription.textContent = needsRsvp
+      ? 'Confirm your attendance to unlock our wedding camera and share your favorite moments with us.'
+      : confirmed && !unlocked ? `These controls cannot be used until ${releaseLabel} WIB.` : '';
+    actionAvailability.textContent = needsRsvp
+      ? `Available ${formatLongDate(releaseDate)} · ${formatTime(releaseDate)} WIB`
+      : '';
+    actionNote.hidden = closed || rsvpCompleted || (confirmed && (unlocked || full));
+    counter.textContent = !confirmed ? '' : !unlocked ? '' : closed ? 'Camera closed' : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
+    counter.hidden = !confirmed;
     updateUploadCount();
     document.querySelectorAll('.camera-actions input, .camera-actions button').forEach(input => { input.disabled = !confirmed || !unlocked || closed || full; });
     fileInputs.forEach(input => { input.disabled = !confirmed || !unlocked || closed || full; });
@@ -247,6 +260,14 @@
     catch { stopStream(); setStatus('Could not switch camera. Choose a photo instead.'); }
   }
   document.getElementById('cameraTakePhoto')?.addEventListener('click', openCamera);
+  document.addEventListener('wedding:rsvp-state', event => {
+    rsvpCompleted = Boolean(event.detail?.submitted);
+    if (!rsvpCompleted) return;
+    document.getElementById('cameraActionTitle').textContent = '';
+    document.getElementById('cameraActionDescription').textContent = '';
+    document.getElementById('cameraActionAvailability').textContent = '';
+    document.getElementById('cameraActionNote').hidden = true;
+  });
   document.getElementById('cameraShutter')?.addEventListener('click', capturePhoto);
   document.getElementById('cameraSwitch')?.addEventListener('click', switchCamera);
   document.getElementById('cameraCancel')?.addEventListener('click', stopStream);

@@ -1048,7 +1048,10 @@ img.skeleton:not(.is-loaded) { color: transparent; }
 .camera-primary svg,.camera-secondary svg,.camera-rsvp-link svg,.camera-roll-card svg {width:1.35rem;height:1.35rem;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .camera-primary {border-color:#511923;background:linear-gradient(130deg,#8a343b,#6f1d2c);color:#fff8ed;box-shadow:0 3px 0 #511923,0 8px 20px #671f211c;}.camera-secondary {background:#fffaf0;color:var(--burgundy);}
 .camera-primary:disabled,.camera-secondary:disabled {opacity:.55;filter:grayscale(.85);box-shadow:none;cursor:not-allowed;}
-.camera-action-note {margin:.3rem auto 0;color:#7a6b60;font:.9rem/1.35 'Cormorant Garamond',Georgia,serif;text-align:center;}
+.camera-action-note {display:grid;gap:.22rem;max-width:31rem;margin:.3rem auto 0;color:#7a6b60;font:.9rem/1.35 'Cormorant Garamond',Georgia,serif;text-align:center;}
+.camera-action-note[hidden] {display:none!important;}
+.camera-action-note strong {color:var(--burgundy);font:600 1rem/1.25 'Cormorant Garamond',Georgia,serif;}
+.camera-action-note span:last-child {color:#806b54;font-size:.85rem;}
 .camera-status {margin:.5rem 0;color:#72583d;font-size:.95rem;}
 .camera-queue,.camera-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(6rem,1fr));gap:.6rem;margin-top:1rem;}
 .camera-queue:empty,.camera-grid:empty {display:none;}.camera-grid img,.camera-queue img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:.5rem;}
@@ -1059,6 +1062,7 @@ img.skeleton:not(.is-loaded) { color: transparent; }
 .camera-gallery h3 svg {width:1.6rem;height:1.6rem;flex:none;color:#a8844f;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
 .camera-gallery>p {margin:.25rem 0 0 2.25rem;color:#72583d;font:1rem/1.35 'Cormorant Garamond',Georgia,serif;}
 .camera-gallery>p.album-empty {margin-left:0;}
+.camera-gallery>#cameraAlbumEmpty {color:#8b7b6d;font-size:.88rem;}
 .camera-gallery[data-live="true"] #cameraGalleryStatus::before {display:inline-block;width:.45rem;height:.45rem;margin-right:.3rem;border-radius:50%;background:var(--gold);content:"";}
 /* A short strip of what is already in the album, so photos are visible
    without opening anything. */
