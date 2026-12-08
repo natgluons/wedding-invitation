@@ -9,8 +9,8 @@
     en: {
       'meta.title': 'Wishlist · Richard & Natasha',
       'wishlist.intro': 'WITH GRATITUDE',
-      'wishlist.title': 'Wedding Wishlist',
-      'wishlist.body': 'Should you wish to bless us with a gift, here are a few things that would help us begin our home together. Claiming an item simply lets other guests know it is already taken care of.',
+      'wishlist.title': 'Our Wedding Gift Wishlist',
+      'wishlist.body': 'As we begin our married life together, we have put together a list of items we would love to receive for our new home. Should you wish to gift us an item from this list, simply mark it as claimed to let other guests know that you have chosen to gift it to us.',
       'wishlist.back': 'Back to invitation',
       'wishlist.toGift': 'Other ways to give',
       'wishlist.empty': 'The wishlist is being prepared.',
