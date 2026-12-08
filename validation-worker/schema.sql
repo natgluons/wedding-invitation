@@ -18,6 +18,31 @@ CREATE TABLE IF NOT EXISTS content (
   gifts TEXT NOT NULL,
   wishlist TEXT NOT NULL
 );
+-- The wishlist starts life as a mirror of the sheet's Wishlist tab, then moves
+-- here for good. `wishlist_config.source` decides which side is authoritative:
+-- 'sheet' keeps mirroring every sync and sends claims to Apps Script, 'edge'
+-- makes these tables the database and ignores the sheet's wishlist from then
+-- on. A missing row is the same as 'sheet', so an older database keeps working.
+CREATE TABLE IF NOT EXISTS wishlist_config (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  source TEXT NOT NULL CHECK(source IN ('sheet','edge'))
+);
+CREATE TABLE IF NOT EXISTS wishlist_items (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  image TEXT NOT NULL DEFAULT '',
+  link TEXT NOT NULL DEFAULT '',
+  price TEXT NOT NULL DEFAULT '',
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK(hidden IN (0,1)),
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  claimed_by_hash TEXT NOT NULL DEFAULT '',
+  claim_id TEXT NOT NULL DEFAULT '',
+  claimed_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS wishlist_items_order ON wishlist_items(hidden, sort, name);
 CREATE TABLE IF NOT EXISTS camera_state (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),
