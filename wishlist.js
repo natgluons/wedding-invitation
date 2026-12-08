@@ -7,71 +7,73 @@
 
   const translations = {
     en: {
-      'meta.title': 'Our Wedding Gift Wishlist · Richard & Natasha',
+      'meta.title': 'Our Wishlist · Richard & Natasha',
       'wishlist.intro': 'WITH GRATITUDE',
-      'wishlist.title': 'Our Wedding Gift Wishlist',
-      'wishlist.body': 'As we begin our married life together, we have put together a list of items we would love to receive for our new home. Should you wish to gift us an item from this list, simply mark it as claimed to let other guests know that you have chosen to gift it to us.',
+      'wishlist.title': 'Our Wishlist',
+      'wishlist.body': 'Should you wish to gift us an item from this list, simply select it as your gift to let other guests know you have chosen it for us.',
       'wishlist.back': 'Back to invitation',
       'wishlist.toGift': 'Other ways to give',
       'wishlist.empty': 'The wishlist is being prepared.',
-      'wishlist.note': 'Changed your mind? You can release an item you claimed so another guest may choose it.',
+      'wishlist.note': 'Changed your mind? You can cancel your gift selection so another guest may choose the item.',
       'wishlist.cancel': 'Cancel',
       'wishlist.loading': 'Loading wishlist...',
       'wishlist.error': 'The wishlist could not be loaded just now.',
       'wishlist.retry': 'Try again',
-      'wishlist.needsInvite': 'Open your personal invitation link to see and claim gifts.',
+      'wishlist.needsInvite': 'Open your personal invitation link to see and select gifts.',
       'wishlist.invalidInvite': 'This invitation link is not recognised.',
-      'wishlist.progress': '{claimed} of {total} gifts claimed',
-      'wishlist.claim': 'Claim this gift',
-      'wishlist.claimAria': 'Claim {name}',
-      'wishlist.releaseAria': 'Release {name}',
-      'wishlist.claimed': 'Claimed',
-      'wishlist.claimedByYou': 'Claimed by you',
-      'wishlist.release': 'Release',
+      'wishlist.progress': '{claimed} of {total} gifts selected',
+      'wishlist.available': 'Available to Gift',
+      'wishlist.claim': "I'll Gift This",
+      'wishlist.claimAria': "I'll Gift This: {name}",
+      'wishlist.releaseAria': 'Cancel gift selection for {name}',
+      'wishlist.claimed': 'Already Chosen by Another Guest',
+      'wishlist.claimedByYou': "You've Chosen to Gift This",
+      'wishlist.release': 'Cancel Gift Selection',
       'wishlist.viewStore': 'View item',
-      'wishlist.claimTitle': 'Claim this gift?',
-      'wishlist.claimBody': 'That tells other guests {name} is already taken care of. You can release it later if you change your mind.',
-      'wishlist.claimConfirm': 'Yes, claim it',
-      'wishlist.releaseTitle': 'Release this gift?',
-      'wishlist.releaseBody': 'This makes {name} available to other guests again.',
-      'wishlist.releaseConfirm': 'Release it',
-      'wishlist.claimDone': 'Thank you. {name} is noted as yours.',
-      'wishlist.releaseDone': '{name} is available for other guests again.',
-      'wishlist.alreadyTaken': 'Another guest just claimed {name}.',
+      'wishlist.claimTitle': 'Choose this gift?',
+      'wishlist.claimBody': "This lets other guests know you've chosen {name} as your gift. You can cancel your selection later if you change your mind.",
+      'wishlist.claimConfirm': "I'll Gift This",
+      'wishlist.releaseTitle': 'Cancel your gift selection?',
+      'wishlist.releaseBody': 'This makes {name} available for other guests again.',
+      'wishlist.releaseConfirm': 'Cancel Gift Selection',
+      'wishlist.claimDone': 'Thank you. {name} is noted as your gift.',
+      'wishlist.releaseDone': 'Your selection of {name} has been cancelled.',
+      'wishlist.alreadyTaken': 'Another guest just chose {name} as their gift.',
       'wishlist.failed': 'That did not go through. Please try again.'
     },
     id: {
-      'meta.title': 'Daftar Hadiah Impian Kami · Richard & Natasha',
+      'meta.title': 'Hadiah Impian Kami · Richard & Natasha',
       'wishlist.intro': 'DENGAN RASA SYUKUR',
-      'wishlist.title': 'Daftar Hadiah Impian Kami',
-      'wishlist.body': 'Saat kami merencanakan kehidupan berumah tangga, kami telah menyusun daftar barang impian yang ingin kami terima untuk rumah baru kami. Jika Anda ingin memberikan salah satu barang dari daftar ini, cukup tandai hadiah ini agar tamu lain mengetahui bahwa Anda telah memilih untuk memberikannya kepada kami.',
+      'wishlist.title': 'Hadiah Impian Kami',
+      'wishlist.body': 'Jika Anda ingin memberikan salah satu barang dari daftar ini, cukup pilih kado tersebut untuk memberi tahu tamu lain bahwa Anda telah memilihnya untuk kami.',
       'wishlist.back': 'Kembali ke undangan',
       'wishlist.toGift': 'Cara lain memberi hadiah',
       'wishlist.empty': 'Daftar hadiah sedang disiapkan.',
-      'wishlist.note': 'Berubah pikiran? Anda dapat melepas hadiah yang sudah Anda tandai agar tamu lain bisa memilihnya.',
+      'wishlist.note': 'Berubah pikiran? Anda dapat membatalkan pilihan kado agar tamu lain dapat memilihnya.',
       'wishlist.cancel': 'Batal',
       'wishlist.loading': 'Memuat daftar hadiah...',
       'wishlist.error': 'Daftar hadiah belum dapat dimuat saat ini.',
       'wishlist.retry': 'Coba lagi',
-      'wishlist.needsInvite': 'Buka tautan undangan pribadi Anda untuk melihat dan menandai hadiah.',
+      'wishlist.needsInvite': 'Buka tautan undangan pribadi Anda untuk melihat dan memilih kado.',
       'wishlist.invalidInvite': 'Tautan undangan ini tidak dikenali.',
-      'wishlist.progress': '{claimed} dari {total} hadiah sudah diklaim',
-      'wishlist.claim': 'Tandai hadiah ini',
-      'wishlist.claimAria': 'Tandai {name}',
-      'wishlist.releaseAria': 'Lepas {name}',
-      'wishlist.claimed': 'Sudah diklaim',
-      'wishlist.claimedByYou': 'Anda tandai',
-      'wishlist.release': 'Lepas',
+      'wishlist.progress': '{claimed} dari {total} kado telah dipilih',
+      'wishlist.available': 'Tersedia',
+      'wishlist.claim': 'Saya Akan Memberikan Kado Ini',
+      'wishlist.claimAria': 'Saya akan memberikan kado ini: {name}',
+      'wishlist.releaseAria': 'Batalkan pilihan kado untuk {name}',
+      'wishlist.claimed': 'Sudah Dipilih oleh Tamu Lain',
+      'wishlist.claimedByYou': 'Anda Telah Memilih Kado Ini untuk Kami',
+      'wishlist.release': 'Batalkan Pilihan Kado',
       'wishlist.viewStore': 'Lihat barang',
-      'wishlist.claimTitle': 'Tandai hadiah ini?',
-      'wishlist.claimBody': 'Ini memberi tahu tamu lain bahwa {name} sudah dipenuhi. Anda bisa melepasnya nanti jika berubah pikiran.',
-      'wishlist.claimConfirm': 'Ya, tandai',
-      'wishlist.releaseTitle': 'Lepas hadiah ini?',
-      'wishlist.releaseBody': 'Ini membuat {name} tersedia lagi untuk tamu lain.',
-      'wishlist.releaseConfirm': 'Lepas hadiah',
-      'wishlist.claimDone': 'Terima kasih. {name} tercatat untuk Anda.',
-      'wishlist.releaseDone': '{name} kembali tersedia untuk tamu lain.',
-      'wishlist.alreadyTaken': 'Tamu lain baru saja menandai {name}.',
+      'wishlist.claimTitle': 'Pilih kado ini?',
+      'wishlist.claimBody': 'Ini memberi tahu tamu lain bahwa Anda memilih {name} sebagai kado untuk kami. Anda dapat membatalkan pilihan nanti jika berubah pikiran.',
+      'wishlist.claimConfirm': 'Saya Akan Memberikan Kado Ini',
+      'wishlist.releaseTitle': 'Batalkan pilihan kado Anda?',
+      'wishlist.releaseBody': 'Ini membuat {name} tersedia kembali untuk tamu lain.',
+      'wishlist.releaseConfirm': 'Batalkan Pilihan Kado',
+      'wishlist.claimDone': 'Terima kasih. {name} tercatat sebagai kado dari Anda.',
+      'wishlist.releaseDone': 'Pilihan Anda untuk {name} telah dibatalkan.',
+      'wishlist.alreadyTaken': 'Tamu lain baru saja memilih {name} sebagai kado mereka.',
       'wishlist.failed': 'Belum berhasil. Silakan coba lagi.'
     }
   };
@@ -305,15 +307,21 @@
       badge.className = 'wishlist-taken';
       badge.textContent = t('wishlist.claimed');
       actions.append(badge);
-    } else if (canClaim) {
-      const claim = document.createElement('button');
-      claim.type = 'button';
-      claim.className = 'wishlist-claim';
-      claim.textContent = t('wishlist.claim');
-      claim.setAttribute('aria-label', fill(t('wishlist.claimAria'), {name: gift.name}));
-      claim.disabled = Boolean(busy);
-      claim.addEventListener('click', () => confirmChange(gift, false));
-      actions.append(claim);
+    } else {
+      const available = document.createElement('span');
+      available.className = 'wishlist-available';
+      available.textContent = t('wishlist.available');
+      actions.append(available);
+      if (canClaim) {
+        const claim = document.createElement('button');
+        claim.type = 'button';
+        claim.className = 'wishlist-claim';
+        claim.textContent = t('wishlist.claim');
+        claim.setAttribute('aria-label', fill(t('wishlist.claimAria'), {name: gift.name}));
+        claim.disabled = Boolean(busy);
+        claim.addEventListener('click', () => confirmChange(gift, false));
+        actions.append(claim);
+      }
     }
 
     if (gift.link) {
