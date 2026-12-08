@@ -317,7 +317,7 @@ Before the takeover, the Wishlist headers are:
 | ID | Unique stable ID. Letters, digits, `_`, and `-` only. A row's ID must never change once a guest has claimed it. The dashboard derives the ID from the name for new gifts. |
 | Name | Display title. Required; rows with a blank Name are not listed. |
 | Description | Optional short line of context. |
-| Image | Optional full `https://` URL to a photo. Plain `http` links and any other scheme are dropped, and a broken link falls back to an ornament, so the page never shows a broken frame. |
+| Image | Optional full `https://` URL to a photo. Plain `http` links and any other scheme are dropped, and a broken link falls back to an ornament, so the page never shows a broken frame. Once D1 owns the list the dashboard copies the picture, so guests load our own resized WebP; see [Gift pictures](#gift-pictures). |
 | Link | Optional `https://` or `http://` URL to the item in a store, shown as "View item". |
 | Price | Optional free text, e.g. `Rp 1.500.000`. Not used for calculations. |
 | Hide | `TRUE` hides this row; blank or `FALSE` lists it. |
@@ -340,7 +340,25 @@ Open the dashboard locally at <http://localhost:8000/album-admin> or in producti
 
 The dashboard signs in with a fixed `admin` user and `password` password hardcoded as `ADMIN_USER` and `ADMIN_PASSWORD` in `validation-worker/src.mjs`. No `CAMERA_ADMIN_USER` / `CAMERA_ADMIN_PASSWORD` Worker secrets or `.dev.vars` entries are needed — edit those two constants to rotate the pair. The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 
+The Wishlist tab has ordering controls: **↑ / ↓** move a gift one place, and the dotted handle at the left of each card drags it anywhere in the list. Both save the whole order in one `POST /wishlist/admin/reorder`, so two quick moves cannot interleave. The arrows are disabled at the ends of the list. The handle also takes the keyboard: focus it and press the up or down arrow. Reordering is offered only while D1 owns the list, because a sheet-owned list would be reordered back by the next sync.
+
 Album additions are stored already approved and use the `album-admin` sentinel owner, so they do not consume a guest's photo allowance. They appear to guests when the album is revealed at the sheet's **Album reveal at** time, which the invitation now re-checks automatically while the page stays open. The Wishlist tab takes the list over from the sheet; see [Wishlist and claims](#wishlist-and-claims).
+
+### Gift pictures
+
+A gift's `Image` is a link to whatever shop published the photo. Hotlinking it means a guest's phone talks to Google, Tokopedia or Amazon, and the invitation shows a broken frame the day one of those removes the file or blocks the request. So the dashboard keeps its own copy:
+
+1. The Worker downloads the original (`GET /wishlist/admin/image-source?id=<gift>`), because a browser `fetch` of a shop image is stopped by CORS. It accepts only `image/webp`, `image/jpeg` and `image/png`, up to 8 MB, with a 15-second timeout, and refuses `localhost` and private ranges so a pasted link cannot probe the local network.
+2. The dashboard draws the bytes into a canvas and re-encodes a WebP at most 900 px on the long edge (quality 0.82). A small picture is never enlarged. A Shop CDN that cannot be decoded falls back to storing the original bytes with `POST /wishlist/admin/fetch-image`.
+3. The resized bytes go to `POST /wishlist/admin/image?id=<gift>`, which stores them in R2 under `wishlist/<gift>/<timestamp>.webp` and records the row in `wishlist_images`.
+4. Guests load `GET /wishlist/image/<gift>?v=<timestamp>`, served from R2 with `Cache-Control: public, max-age=31536000, immutable`. The version moves with the copy, so a replaced picture arrives as a different URL instead of a year-old cache hit.
+
+The copy is made automatically when a new or edited gift is saved, so there is no second button to forget. The list shows `Our copy · 12 KB` or `Still loading from the shop` per row, a `Copy picture` button retries one that failed, and `Copy N gift pictures` fills in the 14 gifts that were imported from the sheet. A text-only edit keeps the existing copy; saving a different image URL (or clearing it) deletes the old copy, so the guest page never shows the previous gift's photo. Removing a gift deletes its copy, and a sheet sync sweeps out copies whose row the sheet dropped.
+
+`GET /wishlist/image/<gift>` is public: these are catalogue photos the shop already publishes, an `<img>` tag cannot send the guest's code, and a URL without the code lets every guest share one cache entry. Album photos stay private and still need the invitation.
+
+Gift pictures need the R2 bucket already bound as `PHOTOS`, which the album uses.
+
 
 Deploy the dashboard and Worker in this order:
 

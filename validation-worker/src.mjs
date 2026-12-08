@@ -2,7 +2,7 @@ const headers = {
   'Content-Type':'application/json; charset=utf-8',
   'Cache-Control':'no-store', 'Access-Control-Allow-Origin':'*',
   'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Invitation-Code',
+  'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Invitation-Code, X-Image-Width, X-Image-Height, X-Image-Source',
   'X-Content-Type-Options':'nosniff'
 };
 const reply = (body, status=200) => Response.json(body,{status,headers});
@@ -92,15 +92,83 @@ function wishlistId(value) {
 }
 // One shared shape for the guest route and the dashboard. `mine` is decided by
 // the caller's own code hash, so the raw invitation code never reaches the row.
-function publicWishlistItem(item,hash) {
+// `imagePath` says the Worker holds a resized copy; without it the guest page
+// falls back to the original URL, so a half-migrated list still shows pictures.
+// The `v` suffix moves with the copy: the route is cached for a year, so a
+// replaced picture must arrive as a different URL or phones keep the old one.
+function publicWishlistItem(item,hash,hasImage) {
   return {id:item.id,name:item.name,description:item.description,image:item.image,
     link:item.link,price:item.price,
+    imagePath:hasImage?`/wishlist/image/${encodeURIComponent(item.id)}?v=${item.imageUpdatedAt||0}`:'',
     claimed:Boolean(item.claimed_by_hash),
     mine:Boolean(item.claimed_by_hash)&&item.claimed_by_hash===hash};
 }
+// A copy only counts while it was made from the URL the item still points at.
+// The sheet can change a picture behind the dashboard's back, and the guest
+// page must then show the sheet's new link rather than our stale copy.
+function hasFreshCopy(item) {
+  return Boolean(item.display_key)&&(item.sourceUrl||'')===(item.image||'');
+}
 async function readWishlist(env,hash) {
-  const rows=await env.DB.prepare('SELECT id,name,description,image,link,price,claimed_by_hash FROM wishlist_items WHERE hidden=0 ORDER BY sort, name').all();
-  return (rows.results||[]).map(item=>publicWishlistItem(item,hash));
+  const rows=await env.DB.prepare(`SELECT w.id,w.name,w.description,w.image,w.link,w.price,w.claimed_by_hash,
+      i.display_key,i.source_url AS sourceUrl,i.updated_at AS imageUpdatedAt
+    FROM wishlist_items w LEFT JOIN wishlist_images i ON i.item_id=w.id
+    WHERE w.hidden=0 ORDER BY w.sort, w.name`).all();
+  return (rows.results||[]).map(item=>publicWishlistItem(item,hash,hasFreshCopy(item)));
+}
+// Blocks plain-text addresses, localhost and the private ranges a shop link
+// should never point at. Workers cannot reach most of these anyway, but a
+// pasted or sheet-imported URL is untrusted enough to check on purpose.
+function isPrivateHost(hostname) {
+  const host=hostname.toLowerCase().replace(/^\[|\]$/g,'');
+  if(!host||host==='localhost'||host.endsWith('.localhost')||host.endsWith('.internal')) return true;
+  if(/^\d+\.\d+\.\d+\.\d+$/.test(host)) {
+    const [a,b]=host.split('.').map(Number);
+    return a===0||a===10||a===127||(a===169&&b===254)||(a===172&&b>=16&&b<=31)||(a===192&&b===168)||(a===100&&b>=64&&b<=127);
+  }
+  return host==='::1'||host.startsWith('fc')||host.startsWith('fd')||host.startsWith('fe80');
+}
+// One download path for both the canvas route and the fallback copy route, so
+// the size, type and timeout limits cannot drift apart.
+async function fetchWishlistImage(url) {
+  let parsed;
+  try {parsed=new URL(url);} catch {return {error:'That address is not a link',status:400};}
+  if(!/^https?:$/.test(parsed.protocol)) return {error:'Only HTTPS image links are supported',status:400};
+  if(isPrivateHost(parsed.hostname)) return {error:'That address points at a private network',status:400};
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),15000);
+  try {
+    const upstream=await fetch(parsed.href,{redirect:'follow',signal:controller.signal,
+      headers:{Accept:'image/webp,image/jpeg,image/png,image/*;q=0.8','User-Agent':'wedding-invitation/1.0 (+wishlist image copy)'}});
+    if(!upstream.ok) return {error:`The link answered HTTP ${upstream.status}`,status:502};
+    const type=(upstream.headers.get('Content-Type')||'').split(';')[0].trim().toLowerCase();
+    if(!/^image\/(webp|jpeg|png)$/.test(type)) return {error:`The link returned ${type||'no content type'}, not an image`,status:415};
+    const data=await upstream.arrayBuffer();
+    if(!data.byteLength) return {error:'That image was empty',status:415};
+    if(data.byteLength>8*1024*1024) return {error:'Image must be under 8 MB',status:413};
+    return {data,type};
+  } catch(error) {
+    return {error:error?.name==='AbortError'?'That image took too long to download':'That image could not be downloaded',status:502};
+  } finally { clearTimeout(timer); }
+}
+// Keeps one copy per gift. The key carries the upload time so a replaced
+// picture gets a new URL and no cache keeps serving the old one; the previous
+// object is removed so a resize cycle does not pile up in R2.
+async function storeWishlistImage(env,id,sourceUrl,data,type,width=0,height=0) {
+  let previous=null;
+  try {previous=await env.DB.prepare('SELECT display_key FROM wishlist_images WHERE item_id=?').bind(id).first();}
+  catch{return {error:'Run the updated schema.sql first',status:503};}
+  const key=`wishlist/${id}/${Date.now()}.webp`;
+  await env.PHOTOS.put(key,data,{httpMetadata:{contentType:type}});
+  await env.DB.prepare(`INSERT INTO wishlist_images(item_id,source_url,original_key,display_key,content_type,byte_size,width,height,updated_at)
+    VALUES(?,?,'',?,?,?,?,?,?)
+    ON CONFLICT(item_id) DO UPDATE SET source_url=excluded.source_url,display_key=excluded.display_key,
+      content_type=excluded.content_type,byte_size=excluded.byte_size,width=excluded.width,height=excluded.height,updated_at=excluded.updated_at`)
+    .bind(id,sourceUrl||'',key,type,data.byteLength,width,height,Date.now()).run();
+  if(previous?.display_key&&previous.display_key!==key) {
+    try {await env.PHOTOS.delete(previous.display_key);} catch {}
+  }
+  return {byteSize:data.byteLength};
 }
 // Rewrites the local copy from one snapshot. Rows the sheet dropped are
 // removed; claims come from the sheet, because that is who owns them until the
@@ -119,6 +187,21 @@ function mirrorWishlistStatements(env,items,version) {
         price=excluded.price,hidden=excluded.hidden,sort=excluded.sort,updated_at=excluded.updated_at,claimed_by_hash=excluded.claimed_by_hash
       WHERE ${condition}`).bind(Date.now(),Date.now(),payload,version,version)
   ];
+}
+// Orphaned copies come from a sheet sync that dropped a row, or a gift removed
+// before its picture was cleaned up. Left alone they keep paying for R2 storage,
+// so each sync sweeps a bounded batch of them.
+async function pruneWishlistImages(env) {
+  let rows;
+  try {
+    rows=await env.DB.prepare(`SELECT i.item_id AS itemId,i.display_key AS displayKey
+      FROM wishlist_images i LEFT JOIN wishlist_items w ON w.id=i.item_id
+      WHERE w.id IS NULL LIMIT 50`).all();
+  } catch { return; }
+  for(const row of rows.results||[]) {
+    try {await env.DB.prepare('DELETE FROM wishlist_images WHERE item_id=?').bind(row.itemId).run();} catch {}
+    if(row.displayKey) {try {await env.PHOTOS.delete(row.displayKey);} catch {}}
+  }
 }
 // Claims and releases are single conditional statements, so two guests racing
 // for the last kettle cannot both win and a retried request is a no-op rather
@@ -355,6 +438,7 @@ export default {
         if(!wishlist&&await wishlistReady(env)) {
           await env.DB.batch(mirrorWishlistStatements(env,data.wishlistItems,body.version));
         }
+        await pruneWishlistImages(env);
         return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet'});
       }
       if(path==='/validate' && request.method==='POST') {
@@ -437,11 +521,22 @@ export default {
       if(path==='/wishlist/admin' && request.method==='GET') {
         if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
         if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
-        const rows=await env.DB.prepare(`SELECT w.id,w.name,w.description,w.image,w.link,w.price,w.hidden,w.sort,w.claimed_at AS claimedAt,w.claimed_by_hash AS claimedByHash,g.name AS claimedBy
-          FROM wishlist_items w LEFT JOIN guests g ON g.code_hash=w.claimed_by_hash ORDER BY w.sort, w.name`).all();
+        const rows=await env.DB.prepare(`SELECT w.id,w.name,w.description,w.image,w.link,w.price,w.hidden,w.sort,
+            w.claimed_at AS claimedAt,w.claimed_by_hash AS claimedByHash,g.name AS claimedBy,
+            i.display_key AS displayKey,i.byte_size AS imageBytes,i.updated_at AS imageUpdatedAt,
+            i.source_url AS imageSource
+          FROM wishlist_items w LEFT JOIN guests g ON g.code_hash=w.claimed_by_hash
+          LEFT JOIN wishlist_images i ON i.item_id=w.id
+          ORDER BY w.sort, w.name`).all();
         return reply({ok:true,source:await wishlistSource(env),items:(rows.results||[]).map(item=>({
           id:item.id,name:item.name,description:item.description,image:item.image,link:item.link,price:item.price,
           hidden:Boolean(item.hidden),sort:item.sort,
+          // A copy counts only while it matches the current link, so a URL the
+          // sheet changed behind the dashboard's back shows as needing a re-copy.
+          hasImage:Boolean(item.displayKey)&&(item.imageSource||'')===(item.image||''),
+          imagePath:item.displayKey?`/wishlist/image/${encodeURIComponent(item.id)}?v=${item.imageUpdatedAt||0}`:'',
+          imageBytes:item.imageBytes||0,imageUpdatedAt:item.imageUpdatedAt||null,
+          imageSource:item.imageSource||'',
           claimed:Boolean(item.claimedByHash),claimedBy:item.claimedBy||'',claimedAt:item.claimedAt||null
         }))});
       }
@@ -456,20 +551,39 @@ export default {
         if(!id) return reply({ok:false,error:'A gift needs an id'},400);
         const now=Date.now();
         const sort=Number.isInteger(body.sort)?body.sort:now;
+        const image=safeImageUrl(body.image);
+        // A stored copy belongs to the URL it was made from. Saving a different
+        // link (or clearing it) drops the old copy, so the guest page never
+        // shows the previous gift's photo; the dashboard then copies the new one.
+        let previous=null;
+        try {previous=await env.DB.prepare('SELECT i.display_key AS displayKey,w.image AS image FROM wishlist_items w LEFT JOIN wishlist_images i ON i.item_id=w.id WHERE w.id=?').bind(id).first();} catch {}
         await env.DB.prepare(`INSERT INTO wishlist_items(id,name,description,image,link,price,hidden,sort,created_at,updated_at)
           VALUES(?,?,?,?,?,?,?,?,?,?)
           ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,image=excluded.image,link=excluded.link,
             price=excluded.price,hidden=excluded.hidden,sort=excluded.sort,updated_at=excluded.updated_at`)
-          .bind(id,name,String(body.description||'').trim().slice(0,500),safeImageUrl(body.image),safeLinkUrl(body.link),
+          .bind(id,name,String(body.description||'').trim().slice(0,500),image,safeLinkUrl(body.link),
             String(body.price||'').trim().slice(0,40),body.hidden===true?1:0,sort,now,now).run();
-        return reply({ok:true,id});
+        if(previous&&previous.displayKey&&(previous.image||'')!==image) {
+          try {await env.DB.prepare('DELETE FROM wishlist_images WHERE item_id=?').bind(id).run();} catch {}
+          try {await env.PHOTOS.delete(previous.displayKey);} catch {}
+        }
+        return reply({ok:true,id,hasImage:Boolean(previous?.displayKey)&&(previous.image||'')===image});
       }
       if(path==='/wishlist/admin/remove' && request.method==='POST') {
         if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
         if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before editing it here'},409);
         const body=await request.json().catch(()=>null);
         if(!body||!/^[a-z0-9_-]{1,64}$/.test(String(body.id||''))) return reply({ok:false,error:'Invalid gift'},400);
-        await env.DB.prepare('DELETE FROM wishlist_items WHERE id=?').bind(String(body.id)).run();
+        const id=String(body.id);
+        // Drop our stored copy with the row, or the bucket keeps paying for a
+        // picture nobody can reach any more.
+        let copy=null;
+        try {copy=await env.DB.prepare('SELECT display_key FROM wishlist_images WHERE item_id=?').bind(id).first();} catch {}
+        await env.DB.prepare('DELETE FROM wishlist_items WHERE id=?').bind(id).run();
+        if(copy) {
+          try {await env.DB.prepare('DELETE FROM wishlist_images WHERE item_id=?').bind(id).run();} catch {}
+          if(copy.display_key) {try {await env.PHOTOS.delete(copy.display_key);} catch {}}
+        }
         return reply({ok:true});
       }
       if(path==='/wishlist/admin/release' && request.method==='POST') {
@@ -495,6 +609,107 @@ export default {
         }
         await env.DB.prepare('INSERT INTO wishlist_config(id,source) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source').bind(source).run();
         return reply({ok:true,source});
+      }
+      if(path==='/wishlist/admin/reorder' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        if((await wishlistSource(env))!=='edge') return reply({ok:false,error:'Take the wishlist over before reordering it here'},409);
+        const body=await request.json().catch(()=>null);
+        // The dashboard sends the whole order it just dropped into place, so a
+        // single statement can rewrite every position and no half-applied
+        // order can be left behind by a second click.
+        if(!body||!Array.isArray(body.order)||body.order.length>1000) return reply({ok:false,error:'Invalid order'},400);
+        const order=body.order.map(id=>String(id||''));
+        if(order.some(id=>!/^[a-z0-9_-]{1,64}$/.test(id))||new Set(order).size!==order.length) return reply({ok:false,error:'Invalid order'},400);
+        const known=await env.DB.prepare('SELECT id FROM wishlist_items').all();
+        const ids=new Set((known.results||[]).map(row=>row.id));
+        if(order.length!==ids.size||order.some(id=>!ids.has(id))) return reply({ok:false,error:'The list changed; refresh and try again'},409);
+        const now=Date.now();
+        await env.DB.batch(order.map((id,index)=>env.DB.prepare('UPDATE wishlist_items SET sort=?,updated_at=? WHERE id=?').bind(index,now,id)));
+        return reply({ok:true,count:order.length});
+      }
+      // Serves our own copy of a gift picture. These are catalogue photos the
+      // shop already publishes, so the route is public: an <img> tag cannot send
+      // an invitation header, and keeping the URL free of the guest's code lets
+      // every phone share one cache entry. Album photos stay private.
+      if(path.startsWith('/wishlist/image/') && request.method==='GET') {
+        const id=decodeURIComponent(path.slice('/wishlist/image/'.length));
+        if(!/^[a-z0-9_-]{1,64}$/.test(id)) return reply({ok:false,error:'Not found'},404);
+        let row;
+        try {row=await env.DB.prepare(`SELECT i.display_key,i.content_type,i.source_url AS sourceUrl,w.image
+          FROM wishlist_images i JOIN wishlist_items w ON w.id=i.item_id WHERE i.item_id=?`).bind(id).first();}
+        catch{return reply({ok:false,error:'Not found'},404);}
+        if(!row||!row.display_key||(row.sourceUrl||'')!==(row.image||'')) return reply({ok:false,error:'Not found'},404);
+        const object=await env.PHOTOS.get(row.display_key);
+        if(!object) return reply({ok:false,error:'Not found'},404);
+        // The key carries the upload time, so a replaced picture gets a new URL
+        // and this one can be cached hard forever.
+        return new Response(object.body,{headers:{
+          'Content-Type':row.content_type||'image/webp',
+          'Cache-Control':'public, max-age=31536000, immutable',
+          'Access-Control-Allow-Origin':'*',
+          'X-Content-Type-Options':'nosniff'
+        }});
+      }
+      // Hands the original bytes back to the dashboard so it can resize them in
+      // a canvas. The Worker still does the download, so a shop CDN that blocks
+      // hotlinking or omits CORS cannot stop the couple from saving a copy.
+      if(path==='/wishlist/admin/image-source' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const id=String(new URL(request.url).searchParams.get('id')||'');
+        if(!/^[a-z0-9_-]{1,64}$/.test(id)) return reply({ok:false,error:'Invalid gift'},400);
+        const item=await env.DB.prepare('SELECT id,image FROM wishlist_items WHERE id=?').bind(id).first();
+        if(!item) return reply({ok:false,error:'Gift not found'},404);
+        const url=safeImageUrl(item.image);
+        if(!url) return reply({ok:false,error:'That gift has no plain HTTPS image link'},400);
+        const upstream=await fetchWishlistImage(url);
+        if(upstream.error) return reply({ok:false,error:upstream.error},upstream.status);
+        return new Response(upstream.data,{headers:{
+          'Content-Type':upstream.type,
+          'Cache-Control':'no-store',
+          'Access-Control-Allow-Origin':'*',
+          'X-Content-Type-Options':'nosniff'
+        }});
+      }
+      // Stores the picture the dashboard resized. The browser already has the
+      // bytes, so the Worker never downloads a store page or guesses at an
+      // image type; it just keeps the copy and points the guest page at it.
+      if(path==='/wishlist/admin/image' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const id=String(new URL(request.url).searchParams.get('id')||'');
+        if(!/^[a-z0-9_-]{1,64}$/.test(id)) return reply({ok:false,error:'Invalid gift'},400);
+        const item=await env.DB.prepare('SELECT id FROM wishlist_items WHERE id=?').bind(id).first();
+        if(!item) return reply({ok:false,error:'Gift not found'},404);
+        const type=(request.headers.get('Content-Type')||'').split(';')[0].trim();
+        if(!/^image\/(webp|jpeg|png)$/.test(type)) return reply({ok:false,error:'Unsupported image type'},415);
+        const data=await request.arrayBuffer();
+        if(!data.byteLength||data.byteLength>4*1024*1024) return reply({ok:false,error:'Image must be under 4 MB'},413);
+        const width=Math.max(0,Number(request.headers.get('X-Image-Width'))||0);
+        const height=Math.max(0,Number(request.headers.get('X-Image-Height'))||0);
+        const sourceUrl=safeImageUrl(request.headers.get('X-Image-Source')||'');
+        const stored=await storeWishlistImage(env,id,sourceUrl,data,type,width,height);
+        if(stored.error) return reply({ok:false,error:stored.error},stored.status);
+        return reply({ok:true,id,imagePath:`/wishlist/image/${encodeURIComponent(id)}`,byteSize:stored.byteSize,width,height});
+      }
+      // Copies a pasted image URL without the dashboard's canvas, used when the
+      // browser cannot decode the format. The bytes are kept as they arrived.
+      if(path==='/wishlist/admin/fetch-image' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await wishlistReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const body=await request.json().catch(()=>null);
+        const id=String(body?.id||'');
+        if(!/^[a-z0-9_-]{1,64}$/.test(id)) return reply({ok:false,error:'Invalid gift'},400);
+        const item=await env.DB.prepare('SELECT id,image FROM wishlist_items WHERE id=?').bind(id).first();
+        if(!item) return reply({ok:false,error:'Gift not found'},404);
+        const url=safeImageUrl(body?.url||item.image);
+        if(!url) return reply({ok:false,error:'That address is not a plain HTTPS link'},400);
+        const upstream=await fetchWishlistImage(url);
+        if(upstream.error) return reply({ok:false,error:upstream.error},upstream.status);
+        const stored=await storeWishlistImage(env,id,url,upstream.data,upstream.type);
+        if(stored.error) return reply({ok:false,error:stored.error},stored.status);
+        return reply({ok:true,id,imagePath:`/wishlist/image/${encodeURIComponent(id)}`,byteSize:stored.byteSize,width:0,height:0,source:url});
       }
       // Proxies read-only Apps Script queries (guest lookup, wishes feed,
       // receipt poll) server-side. The invitation page cannot call that

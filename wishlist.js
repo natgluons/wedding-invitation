@@ -453,11 +453,18 @@
   // the backend for content, but never for types.
   function normalize(gift) {
     const id = String(gift.id || '');
+    // A stored copy is served by the Worker, so the guest's phone never contacts
+    // the shop's CDN. `imagePath` is a same-origin path relative to the Worker
+    // origin, which is where `image` used to point.
+    const base = workerBase();
+    const stored = typeof gift.imagePath === 'string' && gift.imagePath.startsWith('/wishlist/image/')
+      ? new URL(gift.imagePath, base || window.location.href).href
+      : '';
     return {
       id,
       name: String(gift.name || ''),
       description: String(gift.description || ''),
-      image: /^https:\/\//i.test(String(gift.image || '')) ? String(gift.image) : '',
+      image: stored || (/^https:\/\//i.test(String(gift.image || '')) ? String(gift.image) : ''),
       link: /^https?:\/\//i.test(String(gift.link || '')) ? String(gift.link) : '',
       price: String(gift.price || ''),
       claimed: gift.claimed === true,

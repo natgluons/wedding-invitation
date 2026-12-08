@@ -176,20 +176,43 @@
     .wishlist-form input:focus-visible, .wishlist-form textarea:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
     .wishlist-form-actions { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
     .gift-grid { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-    .gift-card { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
+    .gift-card { display: grid; grid-template-columns: auto 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
     .gift-card.is-hidden { opacity: .55; }
+    .gift-card.is-dragging { opacity: .45; }
+    .gift-card.is-drop-target { border-color: var(--red); box-shadow: 0 0 0 3px rgba(158, 43, 37, .12); }
+    .gift-thumb {
+      width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--line);
+      background: #f4ece0; object-fit: cover; display: block;
+    }
+    .gift-thumb--plain {
+      display: grid; place-items: center; font-family: var(--font-display);
+      font-size: 1.1rem; color: var(--muted);
+    }
+    .gift-copy { margin: 0; color: var(--muted); font-size: .74rem; }
+    .gift-copy.is-stored { color: var(--green); }
+    .gift-handle {
+      width: 26px; height: 40px; border-radius: 8px; cursor: grab;
+      background-image: radial-gradient(circle, var(--line) 1.6px, transparent 1.7px);
+      background-size: 8px 8px; background-position: 5px 6px; background-repeat: repeat-y;
+    }
+    .gift-handle:active { cursor: grabbing; }
+    .gift-handle:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
     .gift-body { display: grid; gap: 3px; text-align: left; }
     .gift-name { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; }
     .gift-meta, .gift-claim { margin: 0; color: var(--muted); font-size: .8rem; }
     .gift-claim.is-taken { color: var(--green); }
-    .gift-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+    .gift-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
     .gift-actions button { padding: 7px 12px; font-size: .78rem; }
+    .gift-actions button.move { padding: 7px 10px; font-size: .9rem; line-height: 1; }
+    .gift-actions button.move:disabled { opacity: .3; cursor: default; }
+    .gift-actions button.move:disabled:hover { background: transparent; }
     @media (max-width: 640px) {
       .shell { padding-top: 30px; }
       .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .wishlist-form { grid-template-columns: 1fr; }
-      .gift-card { grid-template-columns: 1fr; }
-      .gift-actions { justify-content: flex-start; }
+      .gift-card { grid-template-columns: auto 52px minmax(0, 1fr); }
+      .gift-thumb { width: 52px; height: 52px; }
+      .gift-actions { grid-column: 1 / -1; justify-content: flex-start; }
     }
   </style>
 </head>
@@ -278,6 +301,7 @@
         <div class="list-head">
           <h2>Gifts</h2>
           <p id="giftCount" class="count"></p>
+          <button id="copyImagesButton" type="button" class="ghost" hidden>Copy gift pictures</button>
         </div>
         <p id="wishlistEmpty" class="empty" hidden>The wishlist is empty.</p>
         <ul id="giftGrid" class="gift-grid"></ul>
@@ -301,12 +325,18 @@
 
   <template id="giftTemplate">
     <li class="gift-card">
+      <span class="gift-handle" draggable="true" role="button" tabindex="0" aria-label="Drag to reorder" title="Drag to reorder"></span>
+      <div class="gift-thumb gift-thumb--plain" aria-hidden="true">·</div>
       <div class="gift-body">
         <strong class="gift-name"></strong>
         <p class="gift-meta"></p>
         <p class="gift-claim"></p>
+        <p class="gift-copy"></p>
       </div>
       <div class="gift-actions">
+        <button type="button" data-action="copy" class="ghost" hidden>Copy picture</button>
+        <button type="button" data-action="up" class="ghost move" aria-label="Move up" title="Move up">↑</button>
+        <button type="button" data-action="down" class="ghost move" aria-label="Move down" title="Move down">↓</button>
         <button type="button" data-action="edit" class="ghost">Edit</button>
         <button type="button" data-action="hide" class="ghost">Hide</button>
         <button type="button" data-action="release" class="ghost" hidden>Release</button>
@@ -345,6 +375,7 @@
       const photoTemplate = document.getElementById('photoTemplate');
       const giftTemplate = document.getElementById('giftTemplate');
       const giftGrid = document.getElementById('giftGrid');
+      const copyImagesButton = document.getElementById('copyImagesButton');
       const wishlistEmpty = document.getElementById('wishlistEmpty');
       const giftCount = document.getElementById('giftCount');
       const wishlistSourceNote = document.getElementById('wishlistSourceNote');
@@ -391,6 +422,76 @@
         for (const url of objectUrls) URL.revokeObjectURL(url);
         objectUrls.clear();
       };
+
+      // Gift pictures are copied, not hotlinked: the guest page then loads a
+      // small WebP from our own Worker, so a shop that blocks hotlinking,
+      // rotates its CDN or sends a 4 MB original cannot slow the invitation or
+      // leave a broken frame. The Worker downloads (a browser fetch would be
+      // blocked by CORS), then the canvas here does the resize, because a
+      // Worker has no image decoder of its own.
+      const IMAGE_MAX_EDGE = 900;
+      const IMAGE_QUALITY = 0.82;
+
+      async function shrinkImage(blob) {
+        const bitmap = await createImageBitmap(blob);
+        const scale = Math.min(1, IMAGE_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        // Product photos are mostly transparent-free, but a transparent PNG
+        // flattened onto white looks better than the default black.
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(bitmap, 0, 0, width, height);
+        bitmap.close?.();
+        const type = 'image/webp';
+        const out = await new Promise(resolve => canvas.toBlob(resolve, type, IMAGE_QUALITY));
+        // Safari before 14 cannot encode WebP; keep the resize in that case.
+        if (!out) {
+          const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', IMAGE_QUALITY));
+          return jpeg ? {blob: jpeg, width, height, type: 'image/jpeg'} : null;
+        }
+        return {blob: out, width, height, type};
+      }
+
+      async function copyGiftImage(item) {
+        const source = String(item.image || '');
+        if (!/^https?:\/\//i.test(source)) return item;
+        const response = await fetch(`${endpoint}/wishlist/admin/image-source?id=${encodeURIComponent(item.id)}`, {
+          headers: {Authorization: authorization},
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+          throw new Error((data && data.error) || `Could not download the picture (${response.status}).`);
+        }
+        const original = await response.blob();
+        let resized = null;
+        try {
+          resized = await shrinkImage(original);
+        } catch {
+          // The Worker still made a copy; it just could not be resized here.
+          resized = null;
+        }
+        if (!resized) return api(`/wishlist/admin/fetch-image`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({id: item.id, url: source})
+        });
+        return api(`/wishlist/admin/image?id=${encodeURIComponent(item.id)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': resized.type,
+            'X-Image-Width': String(resized.width),
+            'X-Image-Height': String(resized.height),
+            'X-Image-Source': source
+          },
+          body: resized.blob
+        });
+      }
 
       async function api(path, options = {}) {
         const response = await fetch(`${endpoint}${path}`, {
@@ -472,8 +573,9 @@
         if (!quiet) setStatus('');
       }
 
-      function giftCard(item, editable) {
+      function giftCard(item, editable, index) {
         const card = giftTemplate.content.firstElementChild.cloneNode(true);
+        card.dataset.id = item.id;
         card.classList.toggle('is-hidden', item.hidden);
         card.querySelector('.gift-name').textContent = item.name;
         const meta = [item.price, item.link ? 'Has a link' : '', item.hidden ? 'Hidden from guests' : '']
@@ -484,13 +586,67 @@
           ? (item.claimedBy ? `Claimed by ${item.claimedBy}` : 'Claimed')
           : 'Not claimed yet';
         claim.classList.toggle('is-taken', item.claimed);
+        // The row says plainly whether guests load our own copy or the shop's
+        // original link. The thumbnail only ever shows our copy: hotlinking the
+        // shop here would load the very URL we are replacing, and a dead one
+        // would flash a broken frame in the dashboard.
+        const copy = card.querySelector('.gift-copy');
+        const thumb = card.querySelector('.gift-thumb');
+        if (item.hasImage && item.imagePath) {
+          const image = document.createElement('img');
+          image.className = 'gift-thumb';
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          image.alt = '';
+          image.src = `${endpoint}${item.imagePath}`;
+          image.addEventListener('error', () => image.replaceWith(thumb.cloneNode(true)), {once: true});
+          thumb.replaceWith(image);
+        }
+        copy.textContent = !item.image
+          ? 'No picture'
+          : item.hasImage
+            ? `Our copy · ${Math.max(1, Math.round((item.imageBytes || 0) / 1024))} KB`
+            : 'Still loading from the shop';
+        copy.classList.toggle('is-stored', Boolean(item.hasImage));
         const actions = card.querySelector('.gift-actions');
+        const handle = card.querySelector('.gift-handle');
         if (!editable) {
           // While the sheet owns the list, these buttons would be undone by the
           // next sync, so they are not offered at all.
           actions.remove();
+          handle.remove();
           return card;
         }
+        // A gift whose copy failed, or one the sheet just imported, can be
+        // retried on its own without re-saving the whole row.
+        const copyButton = card.querySelector('[data-action="copy"]');
+        copyButton.hidden = !(item.image && /^https?:\/\//i.test(item.image) && !item.hasImage);
+        copyButton.addEventListener('click', async () => {
+          copyButton.disabled = true;
+          setStatus(`Copying the picture for ${item.name}…`);
+          try {
+            await copyGiftImage(item);
+            await refreshWishlist();
+            setStatus('Picture copied.', 'ok');
+          } catch (error) {
+            if (error.status === 401) { signOut('Your session expired. Sign in again.'); return; }
+            setStatus(error.message, 'error');
+            copyButton.disabled = false;
+          }
+        });
+        const up = card.querySelector('[data-action="up"]');
+        const down = card.querySelector('[data-action="down"]');
+        // The ends of the list stay visible but dead, so the buttons never
+        // jump around between rows.
+        up.disabled = index === 0;
+        down.disabled = index === gifts.length - 1;
+        up.addEventListener('click', () => moveGift(item.id, -1));
+        down.addEventListener('click', () => moveGift(item.id, 1));
+        handle.addEventListener('keydown', event => {
+          if (event.key === 'ArrowUp') { event.preventDefault(); moveGift(item.id, -1); }
+          if (event.key === 'ArrowDown') { event.preventDefault(); moveGift(item.id, 1); }
+        });
+        dragHandle(handle, card, item.id);
         card.querySelector('[data-action="edit"]').addEventListener('click', () => editGift(item));
         card.querySelector('[data-action="hide"]').textContent = item.hidden ? 'Show' : 'Hide';
         card.querySelector('[data-action="hide"]').addEventListener('click', () => saveGift({...item, hidden: !item.hidden}));
@@ -499,6 +655,41 @@
         release.addEventListener('click', () => releaseGift(item));
         card.querySelector('[data-action="remove"]').addEventListener('click', () => removeGift(item));
         return card;
+      }
+
+      let dragging = '';
+
+      // Dragging is a convenience on top of the arrows, never the only way to
+      // reorder: the arrows and the handle's arrow keys work everywhere.
+      function dragHandle(handle, card, id) {
+        handle.addEventListener('dragstart', event => {
+          dragging = id;
+          card.classList.add('is-dragging');
+          event.dataTransfer.effectAllowed = 'move';
+          // Firefox refuses to start a drag without data on the transfer.
+          try { event.dataTransfer.setData('text/plain', id); } catch {}
+        });
+        handle.addEventListener('dragend', () => {
+          dragging = '';
+          card.classList.remove('is-dragging');
+          for (const other of giftGrid.querySelectorAll('.is-drop-target')) other.classList.remove('is-drop-target');
+        });
+        card.addEventListener('dragover', event => {
+          if (!dragging || dragging === id) return;
+          event.preventDefault();
+          card.classList.add('is-drop-target');
+        });
+        card.addEventListener('dragleave', () => card.classList.remove('is-drop-target'));
+        card.addEventListener('drop', event => {
+          if (!dragging || dragging === id) return;
+          event.preventDefault();
+          card.classList.remove('is-drop-target');
+          const order = gifts.map(gift => gift.id).filter(candidate => candidate !== dragging);
+          const target = order.indexOf(id);
+          order.splice(event.offsetY > card.offsetHeight / 2 ? target + 1 : target, 0, dragging);
+          persistOrder(order);
+          dragging = '';
+        });
       }
 
       function renderWishlist(data) {
@@ -511,8 +702,11 @@
         takeOverButton.hidden = edge;
         handBackButton.hidden = !edge;
         wishlistForm.hidden = !edge;
+        const pending = gifts.filter(item => item.image && /^https?:\/\//i.test(item.image) && !item.hasImage).length;
+        copyImagesButton.hidden = !edge || !pending;
+        copyImagesButton.textContent = `Copy ${pending} gift picture${pending === 1 ? '' : 's'}`;
         giftGrid.replaceChildren();
-        gifts.forEach(item => giftGrid.append(giftCard(item, edge)));
+        gifts.forEach((item, index) => giftGrid.append(giftCard(item, edge, index)));
         wishlistEmpty.hidden = gifts.length > 0;
         giftCount.textContent = `${gifts.length} gift${gifts.length === 1 ? '' : 's'}`;
       }
@@ -559,9 +753,10 @@
       }
 
       async function saveGift(item) {
+        const before = gifts.find(gift => gift.id === item.id);
         try {
           setStatus('Saving the gift…');
-          await api('/wishlist/admin/save', {
+          const saved = await api('/wishlist/admin/save', {
             method: 'POST',
             headers: {'Content-Type': 'application/json'},
             body: JSON.stringify({
@@ -571,12 +766,88 @@
             })
           });
           resetGiftForm();
+          // A new picture, or a new gift with a picture, gets copied right away:
+          // the couple should never have to remember a second button. A text-only
+          // edit of an already-copied gift leaves the copy alone.
+          const image = String(item.image || '');
+          const pictureChanged = before ? String(before.image || '') !== image : Boolean(image);
+          if (image && pictureChanged && /^https?:\/\//i.test(image)) {
+            try {
+              setStatus('Copying and resizing the picture…');
+              await copyGiftImage({...item, id: saved?.id || item.id});
+            } catch (error) {
+              // The gift itself is saved; the guest page falls back to the
+              // original URL, so this is a warning rather than a failure.
+              await refreshWishlist();
+              setStatus(`Saved. The picture is still the original link: ${error.message}`, 'error');
+              return;
+            }
+          }
           await refreshWishlist();
           setStatus('Saved.', 'ok');
         } catch (error) {
           if (error.status === 401) signOut('Your session expired. Sign in again.');
           else setStatus(error.message, 'error');
         }
+      }
+
+      // The gifts imported from the sheet still point at shop CDNs; this fills in
+      // the copies for the whole list in one pass.
+      async function copyAllGiftImages() {
+        const pending = gifts.filter(item => item.image && /^https?:\/\//i.test(item.image) && !item.hasImage);
+        if (!pending.length) {
+          setStatus('Every gift with a picture already has a copy.', 'ok');
+          return;
+        }
+        copyImagesButton.disabled = true;
+        let done = 0;
+        const failures = [];
+        for (const item of pending) {
+          done++;
+          setStatus(`Copying picture ${done} of ${pending.length}…`);
+          try {
+            await copyGiftImage(item);
+          } catch (error) {
+            failures.push(item.name);
+          }
+        }
+        copyImagesButton.disabled = false;
+        await refreshWishlist();
+        if (failures.length) {
+          setStatus(`Copied ${pending.length - failures.length} of ${pending.length}. Still linked to the shop: ${failures.join(', ')}.`, 'error');
+        } else {
+          setStatus(`Copied ${pending.length} picture${pending.length === 1 ? '' : 's'}.`, 'ok');
+        }
+      }
+
+      // The list is drawn in the order the Worker returns, so a move is
+      // optimistic: redraw first, then send the whole order. A rejected order
+      // reloads the real one instead of leaving the screen lying.
+      async function persistOrder(order) {
+        const byId = new Map(gifts.map(gift => [gift.id, gift]));
+        gifts = order.map(id => byId.get(id)).filter(Boolean);
+        renderWishlist({source: wishlistSource, items: gifts});
+        try {
+          await api('/wishlist/admin/reorder', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({order})
+          });
+          setStatus('Order saved.', 'ok');
+        } catch (error) {
+          if (error.status === 401) { signOut('Your session expired. Sign in again.'); return; }
+          setStatus(error.message, 'error');
+          await refreshWishlist();
+        }
+      }
+
+      function moveGift(id, delta) {
+        const order = gifts.map(gift => gift.id);
+        const from = order.indexOf(id);
+        const to = from + delta;
+        if (from < 0 || to < 0 || to >= order.length) return;
+        order.splice(to, 0, ...order.splice(from, 1));
+        persistOrder(order);
       }
 
       async function removeGift(item) {
@@ -737,6 +1008,7 @@
       }
       takeOverButton.addEventListener('click', () => setSource('edge'));
       handBackButton.addEventListener('click', () => setSource('sheet'));
+      copyImagesButton.addEventListener('click', copyAllGiftImages);
       giftCancelButton.addEventListener('click', resetGiftForm);
       wishlistForm.addEventListener('submit', event => {
         event.preventDefault();
