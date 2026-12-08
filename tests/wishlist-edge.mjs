@@ -170,6 +170,19 @@ assert.equal((await json(await call('/invite?code='+CODE))).body.wishlist.some(i
 await call('/wishlist/admin/release',{id:'kettle'},{auth:adminShell});
 assert.equal(sqlite.prepare("SELECT claimed_by_hash FROM wishlist_items WHERE id='kettle'").get().claimed_by_hash,'','the couple can release a claim from the dashboard');
 
+// Reordering rewrites the whole list so two quick moves cannot interleave.
+assert.equal((await json(await call('/invite?code='+CODE))).body.wishlist.map(item=>item.id)[0],'kettle','kettle starts first');
+const reorder=await json(await call('/wishlist/admin/reorder',{order:['espresso-machine','mug','kettle','secret']},{auth:adminShell}));
+assert.equal(reorder.status,200);
+assert.deepEqual((await json(await call('/invite?code='+CODE))).body.wishlist.map(item=>item.id),['espresso-machine','mug','kettle'],'the guest page follows the new order, hidden rows still excluded');
+assert.deepEqual((await json(await call('/wishlist/admin',undefined,{auth:adminShell}))).body.items.map(item=>item.id),['espresso-machine','mug','kettle','secret'],'the dashboard follows the new order too');
+// Partial or invented orders are refused rather than silently half-applied.
+assert.equal((await call('/wishlist/admin/reorder',{order:['kettle','mug']},{auth:adminShell})).status,409,'a short order is refused');
+assert.equal((await call('/wishlist/admin/reorder',{order:['kettle','mug','secret','espresso-machine','ghost']},{auth:adminShell})).status,409,'an unknown id is refused');
+assert.equal((await call('/wishlist/admin/reorder',{order:['kettle','kettle','mug','secret']},{auth:adminShell})).status,400,'a duplicate id is refused');
+assert.equal((await call('/wishlist/admin/reorder',{order:['kettle','mug','secret','espresso-machine']})).status,401,'reordering needs credentials');
+assert.deepEqual(sqlite.prepare('SELECT id FROM wishlist_items ORDER BY sort, name').all().map(row=>row.id),['espresso-machine','mug','kettle','secret'],'a refused reorder changes nothing');
+
 assert.equal((await call('/wishlist/admin/remove',{id:'secret'})).status,401,'editing needs credentials');
 await call('/wishlist/admin/remove',{id:'secret'},{auth:adminShell});
 assert.equal(sqlite.prepare("SELECT count(*) AS n FROM wishlist_items WHERE id='secret'").get().n,0);
