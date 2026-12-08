@@ -516,10 +516,13 @@
   // the list the Worker answers `sheet`, and the claim falls back to Apps
   // Script exactly as before, so this switch needs no client release of its own.
   async function postClaim(payload) {
-    const worker = workerBase().replace(/\/$/, '');
+    const base = workerBase();
+    // `validationEndpoint` carries the `/validate` path, so the claim URL is
+    // resolved from the origin the same way the mirror query is.
+    const worker = base ? new URL('/wishlist/claim', base) : null;
     if (worker) {
       try {
-        const response = await fetch(`${worker}/wishlist/claim`, {
+        const response = await fetch(worker.href, {
           method: 'POST',
           headers: {'Content-Type': 'text/plain;charset=utf-8', 'X-Invitation-Code': payload.code},
           body: JSON.stringify({id: payload.id, release: payload.release, requestId: payload.requestId})
