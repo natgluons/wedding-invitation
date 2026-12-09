@@ -10,6 +10,17 @@ CREATE TABLE IF NOT EXISTS sync_state (
   synced_at INTEGER NOT NULL,
   source_version INTEGER NOT NULL
 );
+-- Digest of the last snapshot the sync actually applied, one hash per part.
+-- The sheet pushes the whole guest list every couple of minutes; comparing a
+-- hash here lets an unchanged push skip the guest table entirely instead of
+-- reading and writing all of it. A missing row means "nothing applied yet".
+CREATE TABLE IF NOT EXISTS sync_digest (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  guests TEXT NOT NULL DEFAULT '',
+  content TEXT NOT NULL DEFAULT '',
+  camera TEXT NOT NULL DEFAULT '',
+  mode TEXT NOT NULL DEFAULT ''
+);
 -- Gift methods and the wishlist, mirrored so the invitation renders without a
 -- round trip to Apps Script. Both are public to a verified guest; the sheet
 -- stays the source of truth.

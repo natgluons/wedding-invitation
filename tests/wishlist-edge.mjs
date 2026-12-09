@@ -29,9 +29,18 @@ const env={
     prepare:sql=>wrap(sql),
     async batch(statements){
       sqlite.exec('BEGIN');
-      try{for(const {sql,args} of statements) sqlite.prepare(sql).run(...args); sqlite.exec('COMMIT');}
+      const results=[];
+      try{
+        for(const {sql,args} of statements) {
+          const result=sqlite.prepare(sql).run(...args);
+          // D1 reports how many rows each statement touched; the sync reads it
+          // to decide whether a gift picture can have been orphaned.
+          results.push({success:true,meta:{changes:Number(result.changes)}});
+        }
+        sqlite.exec('COMMIT');
+      }
       catch(error){sqlite.exec('ROLLBACK'); throw error;}
-      return statements.map(()=>({success:true}));
+      return results;
     }
   }
 };

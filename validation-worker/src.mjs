@@ -424,31 +424,56 @@ export default {
         const rows=data.guests;
         const previous=await env.DB.prepare('SELECT source_version FROM sync_state WHERE id=1').first();
         if(previous && body.version<previous.source_version) return reply({ok:false,error:'Stale snapshot'},409);
-        // The sheet pushes a snapshot every two minutes whether or not anything
-        // changed. D1 bills per row written, so rewriting all ~111 guests each
-        // time burned the daily write allowance. Every statement here now writes
-        // only rows that actually differ: a dropped guest is deleted, a new one
-        // inserted, a changed one updated, and an unchanged sync writes nothing
-        // but the liveness row.
+        // The sheet pushes a snapshot every couple of minutes whether or not
+        // anything changed. D1 bills per row written and per row read, so an
+        // unchanged push used to cost ~225 writes and ~330 reads for 111 guests.
+        // Each part of the snapshot now carries a digest: a part that matches the
+        // digest of the last applied push is not touched at all, and a part that
+        // does change writes only the rows that differ.
         const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
         const guestPayload=JSON.stringify(rows);
-        await env.DB.batch([
-          env.DB.prepare(`DELETE FROM guests WHERE ${condition}
-            AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(body.version,guestPayload),
-          env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked)
-            SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),
-              json_extract(value,'$.cameraExposures'),json_extract(value,'$.revoked')
-            FROM json_each(?) WHERE ${condition}
-            ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,
-              camera_exposures=excluded.camera_exposures,revoked=excluded.revoked
-            WHERE guests.name<>excluded.name OR guests.max_guests<>excluded.max_guests
-              OR guests.camera_exposures<>excluded.camera_exposures OR guests.revoked<>excluded.revoked`)
-            .bind(guestPayload,body.version),
-          env.DB.prepare(`INSERT INTO content(id,gifts,wishlist) VALUES(1,?,?)
+        const guestsDigest=await sha256(guestPayload);
+        const contentDigest=await sha256(data.gifts+'\n'+data.wishlist);
+        const cameraDigest=data.camera?await sha256(JSON.stringify([data.camera.openAt,data.camera.revealAt,data.camera.closeAt])):'';
+        const source=await wishlistSource(env);
+        // A database that has not run the newest schema has no digest table, so
+        // the digest is simply not used and nothing fails.
+        let digest=null,digestReady=true;
+        try {digest=await env.DB.prepare('SELECT guests,content,camera,mode FROM sync_digest WHERE id=1').first();}
+        catch {digestReady=false;}
+        const sameGuests=digestReady&&Boolean(digest)&&digest.guests===guestsDigest;
+        const sameContent=digestReady&&Boolean(digest)&&digest.content===contentDigest;
+        const sameCamera=digestReady&&Boolean(digest)&&digest.camera===cameraDigest;
+        const applyGuests=!sameGuests;
+        const applyContent=!sameContent;
+        const applyCamera=Boolean(data.camera)&&!sameCamera;
+        // The wishlist mirror only has to run when the tab changed, or once
+        // after the list changed hands (a takeover or a hand-back clears `mode`).
+        const mirrorNeeded=applyContent||(digest?.mode||'')!==source;
+        const applyDigest=digestReady&&(applyGuests||applyContent||applyCamera||(digest?.mode||'')!==source);
+        const statements=[];
+        if(applyGuests) {
+          statements.push(
+            env.DB.prepare(`DELETE FROM guests WHERE ${condition}
+              AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(body.version,guestPayload),
+            env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked)
+              SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),
+                json_extract(value,'$.cameraExposures'),json_extract(value,'$.revoked')
+              FROM json_each(?) WHERE ${condition}
+              ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,
+                camera_exposures=excluded.camera_exposures,revoked=excluded.revoked
+              WHERE guests.name<>excluded.name OR guests.max_guests<>excluded.max_guests
+                OR guests.camera_exposures<>excluded.camera_exposures OR guests.revoked<>excluded.revoked`)
+              .bind(guestPayload,body.version));
+        }
+        if(applyContent) {
+          statements.push(env.DB.prepare(`INSERT INTO content(id,gifts,wishlist) VALUES(1,?,?)
             ON CONFLICT(id) DO UPDATE SET gifts=excluded.gifts,wishlist=excluded.wishlist
             WHERE ${condition} AND (content.gifts<>excluded.gifts OR content.wishlist<>excluded.wishlist)`)
-            .bind(data.gifts,data.wishlist,body.version),
-          ...(data.camera?[
+            .bind(data.gifts,data.wishlist,body.version));
+        }
+        if(applyCamera) {
+          statements.push(
             env.DB.prepare(`INSERT INTO camera_schedule(id,camera_open_at,album_reveal_at) SELECT 1,?,?
               WHERE NOT EXISTS(SELECT 1 FROM camera_schedule WHERE id=1) AND ${condition}`).bind(data.camera.openAt,data.camera.revealAt,body.version),
             env.DB.prepare(`UPDATE camera_schedule SET camera_open_at=?,album_reveal_at=?
@@ -457,20 +482,38 @@ export default {
             env.DB.prepare(`INSERT INTO camera_close(id,camera_close_at) SELECT 1,?
               WHERE NOT EXISTS(SELECT 1 FROM camera_close WHERE id=1) AND ${condition}`).bind(data.camera.closeAt,body.version),
             env.DB.prepare(`UPDATE camera_close SET camera_close_at=?
-              WHERE id=1 AND camera_close_at<>? AND ${condition}`).bind(data.camera.closeAt,data.camera.closeAt,body.version)
-          ]:[]),
-          env.DB.prepare('INSERT INTO sync_state(id,synced_at,source_version) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET synced_at=excluded.synced_at,source_version=excluded.source_version WHERE excluded.source_version>=sync_state.source_version').bind(Date.now(),body.version)
-        ]);
-        // While the sheet owns the wishlist, every sync refreshes a full copy
-        // here. Claims still go to Apps Script, so this stays a mirror; the
-        // copy is what makes the takeover a single click with nothing to
-        // import by hand.
-        const wishlist=(await wishlistSource(env))==='edge';
-        if(!wishlist&&await wishlistReady(env)) {
-          await env.DB.batch(mirrorWishlistStatements(env,data.wishlistItems,body.version));
+              WHERE id=1 AND camera_close_at<>? AND ${condition}`).bind(data.camera.closeAt,data.camera.closeAt,body.version));
         }
-        await pruneWishlistImages(env);
-        return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet'});
+        if(applyDigest) {
+          statements.push(env.DB.prepare(`INSERT INTO sync_digest(id,guests,content,camera,mode) VALUES(1,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET guests=excluded.guests,content=excluded.content,camera=excluded.camera,mode=excluded.mode`)
+            .bind(applyGuests?guestsDigest:(digest?.guests||''),
+              applyContent?contentDigest:(digest?.content||''),
+              applyCamera?cameraDigest:(digest?.camera||''),
+              source));
+        }
+        statements.push(env.DB.prepare('INSERT INTO sync_state(id,synced_at,source_version) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET synced_at=excluded.synced_at,source_version=excluded.source_version WHERE excluded.source_version>=sync_state.source_version').bind(Date.now(),body.version));
+        await env.DB.batch(statements);
+        // Only a push that actually applied something logs, so `wrangler tail`
+        // shows the real changes and not one line every five minutes.
+        if(applyGuests||applyContent||applyCamera) {
+          console.log(JSON.stringify({sync:{version:body.version,count:rows.length,guests:applyGuests,content:applyContent,camera:applyCamera,wishlist:source,statements:statements.length}}));
+        }
+        // While the sheet owns the wishlist, every sync refreshes the copy here.
+        // Claims still go to Apps Script, so this stays a mirror; the copy is
+        // what makes the takeover a single click with nothing to import. This
+        // runs even when the snapshot digest matches, because handing the list
+        // back must restore the sheet's rows over whatever the dashboard has.
+        const wishlist=source==='edge';
+        let dropped=0;
+        if(!wishlist&&mirrorNeeded&&await wishlistReady(env)) {
+          const mirror=await env.DB.batch(mirrorWishlistStatements(env,data.wishlistItems,body.version));
+          dropped=Number(mirror?.[0]?.meta?.changes)||0;
+        }
+        // Pictures only orphan when a gift row actually went away; scanning for
+        // them on every push was 28 row reads per sync for nothing.
+        if(dropped) await pruneWishlistImages(env);
+        return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet',applied:{guests:applyGuests,content:applyContent,camera:applyCamera,statements:statements.length}});
       }
       if(path==='/validate' && request.method==='POST') {
         const text=await request.text();
@@ -639,6 +682,10 @@ export default {
           if(!count?.n) return reply({ok:false,error:'The local wishlist is empty; let one sheet sync run first'},409);
         }
         await env.DB.prepare('INSERT INTO wishlist_config(id,source) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source').bind(source).run();
+        // The next sync must re-check the list rather than trust the digest: a
+        // hand-back has to put the sheet's rows back over the dashboard's edits,
+        // and a takeover must stop mirroring even if the tab never changed.
+        try {await env.DB.prepare("UPDATE sync_digest SET mode='' WHERE id=1").run();} catch {}
         return reply({ok:true,source});
       }
       if(path==='/wishlist/admin/reorder' && request.method==='POST') {
