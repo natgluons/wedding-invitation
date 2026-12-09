@@ -178,14 +178,22 @@ function mirrorWishlistStatements(env,items,version) {
   const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
   const payload=JSON.stringify(items);
   return [
-    env.DB.prepare(`DELETE FROM wishlist_items WHERE ${condition} AND id NOT IN (SELECT json_extract(value,'$.id') FROM json_each(?))`).bind(version,payload),
+    env.DB.prepare(`DELETE FROM wishlist_items WHERE ${condition}
+      AND id NOT IN (SELECT json_extract(value,'$.id') FROM json_each(?))`).bind(version,payload),
+    // Only a row that differs is written, so a sync with an unchanged Wishlist
+    // tab costs no writes beyond the liveness row.
     env.DB.prepare(`INSERT INTO wishlist_items(id,name,description,image,link,price,hidden,sort,created_at,updated_at,claimed_by_hash,claim_id,claimed_at)
       SELECT json_extract(value,'$.id'),json_extract(value,'$.name'),json_extract(value,'$.description'),json_extract(value,'$.image'),
         json_extract(value,'$.link'),json_extract(value,'$.price'),json_extract(value,'$.hidden'),json_extract(value,'$.sort'),?,?,json_extract(value,'$.claimedByHash'),'',NULL
       FROM json_each(?) WHERE ${condition}
       ON CONFLICT(id) DO UPDATE SET name=excluded.name,description=excluded.description,image=excluded.image,link=excluded.link,
         price=excluded.price,hidden=excluded.hidden,sort=excluded.sort,updated_at=excluded.updated_at,claimed_by_hash=excluded.claimed_by_hash
-      WHERE ${condition}`).bind(Date.now(),Date.now(),payload,version,version)
+      WHERE ${condition}
+        AND (wishlist_items.name<>excluded.name OR wishlist_items.description<>excluded.description
+          OR wishlist_items.image<>excluded.image OR wishlist_items.link<>excluded.link
+          OR wishlist_items.price<>excluded.price OR wishlist_items.hidden<>excluded.hidden
+          OR wishlist_items.sort<>excluded.sort OR wishlist_items.claimed_by_hash<>excluded.claimed_by_hash)`)
+      .bind(Date.now(),Date.now(),payload,version,version)
   ];
 }
 // Orphaned copies come from a sheet sync that dropped a row, or a gift removed
@@ -416,17 +424,40 @@ export default {
         const rows=data.guests;
         const previous=await env.DB.prepare('SELECT source_version FROM sync_state WHERE id=1').first();
         if(previous && body.version<previous.source_version) return reply({ok:false,error:'Stale snapshot'},409);
-        // Four statements in a transaction; stale concurrent snapshots cannot replace newer data.
+        // The sheet pushes a snapshot every two minutes whether or not anything
+        // changed. D1 bills per row written, so rewriting all ~111 guests each
+        // time burned the daily write allowance. Every statement here now writes
+        // only rows that actually differ: a dropped guest is deleted, a new one
+        // inserted, a changed one updated, and an unchanged sync writes nothing
+        // but the liveness row.
         const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
+        const guestPayload=JSON.stringify(rows);
         await env.DB.batch([
-          env.DB.prepare('DELETE FROM guests WHERE '+condition).bind(body.version),
-          env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked) SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),json_extract(value,'$.cameraExposures'),json_extract(value,'$.revoked') FROM json_each(?) WHERE ${condition}`).bind(JSON.stringify(rows),body.version),
-          env.DB.prepare(`INSERT INTO content(id,gifts,wishlist) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET gifts=excluded.gifts,wishlist=excluded.wishlist WHERE ${condition}`).bind(data.gifts,data.wishlist,body.version),
+          env.DB.prepare(`DELETE FROM guests WHERE ${condition}
+            AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(body.version,guestPayload),
+          env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked)
+            SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),
+              json_extract(value,'$.cameraExposures'),json_extract(value,'$.revoked')
+            FROM json_each(?) WHERE ${condition}
+            ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,
+              camera_exposures=excluded.camera_exposures,revoked=excluded.revoked
+            WHERE guests.name<>excluded.name OR guests.max_guests<>excluded.max_guests
+              OR guests.camera_exposures<>excluded.camera_exposures OR guests.revoked<>excluded.revoked`)
+            .bind(guestPayload,body.version),
+          env.DB.prepare(`INSERT INTO content(id,gifts,wishlist) VALUES(1,?,?)
+            ON CONFLICT(id) DO UPDATE SET gifts=excluded.gifts,wishlist=excluded.wishlist
+            WHERE ${condition} AND (content.gifts<>excluded.gifts OR content.wishlist<>excluded.wishlist)`)
+            .bind(data.gifts,data.wishlist,body.version),
           ...(data.camera?[
-            env.DB.prepare(`INSERT INTO camera_schedule(id,camera_open_at,album_reveal_at) SELECT 1,?,? WHERE NOT EXISTS(SELECT 1 FROM camera_schedule WHERE id=1) AND ${condition}`).bind(data.camera.openAt,data.camera.revealAt,body.version),
-            env.DB.prepare(`UPDATE camera_schedule SET camera_open_at=?,album_reveal_at=? WHERE id=1 AND ${condition}`).bind(data.camera.openAt,data.camera.revealAt,body.version),
-            env.DB.prepare(`INSERT INTO camera_close(id,camera_close_at) SELECT 1,? WHERE NOT EXISTS(SELECT 1 FROM camera_close WHERE id=1) AND ${condition}`).bind(data.camera.closeAt,body.version),
-            env.DB.prepare(`UPDATE camera_close SET camera_close_at=? WHERE id=1 AND ${condition}`).bind(data.camera.closeAt,body.version)
+            env.DB.prepare(`INSERT INTO camera_schedule(id,camera_open_at,album_reveal_at) SELECT 1,?,?
+              WHERE NOT EXISTS(SELECT 1 FROM camera_schedule WHERE id=1) AND ${condition}`).bind(data.camera.openAt,data.camera.revealAt,body.version),
+            env.DB.prepare(`UPDATE camera_schedule SET camera_open_at=?,album_reveal_at=?
+              WHERE id=1 AND (camera_open_at<>? OR album_reveal_at<>?) AND ${condition}`)
+              .bind(data.camera.openAt,data.camera.revealAt,data.camera.openAt,data.camera.revealAt,body.version),
+            env.DB.prepare(`INSERT INTO camera_close(id,camera_close_at) SELECT 1,?
+              WHERE NOT EXISTS(SELECT 1 FROM camera_close WHERE id=1) AND ${condition}`).bind(data.camera.closeAt,body.version),
+            env.DB.prepare(`UPDATE camera_close SET camera_close_at=?
+              WHERE id=1 AND camera_close_at<>? AND ${condition}`).bind(data.camera.closeAt,data.camera.closeAt,body.version)
           ]:[]),
           env.DB.prepare('INSERT INTO sync_state(id,synced_at,source_version) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET synced_at=excluded.synced_at,source_version=excluded.source_version WHERE excluded.source_version>=sync_state.source_version').bind(Date.now(),body.version)
         ]);
