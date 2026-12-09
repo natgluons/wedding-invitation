@@ -41,7 +41,11 @@ button { cursor: pointer; }
 .red-tassel { top:60%; left:44.7%; width:11%; height:29%; z-index:4; background-image:url('assets/svg/red-tassel.svg'); transition:opacity .35s; }
 .envelope.is-opening .wax-seal { opacity:0; transform:translateY(12px) scale(.72); transition-delay:0ms; }
 .envelope.is-opening .red-string, .envelope.is-opening .red-tassel { opacity:0; transition-delay:70ms; }
-.envelope.is-opening .envelope-flap { transform:rotateX(179deg); transition-delay:180ms; }
+/* WebKit keeps painting the flap's back face once it has flipped: the
+   drop-shadow filter on .envelope flattens the 3D context, so backface
+   culling does not hide it the way it does in Chrome, and the flap covers the
+   letter and the guest's name. Fade it out as it folds instead. */
+.envelope.is-opening .envelope-flap { transform:rotateX(179deg); opacity:0; transition-delay:180ms; }
 .envelope.is-opening .letter-peek { transform:translateY(-34%); transition-delay:640ms; }
 .primary, .secondary { border:0; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; gap:14px; padding:14px 28px; font-size:15px; text-decoration:none; }
 .primary { background:linear-gradient(130deg,#8a343b,#6f1d2c); color:#fff8ed; box-shadow: 0 3px 0 #511923, 0 8px 25px #671f2129; }
