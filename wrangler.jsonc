@@ -12,6 +12,7 @@
   "env": {
     "staging": {
       "name": "wedding-invitation-staging",
+      "workers_dev": true,
       "assets": {
         "directory": "."
       },
