@@ -261,10 +261,19 @@ function mirrorWishesStatements(env,wishes,version) {
       .bind(Date.now(),payload,version,version)
   ];
 }
-// The public feed: hidden rows never leave the database, newest first.
-async function readWishesFeed(env) {
-  const rows=await env.DB.prepare('SELECT name,message,submitted_at FROM wishes WHERE hidden=0 ORDER BY submitted_at DESC').all();
-  return (rows.results||[]).map(row=>({name:row.name,message:row.message,submittedAt:new Date(row.submitted_at).toISOString()}));
+// The public feed: hidden rows never leave the database, newest first. Paged
+// because the guestbook grows all engagement and a phone should not download
+// every message to show ten.
+async function readWishesPage(env,limit,offset) {
+  const total=Number((await env.DB.prepare('SELECT count(*) AS n FROM wishes WHERE hidden=0').first())?.n)||0;
+  const rows=await env.DB.prepare(`SELECT name,message,submitted_at FROM wishes WHERE hidden=0
+    ORDER BY submitted_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
+  const wishes=(rows.results||[]).map(row=>({name:row.name,message:row.message,submittedAt:new Date(row.submitted_at).toISOString()}));
+  return {wishes,total,hasMore:offset+wishes.length<total};
+}
+function wishPageSize(value) {
+  const size=Number(value);
+  return Math.min(Math.max(Number.isFinite(size)&&size>0?Math.floor(size):10,1),50);
 }
 // The guest's own wish, including one the couple hid: a hidden message still
 // belongs to its author, who can edit it but not see it in the public feed.
@@ -678,13 +687,16 @@ export default {
       // Words of Love, once the edge owns it: the feed is public to verified
       // guests and a wish is one upsert keyed by the guest's code hash.
       if(path==='/wishes' && request.method==='GET') {
-        const code=new URL(request.url).searchParams.get('code')||'';
+        const url=new URL(request.url);
+        const code=url.searchParams.get('code')||'';
         if(!/^[a-zA-Z0-9]{8,64}$/.test(code)) return reply({ok:false,error:'Invalid invitation'},400);
         const guest=await guestByCode(env,code);
         if(guest.stale) return reply({ok:false,unavailable:true},503);
         if(guest.invalid) return reply({ok:false,error:'Invalid invitation'},403);
         if((await wishesSource(env))!=='edge') return reply({ok:false,error:'The wishes still live in the sheet'},409);
-        return reply({ok:true,wishes:await readWishesFeed(env),source:'edge'});
+        const limit=wishPageSize(url.searchParams.get('limit'));
+        const offset=Math.max(Math.floor(Number(url.searchParams.get('offset'))||0),0);
+        return reply({ok:true,...await readWishesPage(env,limit,offset),source:'edge'});
       }
       if(path==='/wishes' && request.method==='POST') {
         const body=await request.json().catch(()=>null);
@@ -703,8 +715,10 @@ export default {
           ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,message=excluded.message,updated_at=excluded.updated_at`)
           .bind(guest.hash,guest.name,message,now,now).run();
         const row=await env.DB.prepare('SELECT name,message,submitted_at FROM wishes WHERE code_hash=?').bind(guest.hash).first();
+        // The reply carries the first page so the page can render its feed
+        // without a second request, and the total so it knows to offer more.
         return reply({ok:true,wish:{name:row.name,message:row.message,submittedAt:new Date(row.submitted_at).toISOString()},
-          wishes:await readWishesFeed(env),source:'edge'});
+          ...await readWishesPage(env,wishPageSize(body?.limit),0),source:'edge'});
       }
       // Claims at the edge: one conditional UPDATE instead of a POST to Apps
       // Script plus a forced re-sync, which is what made claiming feel slow.

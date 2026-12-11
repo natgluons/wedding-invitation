@@ -147,6 +147,21 @@ assert.equal(page.body.total,2);
 const next=await json(await call('/wishes/admin?limit=1&offset=1',undefined,{auth:adminShell}));
 assert.notEqual(next.body.items[0].id,page.body.items[0].id,'the second page is a different row');
 
+// The guest feed is paged: ten by default, and the total says what is left.
+const insert=sqlite.prepare('INSERT INTO wishes(code_hash,name,message,submitted_at,updated_at,hidden) VALUES(?,?,?,?,?,0)');
+for(let i=0;i<60;i+=1) {
+  insert.run(String(i).padStart(64,'a'),'Guest '+i,'Message '+i,Date.now()+i,Date.now());
+}
+const feedPage=await json(await call('/wishes?code='+CODE));
+assert.equal(feedPage.body.wishes.length,10,'the guest feed returns one page');
+assert.equal(feedPage.body.total,61,'the total counts every visible wish');
+assert.equal(feedPage.body.hasMore,true);
+const feedNext=await json(await call('/wishes?code='+CODE+'&limit=10&offset=60'));
+assert.equal(feedNext.body.wishes.length,1);
+assert.equal(feedNext.body.hasMore,false);
+assert.ok(!feedNext.body.wishes.some(wish=>wish.message==='A hidden note'),'hidden rows never reach the feed, page two included');
+assert.equal((await json(await call('/wishes?code='+CODE+'&limit=999'))).body.wishes.length,50,'the page size is capped at fifty');
+
 // 6. A sync after the takeover must not overwrite the edge guestbook.
 await call('/sync',{...push(sheetWishes),version:Math.floor(Date.now()/1000)+5},{auth:syncAuth});
 assert.equal(sqlite.prepare('SELECT message FROM wishes WHERE code_hash=?').get(hash).message,'Still private','the sheet no longer writes the guestbook');

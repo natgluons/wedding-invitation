@@ -187,6 +187,7 @@
       "wishes.update": "Save changes",
       "wishes.editHint": "One wish per invitation. You can come back and edit yours anytime.",
       "wishes.empty": "No wishes yet. Be the first to leave one.",
+      "wishes.more": "Show more wishes ({count} left)",
       "footer.title": "Thank You",
       "footer.text": "For being part of this beautiful chapter of our lives.",
       "dynamic.savedStatus": "You responded on {date}. Submit again if you need to update your answer.",
@@ -396,6 +397,7 @@
       "wishes.update": "Simpan perubahan",
       "wishes.editHint": "Satu ucapan untuk setiap undangan. Anda bisa kembali untuk mengubahnya kapan saja.",
       "wishes.empty": "Belum ada ucapan. Anda bisa menjadi yang pertama.",
+      "wishes.more": "Tampilkan ucapan lainnya ({count} tersisa)",
       "footer.title": "Terima Kasih",
       "footer.text": "Terima kasih telah menjadi bagian dari kisah indah kami.",
       "dynamic.savedStatus": "Jawaban Anda tersimpan pada {date}. Kirim ulang formulir jika ingin mengubahnya.",
@@ -968,12 +970,18 @@
   const wishStatus = document.getElementById('wishStatus');
   const wishList = document.getElementById('wishList');
   const wishesEmpty = document.getElementById('wishesEmpty');
+  const wishesMore = document.getElementById('wishesMore');
   const wishSubmit = wishForm.querySelector('button[type=submit]');
   const wishFields = document.getElementById('wishFields');
   const savedWishBox = document.getElementById('savedWish');
   const cancelWish = document.getElementById('cancelWish');
   let ownWish = null;
   let editingWish = false;
+  // The feed is one page at a time: ten wishes, then the button asks for more.
+  const WISHES_PAGE = 10;
+  let wishesAll = [];
+  let wishesTotal = 0;
+  let wishesHasMore = false;
   // 'sheet' until the edge mirror says otherwise: the guestbook moves to D1 in
   // one dashboard click, and the page has to know which side it is talking to.
   let wishesSource = 'sheet';
@@ -1807,22 +1815,42 @@
       item.append(text, meta);
       wishList.append(item);
     }
+    updateWishesMore();
+  }
+
+  // The button says how much is left, and disappears once the feed is whole.
+  function updateWishesMore() {
+    if (!wishesMore) return;
+    const remaining = Math.max(wishesTotal - visibleCount(latestWishes), 0);
+    wishesMore.hidden = !wishesHasMore || remaining <= 0;
+    wishesMore.disabled = false;
+    wishesMore.textContent = format(t('wishes.more'), {count: remaining});
+  }
+
+  // `latestWishes` can hold blank rows (an empty name or message is filtered in
+  // the list), so count what is actually rendered rather than the array length.
+  function visibleCount(wishes) {
+    return wishes.filter(wish => wish && String(wish.message || '').trim() && String(wish.name || '').trim()).length;
   }
 
   // The guestbook feed: the sheet while it owns the wishes, D1 afterwards.
-  async function fetchEdgeWishes() {
+  // Both modes page in the browser; only the edge asks the server for a page.
+  async function fetchEdgeWishes(offset = 0) {
     const base = String(config.cameraEndpoint || '').trim();
-    if (!base) return [];
+    if (!base) return {wishes: [], total: 0, hasMore: false};
     const url = new URL('/wishes', base);
     url.searchParams.set('code', inviteCode);
+    url.searchParams.set('limit', String(WISHES_PAGE));
+    url.searchParams.set('offset', String(offset));
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), 8000);
     try {
       const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
-      if (!response.ok) return [];
+      if (!response.ok) return {wishes: [], total: 0, hasMore: false};
       const data = await response.json();
-      return data && Array.isArray(data.wishes) ? data.wishes : [];
-    } catch { return []; }
+      if (!data || !Array.isArray(data.wishes)) return {wishes: [], total: 0, hasMore: false};
+      return {wishes: data.wishes, total: Number(data.total) || data.wishes.length, hasMore: Boolean(data.hasMore)};
+    } catch { return {wishes: [], total: 0, hasMore: false}; }
     finally { window.clearTimeout(timer); }
   }
 
@@ -1835,7 +1863,7 @@
     try {
       const response = await fetch(new URL('/wishes', base).href, {
         method: 'POST', headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({code: inviteCode, message: wish.message})
+        body: JSON.stringify({code: inviteCode, message: wish.message, limit: WISHES_PAGE})
       });
       if (!response.ok) return {ok: false, reason: response.status === 409 ? 'sheet' : 'network'};
       const result = await response.json();
@@ -1843,25 +1871,53 @@
     } catch { return {ok: false, reason: 'network'}; }
   }
 
-  // Rendering the newest answer only: a load that started before the owner was
-  // known must not overwrite one that started after it.
-  function applyWishes(wishes) {
+  // The server sends the first page with each write, so the feed can be redrawn
+  // without a second request.
+  function applyWishes(page) {
     wishesRequest += 1;
-    renderWishes(wishes);
+    wishesAll = page.wishes.slice();
+    wishesTotal = Number.isFinite(page.total) ? page.total : page.wishes.length;
+    wishesHasMore = Boolean(page.hasMore);
+    renderWishes(wishesAll);
   }
 
   async function loadWishes() {
     const request = ++wishesRequest;
-    let wishes;
     if (wishesSource === 'edge') {
-      wishes = await fetchEdgeWishes();
-    } else if (backendEndpoint()) {
-      wishes = await fetchWishes();
-    } else {
-      wishes = [];
+      const page = await fetchEdgeWishes(0);
+      if (request !== wishesRequest) return;
+      wishesAll = page.wishes;
+      wishesTotal = page.total;
+      wishesHasMore = page.hasMore;
+      renderWishes(wishesAll);
+      return;
     }
+    // Apps Script still answers with the whole feed, so page it here.
+    const all = backendEndpoint() ? await fetchWishes() : [];
     if (request !== wishesRequest) return;
-    renderWishes(wishes);
+    wishesAll = all;
+    wishesTotal = all.length;
+    const first = all.slice(0, WISHES_PAGE);
+    wishesHasMore = all.length > first.length;
+    renderWishes(first);
+  }
+
+  async function showMoreWishes() {
+    if (!wishesHasMore) return;
+    wishesMore.disabled = true;
+    if (wishesSource === 'edge') {
+      const request = ++wishesRequest;
+      const page = await fetchEdgeWishes(wishesAll.length);
+      if (request !== wishesRequest) return;
+      wishesAll = wishesAll.concat(page.wishes);
+      wishesTotal = page.total;
+      wishesHasMore = page.hasMore;
+      renderWishes(wishesAll);
+      return;
+    }
+    const next = wishesAll.slice(latestWishes.length, latestWishes.length + WISHES_PAGE);
+    wishesHasMore = latestWishes.length + next.length < wishesAll.length;
+    renderWishes(latestWishes.concat(next));
   }
 
   function renderOwnWish() {
@@ -1888,6 +1944,8 @@
     document.getElementById('editWish').focus();
   });
 
+  if (wishesMore) wishesMore.addEventListener('click', () => showMoreWishes());
+
   wishForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!wishForm.reportValidity()) return;
@@ -1910,7 +1968,19 @@
       editingWish = false;
       renderOwnWish();
       // A successful response includes the moderated feed; no second request.
-      if (Array.isArray(result.wishes)) applyWishes(result.wishes);
+      if (Array.isArray(result.wishes)) {
+        if (wishesSource === 'edge') {
+          applyWishes({wishes: result.wishes, total: result.total, hasMore: result.hasMore});
+        } else {
+          // Apps Script answers with the whole feed, so page it here.
+          wishesAll = result.wishes;
+          wishesTotal = wishesAll.length;
+          const first = wishesAll.slice(0, WISHES_PAGE);
+          wishesHasMore = wishesAll.length > first.length;
+          wishesRequest += 1;
+          renderWishes(first);
+        }
+      }
       setStatus(wishStatus, t('dynamic.wishSuccess'), 'success');
       return;
     }
