@@ -330,6 +330,26 @@ Claiming is locked to the guest who claimed: other guests see only "Claimed", ne
 Run `node tests/wishlist-edge.mjs` for the mirror, takeover, edge claims, races, dashboard editing and hand-back, and `node tests/guest-whitelist.cjs` for sheet-side visibility, claim locking, revocation and setup.
 
 
+## Words of Love
+
+The guestbook follows the same ownership rule as the wishlist. While the Wishes tab of the spreadsheet owns it, every sync mirrors the tab into D1 `wishes` (hidden rows and guest code hashes included) and the invitation keeps reading and saving through Apps Script, so deploying changes nothing for guests. **Wishes → Take over the guestbook** in the dashboard makes D1 the guestbook; **Hand it back to the sheet** reverses it, and the next sync puts the sheet's rows back over anything added at the edge (a wish written on the site is not copied into the sheet).
+
+Once the edge owns it, a wish is one upsert keyed by the guest's code hash: one wish per invitation, editing keeps the first submission time and keeps a hidden wish hidden, and the public feed never shows a hidden row. The name always comes from the invitation record, not from the request. The dashboard lists every wish — hidden ones marked — paged fifty at a time, with **Hide**, **Show** and **Remove**. The public feed still renders the whole list in one page; only the dashboard pages.
+
+Deploy order:
+
+```sh
+# 1. New tables and the wishes digest.
+npx wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql
+
+# 2. The Worker routes: GET/POST /wishes, GET /wishes/admin, POST /wishes/admin/moderate and /wishes/admin/source.
+npx wrangler deploy --config validation-worker/wrangler.jsonc
+
+# 3. Paste rsvp-backend/Code.gs, run setup() once if you have not, and redeploy the existing web app to a new version.
+```
+
+After the Apps Script deploy, open the dashboard's Wishes tab: it fills from the next sync (the Wishes tab of the sheet), and **Take over** is refused until that copy exists, so there is no way to cut over to an empty guestbook by mistake.
+
 ## Fast Cloudflare invitation validation
 
 The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the existing short links. Apps Script remains responsible for saved responses and writes. Follow `validation-worker/README.md` for the one-time Google-side sync activation. The private configuration file is `rsvp-backend/worker-sync.private.gs` (git-ignored); it is for the Apps Script project, never the website. Before initial sync the site falls back to its existing Apps Script check. Guest edits then sync automatically, with a five-minute backup trigger.

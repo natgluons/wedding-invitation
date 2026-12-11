@@ -71,6 +71,33 @@ CREATE TABLE IF NOT EXISTS wishlist_images (
   height INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL
 );
+-- Words of Love. One wish per invitation, so the code hash is the key: editing
+-- a wish updates the row instead of appending a second one. `hidden` is the
+-- moderation flag the sheet calls Hide, and it survives an edit.
+CREATE TABLE IF NOT EXISTS wishes (
+  code_hash TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  message TEXT NOT NULL,
+  submitted_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  hidden INTEGER NOT NULL DEFAULT 0 CHECK(hidden IN (0,1))
+);
+CREATE INDEX IF NOT EXISTS wishes_feed ON wishes(hidden, submitted_at DESC);
+-- Same ownership rule as the wishlist: 'sheet' mirrors the Wishes tab on every
+-- sync and keeps saving through Apps Script, 'edge' makes this table the
+-- database. A missing row means 'sheet', so an older database keeps working.
+CREATE TABLE IF NOT EXISTS wishes_config (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  source TEXT NOT NULL CHECK(source IN ('sheet','edge'))
+);
+-- Its own digest instead of two more sync_digest columns, because
+-- CREATE TABLE IF NOT EXISTS cannot add columns to a database that already has
+-- the older table.
+CREATE TABLE IF NOT EXISTS wishes_digest (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  wishes TEXT NOT NULL DEFAULT '',
+  mode TEXT NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS camera_state (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),

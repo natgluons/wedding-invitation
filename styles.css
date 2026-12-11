@@ -241,6 +241,9 @@ form { margin:42px auto 0; text-align:left; max-width:340px; }
 .wishes-intro { max-width:330px; margin:0 auto; font-size:13.5px; line-height:1.8; color:#5a443e; }
 .wish-form { margin-top:30px; }
 .wishes-empty { margin:26px auto 0; max-width:320px; font-size:12px; line-height:1.7; font-style:italic; color:#6b524a; }
+/* The feed shows one page at a time; the button asks for the next. */
+.wishes-more { display:block; margin:18px auto 0; }
+#wishesMore[hidden] { display:none !important; }
 .wish-list { list-style:none; margin:26px auto 0; padding:0; max-width:340px; display:grid; gap:12px; text-align:left; }
 .wish-item { padding:16px 18px; border:1px solid #e2d2bd; border-radius:6px; background:#fffdf8; box-shadow:0 6px 18px #51281a08; }
 .wish-text { margin:0 0 9px; font-size:13.5px; line-height:1.75; font-style:italic; color:#4a3733; overflow-wrap:anywhere; }

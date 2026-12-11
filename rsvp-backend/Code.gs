@@ -871,6 +871,22 @@ function wishlistSnapshot_() {
   });
 }
 
+// The guestbook as the edge mirror needs it: every row, hidden ones too, with
+// the invitation code replaced by its hash so the raw code never leaves the
+// spreadsheet. Rows without a usable code, name or message are skipped instead
+// of failing the whole sync.
+function wishesSnapshot_() {
+  const info = wishRows_();
+  const codeColumn = info.headers.indexOf('Guest code');
+  return info.rows.flatMap(row => {
+    const wish = wishFromRow_(row, info.headers);
+    const code = String(row[codeColumn] || '').trim();
+    if (!/^[a-zA-Z0-9]{8,64}$/.test(code) || !wish.name || !wish.message) return [];
+    return [{codeHash: hashCode_(code), name: wish.name.slice(0, 100),
+      message: wish.message.slice(0, 300), submittedAt: wish.submittedAt, hidden: wish.hidden}];
+  });
+}
+
 function syncInvitationWorker(options) {
   return syncSnapshot_(options);
 }
@@ -910,10 +926,14 @@ function syncSnapshot_(syncOptions) {
   // page from the edge. Saved RSVP answers and wishes stay in the sheet.
   const gifts = readGifts_();
   const wishlist = wishlistSnapshot_();
+  // The guestbook travels with the same push. While the sheet still owns it the
+  // Worker only mirrors these rows; after the dashboard takes it over they are
+  // ignored and D1 is the guestbook.
+  const wishes = wishesSnapshot_();
   const camera = cameraScheduleSnapshot_();
   const response = UrlFetchApp.fetch(url + '/sync', {
     method:'post', contentType:'application/json', headers:{Authorization:'Bearer ' + secret},
-    payload:JSON.stringify({version,guests,gifts,wishlist,...(camera ? {camera} : {})}), muteHttpExceptions:true
+    payload:JSON.stringify({version,guests,gifts,wishlist,wishes,...(camera ? {camera} : {})}), muteHttpExceptions:true
   });
   const status = response.getResponseCode();
   if (status === 409) return 'A newer guest-list sync is already active.';
