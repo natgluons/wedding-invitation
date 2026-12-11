@@ -5,5 +5,18 @@
   "assets": {
     "directory": "."
   },
-  "previews": {}
+  "previews": {},
+  // Staging serves the same files on staging-wedding-natasha.richardputra.com.
+  // config.js points that host at the staging Worker, database and bucket.
+  // Deploy with `npx wrangler deploy --env staging`.
+  "env": {
+    "staging": {
+      "name": "wedding-invitation-staging",
+      "workers_dev": true,
+      "assets": {
+        "directory": "."
+      },
+      "routes": [{ "pattern": "staging-wedding-natasha.richardputra.com", "custom_domain": true }]
+    }
+  }
 }

@@ -16,5 +16,27 @@
     // Public Apps Script Web App URL, also present in config.js. Used only to
     // forward read-only queries; writes still go straight to Apps Script.
     "RSVP_ENDPOINT": "https://script.google.com/macros/s/AKfycbyqwO8aTk6kJJXZQpbFDJoFfIY3adJMOUPVsQq0yl-_Uy2cCsk0hhW-sT_vFX8uugL9/exec"
+  },
+  // A separate Worker, database and bucket so previews cannot touch the real
+  // guests, photos, wishes or claims. Deploy with
+  // `npx wrangler deploy --config validation-worker/wrangler.jsonc --env staging`.
+  // No SYNC_SECRET here: staging has no sheet sync, and nothing writes back.
+  "env": {
+    "staging": {
+      "name": "wedding-invitation-validation-staging",
+      "d1_databases": [{
+        "binding": "DB",
+        "database_name": "wedding-invitation-validation-staging",
+        "database_id": "f437f891-e129-4d0b-a852-f75ca308ad62"
+      }],
+      "r2_buckets": [{"binding":"PHOTOS","bucket_name":"wedding-invitation-photos-staging"}],
+      "vars": {
+        // Staging never syncs from the sheet, so its copy would always look
+        // stale. A hundred years keeps the seeded mirror readable.
+        "MAX_SYNC_AGE_SECONDS": "3153600000",
+        // Read-only lookups keep the preview personalised; /rsvp refuses writes.
+        "RSVP_ENDPOINT": "https://script.google.com/macros/s/AKfycbyqwO8aTk6kJJXZQpbFDJoFfIY3adJMOUPVsQq0yl-_Uy2cCsk0hhW-sT_vFX8uugL9/exec"
+      }
+    }
   }
 }

@@ -373,3 +373,28 @@ npx wrangler deploy --config validation-worker/wrangler.jsonc
 Those two steps are the whole migration. The next scheduled sync (or a manual `syncInvitationWorker()`) fills the local wishlist copy, and **Take over the wishlist** in the dashboard finishes the cutover. Nothing has to be typed by hand, and until that click the sheet is still in charge.
 
 The site deploy after that publishes the dashboard at `/album-admin`.
+
+## Staging
+
+**<https://staging-wedding-natasha.richardputra.com>** is the preview copy. It serves the same files, but keeps its own Worker, D1 database (`wedding-invitation-validation-staging`) and R2 bucket (`wedding-invitation-photos-staging`), so photos, claims and wishlist edits made there never reach the real album or guest list. `config.js` picks the staging endpoints from the hostname, so nothing has to be edited to switch; the dashboard is at `/album-admin` on the same host with the same sign-in.
+
+The one shared piece is the Apps Script lookup. On staging `rsvpEndpoint` points at the staging Worker's `/rsvp`, which forwards read-only GET queries and refuses writes: a guest lookup shows the real person and their saved answer, while an RSVP or wish submitted on staging is not saved. A bar across the bottom of every staging page says so, and the pages carry `noindex`.
+
+Use the test code `HDUQCDH404` (guest `testing`), or a real guest link with the `staging-` host swapped in.
+
+Deploy both halves after a change:
+
+```sh
+npx wrangler deploy --config validation-worker/wrangler.jsonc --env staging
+npx wrangler deploy --env staging
+```
+
+Refresh staging's copy of the guest list, wishlist and gift pictures from production:
+
+```sh
+tools/staging-seed.sh
+```
+
+The script empties the copied tables on staging first (it refuses to run against a database name without `-staging`), resets every guest's photo allowance, points the wishlist at D1, and moves the camera window to "open now, closes in thirty days" so uploads can be tried. Photos uploaded on staging are left alone. A schema change still needs `npx wrangler d1 execute wedding-invitation-validation-staging --remote --file validation-worker/schema.sql`.
+
+The staging Worker has no `SYNC_SECRET`, so Apps Script cannot push to it, and its `MAX_SYNC_AGE_SECONDS` is large so the seeded mirror never looks stale.
