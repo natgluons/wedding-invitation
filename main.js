@@ -974,6 +974,13 @@
   const cancelWish = document.getElementById('cancelWish');
   let ownWish = null;
   let editingWish = false;
+  // 'sheet' until the edge mirror says otherwise: the guestbook moves to D1 in
+  // one dashboard click, and the page has to know which side it is talking to.
+  let wishesSource = 'sheet';
+  // The feed is fetched once at startup and again when the mirror reveals the
+  // edge owns it. Without this counter the slower sheet answer could land last
+  // and overwrite the edge feed.
+  let wishesRequest = 0;
 
   const clampSeats = (value) => Math.min(MAX_SEATS, Math.max(1, value));
   const backendEndpoint = () => (config.rsvpEndpoint || '').trim();
@@ -1502,6 +1509,13 @@
         giftData = Array.isArray(mirror.gifts) ? mirror.gifts : null;
         renderGifts();
         renderGuestCopy();
+        // Once the edge owns the guestbook, its own wish and feed come from D1
+        // and the sheet's stale copy must not be rendered over them.
+        wishesSource = mirror.wishesSource === 'edge' ? 'edge' : 'sheet';
+        if (wishesSource === 'edge') {
+          if (mirror.wish !== undefined) { ownWish = mirror.wish || null; renderOwnWish(); }
+          loadWishes();
+        }
         finishOpening();
       }
       const result = await backendQuery({action: 'guest', code: inviteCode});
@@ -1528,7 +1542,8 @@
       wishNameInput.value = verifiedGuest.name;
       giftData = Array.isArray(result.gifts) ? result.gifts : null;
       renderGifts();
-      ownWish = result.wish || null;
+      // After a takeover the sheet's copy is history: D1 holds the live wish.
+      if (wishesSource !== 'edge') ownWish = result.wish || null;
       editingWish = false;
       renderOwnWish();
       guestCountSelect.replaceChildren(guestCountSelect.options[0]);
@@ -1794,12 +1809,59 @@
     }
   }
 
+  // The guestbook feed: the sheet while it owns the wishes, D1 afterwards.
+  async function fetchEdgeWishes() {
+    const base = String(config.cameraEndpoint || '').trim();
+    if (!base) return [];
+    const url = new URL('/wishes', base);
+    url.searchParams.set('code', inviteCode);
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
+      if (!response.ok) return [];
+      const data = await response.json();
+      return data && Array.isArray(data.wishes) ? data.wishes : [];
+    } catch { return []; }
+    finally { window.clearTimeout(timer); }
+  }
+
+  // After the takeover a wish is one JSON POST to the Worker. Before it, the
+  // sheet still owns the guestbook and postToBackend keeps the old path.
+  async function postWish(wish) {
+    if (wishesSource !== 'edge') return postToBackend(wish);
+    const base = String(config.cameraEndpoint || '').trim();
+    if (!base) return {ok: false, reason: 'unconfigured'};
+    try {
+      const response = await fetch(new URL('/wishes', base).href, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({code: inviteCode, message: wish.message})
+      });
+      if (!response.ok) return {ok: false, reason: response.status === 409 ? 'sheet' : 'network'};
+      const result = await response.json();
+      return result && typeof result.ok === 'boolean' ? result : {ok: false, reason: 'network'};
+    } catch { return {ok: false, reason: 'network'}; }
+  }
+
+  // Rendering the newest answer only: a load that started before the owner was
+  // known must not overwrite one that started after it.
+  function applyWishes(wishes) {
+    wishesRequest += 1;
+    renderWishes(wishes);
+  }
+
   async function loadWishes() {
-    if (backendEndpoint()) {
-      renderWishes(await fetchWishes());
+    const request = ++wishesRequest;
+    let wishes;
+    if (wishesSource === 'edge') {
+      wishes = await fetchEdgeWishes();
+    } else if (backendEndpoint()) {
+      wishes = await fetchWishes();
     } else {
-      renderWishes([]);
+      wishes = [];
     }
+    if (request !== wishesRequest) return;
+    renderWishes(wishes);
   }
 
   function renderOwnWish() {
@@ -1841,14 +1903,14 @@
     wishFields.inert = true;
     wishSubmit.disabled = true;
     setStatus(wishStatus, t('dynamic.sendingWish'), 'pending');
-    const result = await postToBackend(wish);
+    const result = await postWish(wish);
     wishFields.inert = false;
     if (result.ok) {
       ownWish = result.wish || {...wish, submittedAt: new Date().toISOString()};
       editingWish = false;
       renderOwnWish();
       // A successful response includes the moderated feed; no second request.
-      if (Array.isArray(result.wishes)) renderWishes(result.wishes);
+      if (Array.isArray(result.wishes)) applyWishes(result.wishes);
       setStatus(wishStatus, t('dynamic.wishSuccess'), 'success');
       return;
     }
