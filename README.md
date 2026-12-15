@@ -331,6 +331,26 @@ Claiming is locked to the guest who claimed: other guests see only "Claimed", ne
 Run `node tests/wishlist-edge.mjs` for the mirror, takeover, edge claims, races, dashboard editing and hand-back, and `node tests/guest-whitelist.cjs` for sheet-side visibility, claim locking, revocation and setup.
 
 
+## Words of Love
+
+The guestbook follows the same ownership rule as the wishlist. While the Wishes tab of the spreadsheet owns it, every sync mirrors the tab into D1 `wishes` (hidden rows and guest code hashes included) and the invitation keeps reading and saving through Apps Script, so deploying changes nothing for guests. **Wishes → Take over the guestbook** in the dashboard makes D1 the guestbook; **Hand it back to the sheet** reverses it, and the next sync puts the sheet's rows back over anything added at the edge (a wish written on the site is not copied into the sheet).
+
+Once the edge owns it, a wish is one upsert keyed by the guest's code hash: one wish per invitation, editing keeps the first submission time and keeps a hidden wish hidden, and the public feed never shows a hidden row. The name always comes from the invitation record, not from the request. The dashboard lists every wish — hidden ones marked — paged fifty at a time, with **Hide**, **Show** and **Remove**. The public feed still renders the whole list in one page; only the dashboard pages.
+
+Deploy order:
+
+```sh
+# 1. New tables and the wishes digest.
+npx wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql
+
+# 2. The Worker routes: GET/POST /wishes, GET /wishes/admin, POST /wishes/admin/moderate and /wishes/admin/source.
+npx wrangler deploy --config validation-worker/wrangler.jsonc
+
+# 3. Paste rsvp-backend/Code.gs, run setup() once if you have not, and redeploy the existing web app to a new version.
+```
+
+After the Apps Script deploy, open the dashboard's Wishes tab: it fills from the next sync (the Wishes tab of the sheet), and **Take over** is refused until that copy exists, so there is no way to cut over to an empty guestbook by mistake.
+
 ## Fast Cloudflare invitation validation
 
 The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the existing short links. Apps Script remains responsible for saved responses and writes. Follow `validation-worker/README.md` for the one-time Google-side sync activation. The private configuration file is `rsvp-backend/worker-sync.private.gs` (git-ignored); it is for the Apps Script project, never the website. Before initial sync the site falls back to its existing Apps Script check. Guest edits then sync automatically, with a five-minute backup trigger.
@@ -374,3 +394,28 @@ npx wrangler deploy --config validation-worker/wrangler.jsonc
 Those two steps are the whole migration. The next scheduled sync (or a manual `syncInvitationWorker()`) fills the local wishlist copy, and **Take over the wishlist** in the dashboard finishes the cutover. Nothing has to be typed by hand, and until that click the sheet is still in charge.
 
 The site deploy after that publishes the dashboard at `/album-admin`.
+
+## Staging
+
+**<https://staging-wedding-natasha.richardputra.com>** is the preview copy. It serves the same files, but keeps its own Worker, D1 database (`wedding-invitation-validation-staging`) and R2 bucket (`wedding-invitation-photos-staging`), so photos, claims and wishlist edits made there never reach the real album or guest list. `config.js` picks the staging endpoints from the hostname, so nothing has to be edited to switch; the dashboard is at `/album-admin` on the same host with the same sign-in.
+
+The one shared piece is the Apps Script lookup. On staging `rsvpEndpoint` points at the staging Worker's `/rsvp`, which forwards read-only GET queries and refuses writes: a guest lookup shows the real person and their saved answer, while an RSVP or wish submitted on staging is not saved. A bar across the bottom of every staging page says so, and the pages carry `noindex`.
+
+Use the test code `HDUQCDH404` (guest `testing`), or a real guest link with the `staging-` host swapped in.
+
+Deploy both halves after a change:
+
+```sh
+npx wrangler deploy --config validation-worker/wrangler.jsonc --env staging
+npx wrangler deploy --env staging
+```
+
+Refresh staging's copy of the guest list, wishlist and gift pictures from production:
+
+```sh
+tools/staging-seed.sh
+```
+
+The script empties the copied tables on staging first (it refuses to run against a database name without `-staging`), resets every guest's photo allowance, points the wishlist at D1, and moves the camera window to "open now, closes in thirty days" so uploads can be tried. Photos uploaded on staging are left alone. A schema change still needs `npx wrangler d1 execute wedding-invitation-validation-staging --remote --file validation-worker/schema.sql`.
+
+The staging Worker has no `SYNC_SECRET`, so Apps Script cannot push to it, and its `MAX_SYNC_AGE_SECONDS` is large so the seeded mirror never looks stale.

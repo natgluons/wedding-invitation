@@ -69,8 +69,8 @@
       "details.calendarTitle": "Richard & Natasha -  {event}",
       "dress.intro": "A NOTE ON ATTIRE",
       "dress.title": "Dress Code",
-      "dress.theme": "Kindly avoid blue and white",
-      "dress.body": "We invite you to celebrate with us in any colour of your choice, except blue and white. Kindly leave blue and white to our family, bridesmaids, and best man.",
+      "dress.theme": "Kindly avoid all-blue and all-white outfits.",
+      "dress.body": "We invite you to celebrate with us in any colour of your choice. All-white attire is reserved for the bride, while all-blue attire is reserved for our family, bridesmaids, and best man. White and blue are welcome as accents or when paired with other colours, as long as neither is the dominant colour of your outfit.",
       "countdown.aria": "Countdown to the wedding",
       "countdown.intro": "COUNTING DOWN TO FOREVER",
       "countdown.title": "We can’t wait",
@@ -291,8 +291,8 @@
       "details.calendarTitle": "Richard & Natasha -  {event}",
       "dress.intro": "CATATAN TENTANG PAKAIAN",
       "dress.title": "Kode Berpakaian",
-      "dress.theme": "Mohon hindari biru dan putih",
-      "dress.body": "Kami mengundang Anda untuk merayakan hari istimewa kami dengan warna pilihan Anda, kecuali biru dan putih. Mohon sisakan warna biru dan putih untuk keluarga, pengiring pengantin, dan best man kami.",
+      "dress.theme": "Mohon hindari busana yang seluruhnya biru atau putih.",
+      "dress.body": "Kami mengundang Anda untuk merayakan hari istimewa kami dengan warna pilihan apa pun. Busana seluruhnya putih diperuntukkan bagi pengantin wanita, sementara busana seluruhnya biru diperuntukkan bagi keluarga kami, pengiring pengantin, dan best man. Warna putih dan biru tetap boleh digunakan sebagai aksen atau dipadukan dengan warna lain, selama bukan warna dominan pada busana Anda.",
       "countdown.aria": "Hitung mundur menuju pernikahan",
       "countdown.intro": "MENGHITUNG HARI MENUJU SELAMANYA",
       "countdown.title": "Kami sangat menantikan hari bahagia ini",
@@ -1008,6 +1008,18 @@
   const cancelWish = document.getElementById('cancelWish');
   let ownWish = null;
   let editingWish = false;
+  // The feed is one page at a time: ten wishes, then the button asks for more.
+  const WISHES_PAGE = 10;
+  let wishesAll = [];
+  let wishesTotal = 0;
+  let wishesHasMore = false;
+  // 'sheet' until the edge mirror says otherwise: the guestbook moves to D1 in
+  // one dashboard click, and the page has to know which side it is talking to.
+  let wishesSource = 'sheet';
+  // The feed is fetched once at startup and again when the mirror reveals the
+  // edge owns it. Without this counter the slower sheet answer could land last
+  // and overwrite the edge feed.
+  let wishesRequest = 0;
 
   const clampSeats = (value) => Math.min(MAX_SEATS, Math.max(1, value));
   const backendEndpoint = () => (config.rsvpEndpoint || '').trim();
@@ -1536,6 +1548,13 @@
         giftData = Array.isArray(mirror.gifts) ? mirror.gifts : null;
         renderGifts();
         renderGuestCopy();
+        // Once the edge owns the guestbook, its own wish and feed come from D1
+        // and the sheet's stale copy must not be rendered over them.
+        wishesSource = mirror.wishesSource === 'edge' ? 'edge' : 'sheet';
+        if (wishesSource === 'edge') {
+          if (mirror.wish !== undefined) { ownWish = mirror.wish || null; renderOwnWish(); }
+          loadWishes();
+        }
         finishOpening();
       }
       const result = await backendQuery({action: 'guest', code: inviteCode});
@@ -1562,7 +1581,8 @@
       wishNameInput.value = verifiedGuest.name;
       giftData = Array.isArray(result.gifts) ? result.gifts : null;
       renderGifts();
-      ownWish = result.wish || null;
+      // After a takeover the sheet's copy is history: D1 holds the live wish.
+      if (wishesSource !== 'edge') ownWish = result.wish || null;
       editingWish = false;
       renderOwnWish();
       guestCountSelect.replaceChildren(guestCountSelect.options[0]);
@@ -1858,6 +1878,52 @@
     }
   }
 
+  // The guestbook feed: the sheet while it owns the wishes, D1 afterwards.
+  // Only the edge asks the server for a page. The feed we get is shuffled once
+  // and then paged in the browser, so the order stays put as guests navigate.
+  async function fetchEdgeWishes(offset = 0) {
+    const base = String(config.cameraEndpoint || '').trim();
+    if (!base) return {wishes: [], total: 0, hasMore: false};
+    const url = new URL('/wishes', base);
+    url.searchParams.set('code', inviteCode);
+    url.searchParams.set('limit', String(WISHES_PAGE));
+    url.searchParams.set('offset', String(offset));
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 8000);
+    try {
+      const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
+      if (!response.ok) return {wishes: [], total: 0, hasMore: false};
+      const data = await response.json();
+      if (!data || !Array.isArray(data.wishes)) return {wishes: [], total: 0, hasMore: false};
+      return {wishes: data.wishes, total: Number(data.total) || data.wishes.length, hasMore: Boolean(data.hasMore)};
+    } catch { return {wishes: [], total: 0, hasMore: false}; }
+    finally { window.clearTimeout(timer); }
+  }
+
+  // After the takeover a wish is one JSON POST to the Worker. Before it, the
+  // sheet still owns the guestbook and postToBackend keeps the old path.
+  async function postWish(wish) {
+    if (wishesSource !== 'edge') return postToBackend(wish);
+    const base = String(config.cameraEndpoint || '').trim();
+    if (!base) return {ok: false, reason: 'unconfigured'};
+    try {
+      const response = await fetch(new URL('/wishes', base).href, {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({code: inviteCode, message: wish.message, limit: WISHES_PAGE})
+      });
+      if (!response.ok) return {ok: false, reason: response.status === 409 ? 'sheet' : 'network'};
+      const result = await response.json();
+      return result && typeof result.ok === 'boolean' ? result : {ok: false, reason: 'network'};
+    } catch { return {ok: false, reason: 'network'}; }
+  }
+
+  // A successful write carries the moderated feed, so redraw it without a
+  // second request.
+  function applyWishes(page) {
+    wishesRequest += 1;
+    renderWishes(Array.isArray(page.wishes) ? page.wishes : []);
+  }
+
   function changeWishPage(step) {
     const pages = Math.max(1, Math.ceil(latestWishes.length / WISHES_PER_PAGE));
     const next = wishPage + step;
@@ -1870,11 +1936,17 @@
   wishNext?.addEventListener('click', () => changeWishPage(1));
 
   async function loadWishes() {
-    if (backendEndpoint()) {
-      renderWishes(await fetchWishes());
-    } else {
-      renderWishes([]);
+    const request = ++wishesRequest;
+    if (wishesSource === 'edge') {
+      const page = await fetchEdgeWishes(0);
+      if (request !== wishesRequest) return;
+      renderWishes(page.wishes);
+      return;
     }
+    // Apps Script answers with the whole feed, so shuffle and page it here.
+    const all = backendEndpoint() ? await fetchWishes() : [];
+    if (request !== wishesRequest) return;
+    renderWishes(all);
   }
 
   function renderOwnWish() {
@@ -1916,14 +1988,16 @@
     wishFields.inert = true;
     wishSubmit.disabled = true;
     setStatus(wishStatus, t('dynamic.sendingWish'), 'pending');
-    const result = await postToBackend(wish);
+    const result = await postWish(wish);
     wishFields.inert = false;
     if (result.ok) {
       ownWish = result.wish || {...wish, submittedAt: new Date().toISOString()};
       editingWish = false;
       renderOwnWish();
       // A successful response includes the moderated feed; no second request.
-      if (Array.isArray(result.wishes)) renderWishes(result.wishes);
+      if (Array.isArray(result.wishes)) {
+        applyWishes({wishes: result.wishes, total: result.total, hasMore: result.hasMore});
+      }
       setStatus(wishStatus, t('dynamic.wishSuccess'), 'success');
       return;
     }

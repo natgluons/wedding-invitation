@@ -57,6 +57,7 @@ function build() {
     validationSnapshot_ = () => [{codeHash: 'a'.repeat(64), name: 'Guest', maxGuests: 2, revoked: false}];
     readGifts_ = () => [{id: 'bca', method: 'bca'}];
     wishlistSnapshot_ = () => [{id: 'kettle', name: 'Kettle', claimed: false, claimedByHash: ''}];
+    wishesSnapshot_ = () => [{codeHash: 'b'.repeat(64), name: 'Guest', message: 'Congratulations', submittedAt: '2026-12-01T00:00:00.000Z', hidden: false}];
     cameraScheduleSnapshot_ = () => ({openAt: '2027-01-17T11:30:00.000Z', revealAt: '2027-01-17T12:00:00.000Z'});
   `, context);
   const run = expression => vm.runInContext(expression, context);

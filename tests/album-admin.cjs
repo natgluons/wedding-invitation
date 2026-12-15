@@ -22,8 +22,7 @@ assert.doesNotMatch(page, /data-action="approve"|Approve|awaiting approval/);
 
 // Wishlist controls: takeover, hand-back, an edit form and per-gift actions.
 assert.match(page, /id="takeOverButton"/);
-assert.match(page, /id="handBackButton"/);
-assert.match(page, /id="wishlistForm"/);
+assert.match(page, /id="handBackButton"/);assert.match(page, /id="wishlistForm"/);
 assert.match(page, /id="giftName"/);
 assert.match(page, /id="giftPrice"/);
 assert.match(page, /id="giftLink"/);
@@ -103,4 +102,18 @@ assert.match(worker, /'Cache-Control':'public, max-age=31536000, immutable'/, 't
 assert.match(worker, /isPrivateHost/, 'a pasted link cannot probe the local network');
 assert.match(worker, /fetchWishlistImage/, 'one download path enforces the size and type limits');
 assert.match(worker, /storeWishlistImage/, 'one store path keeps the row and the bucket in step');
-console.log('Dashboard checks passed: photo and wishlist tabs, wishlist form and actions, gift picture copies, sheet-owner guard, and schema safety.');
+
+// Words of Love is its own tab: the full guestbook, moderation, paging and a
+// separate takeover, because the sheet can own the wishes and not the gifts.
+assert.match(page, /id="wishesTab"[^>]*aria-controls="wishesPanel"/);
+assert.match(page, /id="wishesPanel"/);
+assert.match(page, /id="wishFeed"/);
+assert.match(page, /id="wishesSourceNote"/);
+assert.match(page, /id="takeOverWishesButton"/);
+assert.match(page, /id="handBackWishesButton"/);
+assert.match(page, /id="wishesMore"/);
+assert.match(worker, /path==='\/wishes' && request\.method==='GET'/, 'the guest feed has an edge route');
+assert.match(worker, /path==='\/wishes' && request\.method==='POST'/, 'a wish is written at the edge');
+assert.match(worker, /path==='\/wishes\/admin'/);
+assert.match(worker, /mirrorWishesStatements/, 'the sheet guestbook is mirrored while it owns it');
+console.log('Dashboard checks passed: photo, wishlist and wishes tabs, wishlist form and actions, gift picture copies, guestbook moderation, sheet-owner guards, and schema safety.');

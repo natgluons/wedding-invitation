@@ -229,6 +229,70 @@ async function changeWishlistClaim(env,hash,id,release,claimId) {
   if(!result.meta?.changes) return {ok:false,reason:'other'};
   return {ok:true,id:item.id,name:item.name,claimed:true};
 }
+// ---- Wishes --------------------------------------------------------------
+// Words of Love follows the wishlist: while `wishes_config.source` is 'sheet'
+// the Wishes tab is mirrored here on every sync and the page keeps saving
+// through Apps Script, so deploying changes nothing for guests. Taking it over
+// is one dashboard click, after which this table is the guestbook.
+async function wishesSource(env) {
+  try {
+    const row=await env.DB.prepare('SELECT source FROM wishes_config WHERE id=1').first();
+    return row?.source==='edge'?'edge':'sheet';
+  } catch { return 'sheet'; }
+}
+// One wish per invitation: the code hash is the primary key, so an edit updates
+// the row. `hidden` is the sheet's Hide column and survives an edit.
+function mirrorWishesStatements(env,wishes,version) {
+  const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
+  const payload=JSON.stringify(wishes);
+  return [
+    env.DB.prepare(`DELETE FROM wishes WHERE ${condition}
+      AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(version,payload),
+    // Only rows that differ are written, so an unchanged guestbook costs no
+    // writes beyond the liveness row.
+    env.DB.prepare(`INSERT INTO wishes(code_hash,name,message,submitted_at,updated_at,hidden)
+      SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.message'),
+        json_extract(value,'$.submittedAt'),?,json_extract(value,'$.hidden')
+      FROM json_each(?) WHERE ${condition}
+      ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,message=excluded.message,
+        submitted_at=excluded.submitted_at,updated_at=excluded.updated_at,hidden=excluded.hidden
+      WHERE ${condition} AND (wishes.name<>excluded.name OR wishes.message<>excluded.message
+        OR wishes.submitted_at<>excluded.submitted_at OR wishes.hidden<>excluded.hidden)`)
+      .bind(Date.now(),payload,version,version)
+  ];
+}
+// The public feed: hidden rows never leave the database, newest first. Paged
+// because the guestbook grows all engagement and a phone should not download
+// every message to show ten.
+async function readWishesPage(env,limit,offset) {
+  const total=Number((await env.DB.prepare('SELECT count(*) AS n FROM wishes WHERE hidden=0').first())?.n)||0;
+  const rows=await env.DB.prepare(`SELECT name,message,submitted_at FROM wishes WHERE hidden=0
+    ORDER BY submitted_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
+  const wishes=(rows.results||[]).map(row=>({name:row.name,message:row.message,submittedAt:new Date(row.submitted_at).toISOString()}));
+  return {wishes,total,hasMore:offset+wishes.length<total};
+}
+function wishPageSize(value) {
+  const size=Number(value);
+  return Math.min(Math.max(Number.isFinite(size)&&size>0?Math.floor(size):10,1),50);
+}
+// The guest's own wish, including one the couple hid: a hidden message still
+// belongs to its author, who can edit it but not see it in the public feed.
+async function readOwnWish(env,hash) {
+  const row=await env.DB.prepare('SELECT name,message,submitted_at FROM wishes WHERE code_hash=?').bind(hash).first();
+  return row?{name:row.name,message:row.message,submittedAt:new Date(row.submitted_at).toISOString()}:null;
+}
+// Both guest wish routes need the same check: the code is real, not revoked and
+// the mirror is fresh. The name comes from D1, never from the request body.
+async function guestByCode(env,code) {
+  const hash=await sha256(code);
+  const row=await env.DB.prepare('SELECT s.synced_at,g.name,g.revoked FROM sync_state s LEFT JOIN guests g ON g.code_hash=? WHERE s.id=1').bind(hash).first();
+  if(!row||Date.now()-row.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000) return {stale:true};
+  if(!row.name||row.revoked) return {invalid:true};
+  return {hash,name:row.name};
+}
+function safeWishMessage(value) {
+  return String(value??'').trim().slice(0,300);
+}
 export async function sha256(value) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))), b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -236,6 +300,7 @@ export function validateSnapshot(body) {
   if (!body || !Array.isArray(body.guests) || body.guests.length>10000 || !Number.isSafeInteger(body.version)) throw Error('Invalid snapshot');
   if (!Array.isArray(body.gifts) || !Array.isArray(body.wishlist)) throw Error('Invalid content');
   if (body.gifts.length>200 || body.wishlist.length>1000) throw Error('Invalid content');
+  if (body.wishes!==undefined&&(!Array.isArray(body.wishes)||body.wishes.length>5000)) throw Error('Invalid wishes');
   const seen=new Set();
   return {
     guests: body.guests.map(row=>{
@@ -252,6 +317,10 @@ export function validateSnapshot(body) {
     // so taking the list over needs no manual import. An item the sheet
     // mangled is skipped instead of failing the whole snapshot.
     wishlistItems: sanitizeWishlist(body.wishlist),
+    // `null` means the spreadsheet predates this part and sent nothing, so the
+    // sync must not read that as "the couple deleted every wish".
+    wishesSent: Array.isArray(body.wishes),
+    wishes: Array.isArray(body.wishes) ? sanitizeWishes(body.wishes) : null,
     camera: parseSchedule(body.camera)
   };
 }
@@ -273,6 +342,23 @@ function sanitizeWishlist(items) {
       hidden:item.hidden===true?1:0,
       sort:index,
       claimedByHash:item.claimed===false?'':claimedByHash}];
+  });
+}
+// Wishes arrive from the private sheet with the guest code already hashed, so
+// no raw invitation code ever leaves the spreadsheet. A row without a usable
+// hash, name or message is skipped rather than failing the whole snapshot.
+function sanitizeWishes(rows) {
+  return rows.flatMap(row=>{
+    if(!row||typeof row!=='object') return [];
+    const codeHash=String(row.codeHash||'');
+    if(!/^[a-f0-9]{64}$/.test(codeHash)) return [];
+    const name=String(row.name||'').trim().slice(0,100);
+    const message=String(row.message||'').trim().slice(0,300);
+    if(!name||!message) return [];
+    const submitted=Date.parse(row.submittedAt);
+    return [{codeHash,name,message,
+      submittedAt:Number.isFinite(submitted)?submitted:Date.now(),
+      hidden:row.hidden===true?1:0}];
   });
 }
 async function authorized(request,secret) {
@@ -441,6 +527,17 @@ export default {
         let digest=null,digestReady=true;
         try {digest=await env.DB.prepare('SELECT guests,content,camera,mode FROM sync_digest WHERE id=1').first();}
         catch {digestReady=false;}
+        // Wishes have their own digest table and owner. The digest table and the
+        // wishes tables arrive together, so a missing digest also means "this
+        // database predates the guestbook" and the mirror is skipped entirely.
+        const wishesOwner=await wishesSource(env);
+        const wishesPayload=data.wishesSent?JSON.stringify(data.wishes):'';
+        const wishesDigestHash=data.wishesSent?await sha256(wishesPayload):'';
+        let wishDigest=null,wishDigestReady=data.wishesSent;
+        if(data.wishesSent) {
+          try {wishDigest=await env.DB.prepare('SELECT wishes,mode FROM wishes_digest WHERE id=1').first();}
+          catch {wishDigestReady=false;}
+        }
         const sameGuests=digestReady&&Boolean(digest)&&digest.guests===guestsDigest;
         const sameContent=digestReady&&Boolean(digest)&&digest.content===contentDigest;
         const sameCamera=digestReady&&Boolean(digest)&&digest.camera===cameraDigest;
@@ -492,12 +589,24 @@ export default {
               applyCamera?cameraDigest:(digest?.camera||''),
               source));
         }
+        // The guestbook mirrors only while the sheet owns it, and only when the
+        // Wishes tab changed or the owner just changed hands. A spreadsheet that
+        // predates this part sends no `wishes`, which must never read as "the
+        // couple deleted every wish".
+        const sameWishes=wishDigestReady&&Boolean(wishDigest)&&wishDigest.wishes===wishesDigestHash;
+        const mirrorWishes=wishDigestReady&&data.wishesSent&&wishesOwner==='sheet'
+          &&(!sameWishes||(wishDigest?.mode||'')!==wishesOwner);
+        if(mirrorWishes) statements.push(...mirrorWishesStatements(env,data.wishes,body.version));
+        if(wishDigestReady&&data.wishesSent&&(mirrorWishes||!wishDigest||(wishDigest?.mode||'')!==wishesOwner)) {
+          statements.push(env.DB.prepare(`INSERT INTO wishes_digest(id,wishes,mode) VALUES(1,?,?)
+            ON CONFLICT(id) DO UPDATE SET wishes=excluded.wishes,mode=excluded.mode`).bind(wishesDigestHash,wishesOwner));
+        }
         statements.push(env.DB.prepare('INSERT INTO sync_state(id,synced_at,source_version) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET synced_at=excluded.synced_at,source_version=excluded.source_version WHERE excluded.source_version>=sync_state.source_version').bind(Date.now(),body.version));
         await env.DB.batch(statements);
         // Only a push that actually applied something logs, so `wrangler tail`
         // shows the real changes and not one line every five minutes.
-        if(applyGuests||applyContent||applyCamera) {
-          console.log(JSON.stringify({sync:{version:body.version,count:rows.length,guests:applyGuests,content:applyContent,camera:applyCamera,wishlist:source,statements:statements.length}}));
+        if(applyGuests||applyContent||applyCamera||mirrorWishes) {
+          console.log(JSON.stringify({sync:{version:body.version,count:rows.length,guests:applyGuests,content:applyContent,camera:applyCamera,wishlist:source,wishes:wishesOwner,statements:statements.length}}));
         }
         // While the sheet owns the wishlist, every sync refreshes the copy here.
         // Claims still go to Apps Script, so this stays a mirror; the copy is
@@ -513,7 +622,7 @@ export default {
         // Pictures only orphan when a gift row actually went away; scanning for
         // them on every push was 28 row reads per sync for nothing.
         if(dropped) await pruneWishlistImages(env);
-        return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet',applied:{guests:applyGuests,content:applyContent,camera:applyCamera,statements:statements.length}});
+        return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet',wishes:wishesOwner,applied:{guests:applyGuests,content:applyContent,camera:applyCamera,statements:statements.length}});
       }
       if(path==='/validate' && request.method==='POST') {
         const text=await request.text();
@@ -550,11 +659,18 @@ export default {
         // Once the edge owns the wishlist the list and its claims come straight
         // from D1. Before that, the sheet's mirrored copy is used unchanged.
         const source=await wishlistSource(env);
+        // The page needs to know whether the guestbook is still in the sheet,
+        // because writes go to a different place in each mode.
+        const wishesOwner=await wishesSource(env);
+        // The guest's own wish lives at the edge as soon as it owns the
+        // guestbook, whether or not the wishlist has been taken over too.
+        let ownWishRow=null;
+        if(wishesOwner==='edge') { try { ownWishRow=await readOwnWish(env,hash); } catch { ownWishRow=null; } }
         if(source==='edge') {
           let wishlist;
           try { wishlist=await readWishlist(env,hash); }
           catch { return reply({ok:false,unavailable:true},503); }
-          return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source});
+          return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source,wishesSource:wishesOwner,wish:ownWishRow});
         }
         // The mirror records who claimed a wish by code hash, so ownership is
         // decided here without the raw code ever reaching the database.
@@ -566,7 +682,43 @@ export default {
           link:item.link,price:item.price,claimed:Boolean(item.claimed),
           mine:Boolean(item.claimedByHash)&&item.claimedByHash===hash
         }));
-        return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source:'sheet'});
+        return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source:'sheet',wishesSource:wishesOwner,wish:ownWishRow});
+      }
+      // Words of Love, once the edge owns it: the feed is public to verified
+      // guests and a wish is one upsert keyed by the guest's code hash.
+      if(path==='/wishes' && request.method==='GET') {
+        const url=new URL(request.url);
+        const code=url.searchParams.get('code')||'';
+        if(!/^[a-zA-Z0-9]{8,64}$/.test(code)) return reply({ok:false,error:'Invalid invitation'},400);
+        const guest=await guestByCode(env,code);
+        if(guest.stale) return reply({ok:false,unavailable:true},503);
+        if(guest.invalid) return reply({ok:false,error:'Invalid invitation'},403);
+        if((await wishesSource(env))!=='edge') return reply({ok:false,error:'The wishes still live in the sheet'},409);
+        const limit=wishPageSize(url.searchParams.get('limit'));
+        const offset=Math.max(Math.floor(Number(url.searchParams.get('offset'))||0),0);
+        return reply({ok:true,...await readWishesPage(env,limit,offset),source:'edge'});
+      }
+      if(path==='/wishes' && request.method==='POST') {
+        const body=await request.json().catch(()=>null);
+        const code=typeof body?.code==='string'?body.code:'';
+        if(!/^[a-zA-Z0-9]{8,64}$/.test(code)) return reply({ok:false,error:'Invalid invitation'},400);
+        const message=safeWishMessage(body?.message);
+        if(!message) return reply({ok:false,error:'A wish needs a few words'},400);
+        const guest=await guestByCode(env,code);
+        if(guest.stale) return reply({ok:false,unavailable:true},503);
+        if(guest.invalid) return reply({ok:false,error:'Invalid invitation'},403);
+        if((await wishesSource(env))!=='edge') return reply({ok:false,error:'The wishes still live in the sheet'},409);
+        const now=Date.now();
+        // Editing keeps the first submission time and the moderation flag, the
+        // same way the sheet's saveWish_ preserved its Hide column.
+        await env.DB.prepare(`INSERT INTO wishes(code_hash,name,message,submitted_at,updated_at,hidden) VALUES(?,?,?,?,?,0)
+          ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,message=excluded.message,updated_at=excluded.updated_at`)
+          .bind(guest.hash,guest.name,message,now,now).run();
+        const row=await env.DB.prepare('SELECT name,message,submitted_at FROM wishes WHERE code_hash=?').bind(guest.hash).first();
+        // The reply carries the first page so the page can render its feed
+        // without a second request, and the total so it knows to offer more.
+        return reply({ok:true,wish:{name:row.name,message:row.message,submittedAt:new Date(row.submitted_at).toISOString()},
+          ...await readWishesPage(env,wishPageSize(body?.limit),0),source:'edge'});
       }
       // Claims at the edge: one conditional UPDATE instead of a POST to Apps
       // Script plus a forced re-sync, which is what made claiming feel slow.
@@ -687,6 +839,53 @@ export default {
         // and a takeover must stop mirroring even if the tab never changed.
         try {await env.DB.prepare("UPDATE sync_digest SET mode='' WHERE id=1").run();} catch {}
         return reply({ok:true,source});
+      }
+      // Words of Love in the dashboard: browse the whole guestbook, hide or
+      // remove a message, and take it over from the sheet.
+      if(path==='/wishes/admin' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const url=new URL(request.url);
+        const limit=Math.min(Math.max(Number(url.searchParams.get('limit'))||50,1),100);
+        const offset=Math.max(Number(url.searchParams.get('offset'))||0,0);
+        let source,total,items;
+        try {
+          source=await wishesSource(env);
+          total=Number((await env.DB.prepare('SELECT count(*) AS n FROM wishes').first())?.n)||0;
+          const rows=await env.DB.prepare(`SELECT code_hash,name,message,submitted_at,hidden
+            FROM wishes ORDER BY submitted_at DESC LIMIT ? OFFSET ?`).bind(limit,offset).all();
+          items=(rows.results||[]).map(row=>({id:row.code_hash,name:row.name,message:row.message,
+            submittedAt:new Date(row.submitted_at).toISOString(),hidden:Boolean(row.hidden)}));
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+        return reply({ok:true,source,total,items,limit,offset});
+      }
+      if(path==='/wishes/admin/moderate' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        const id=String(body?.id||'');
+        if(!/^[a-f0-9]{64}$/.test(id)) return reply({ok:false,error:'Unknown wish'},400);
+        if((await wishesSource(env))!=='edge') return reply({ok:false,error:'The wishes still live in the sheet'},409);
+        const action=body?.action;
+        if(action==='remove') await env.DB.prepare('DELETE FROM wishes WHERE code_hash=?').bind(id).run();
+        else if(action==='hide'||action==='show') await env.DB.prepare('UPDATE wishes SET hidden=?,updated_at=? WHERE code_hash=?')
+          .bind(action==='hide'?1:0,Date.now(),id).run();
+        else return reply({ok:false,error:'Unknown action'},400);
+        return reply({ok:true});
+      }
+      if(path==='/wishes/admin/source' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        const source=body?.source==='edge'?'edge':'sheet';
+        try {
+          if(source==='edge') {
+            const count=await env.DB.prepare('SELECT count(*) AS n FROM wishes').first();
+            if(!count?.n) return reply({ok:false,error:'The local guestbook is empty; let one sheet sync run first'},409);
+          }
+          await env.DB.prepare('INSERT INTO wishes_config(id,source) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source').bind(source).run();
+          // Hand-back has to put the sheet's rows back over dashboard edits, and
+          // a takeover must stop mirroring even when the tab never changed.
+          try {await env.DB.prepare("UPDATE wishes_digest SET mode='' WHERE id=1").run();} catch {}
+          return reply({ok:true,source});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
       }
       if(path==='/wishlist/admin/reorder' && request.method==='POST') {
         if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
