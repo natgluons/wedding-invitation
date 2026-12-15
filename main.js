@@ -9,7 +9,11 @@
   const LANG_KEY = 'richard-natasha-lang';
   const seenWishes = new Set();
   const params = new URLSearchParams(window.location.search);
+  // The feed is paged in the browser. Every guest gets a fresh order on each
+  // page load, and that order stays put while they move between pages.
+  const WISHES_PER_PAGE = 5;
   let latestWishes = [];
+  let wishPage = 0;
 
   const translations = {
     en: {
@@ -19,6 +23,7 @@
       "head.navAria": "Invitation sections",
       "nav.couple": "Couple",
       "nav.details": "Details",
+      "nav.dressCode": "Dress Code",
       "nav.story": "Story",
       "nav.album": "Album",
       "nav.rsvp": "RSVP",
@@ -62,6 +67,10 @@
       "details.calendarClose": "Close",
       "details.calendarChoose": "Choose your calendar app.",
       "details.calendarTitle": "Richard & Natasha -  {event}",
+      "dress.intro": "A NOTE ON ATTIRE",
+      "dress.title": "Dress Code",
+      "dress.theme": "Kindly avoid blue and white",
+      "dress.body": "We invite you to celebrate with us in any colour of your choice, except blue and white. Kindly leave blue and white to our family, bridesmaids, and best man.",
       "countdown.aria": "Countdown to the wedding",
       "countdown.intro": "COUNTING DOWN TO FOREVER",
       "countdown.title": "We can’t wait",
@@ -102,8 +111,12 @@
       "gallery.showMore": "Show more photos",
       "gallery.showLess": "Show fewer photos",
       "rsvp.intro": "WE SAVED YOU A SEAT",
-      "rsvp.title": "Will You Join Us?",
-      "rsvp.body": 'Your presence would mean the world to us.<br /><span class="rsvp-deadline">Kindly respond by 3 January 2027.</span>',
+      "rsvp.title": "Kindly Respond",
+      "rsvp.body": "Your presence would mean the world to us.",
+      "rsvp.requiredLabel": "A note for every guest",
+      "rsvp.requiredHeading": "Your RSVP Is Required",
+      "rsvp.requiredStatement": "An RSVP is required from every invited guest, even if you are unable to attend.",
+      "rsvp.requiredDeadline": "Please respond by <strong>3 January 2027</strong> so we can make the necessary arrangements for our special day.",
       "rsvp.lateNotice": "If you are replying within two weeks of the wedding, or need to change your plans later, please contact us directly.",
       "rsvp.attendance": "Attendance",
       "rsvp.attendYes": "✓ I will attend",
@@ -187,6 +200,10 @@
       "wishes.update": "Save changes",
       "wishes.editHint": "One wish per invitation. You can come back and edit yours anytime.",
       "wishes.empty": "No wishes yet. Be the first to leave one.",
+      "wishes.previous": "Previous",
+      "wishes.next": "Next",
+      "wishes.page": "Page {page} of {pages}",
+      "wishes.paginationAria": "Wishes pages",
       "footer.title": "Thank You",
       "footer.text": "For being part of this beautiful chapter of our lives.",
       "dynamic.savedStatus": "You responded on {date}. Submit again if you need to update your answer.",
@@ -228,6 +245,7 @@
       "head.navAria": "Bagian undangan",
       "nav.couple": "Pasangan",
       "nav.details": "Detail",
+      "nav.dressCode": "Kode Berpakaian",
       "nav.story": "Kisah",
       "nav.album": "Album",
       "nav.rsvp": "RSVP",
@@ -271,6 +289,10 @@
       "details.calendarClose": "Tutup",
       "details.calendarChoose": "Pilih aplikasi kalender Anda.",
       "details.calendarTitle": "Richard & Natasha -  {event}",
+      "dress.intro": "CATATAN TENTANG PAKAIAN",
+      "dress.title": "Kode Berpakaian",
+      "dress.theme": "Mohon hindari biru dan putih",
+      "dress.body": "Kami mengundang Anda untuk merayakan hari istimewa kami dengan warna pilihan Anda, kecuali biru dan putih. Mohon sisakan warna biru dan putih untuk keluarga, pengiring pengantin, dan best man kami.",
       "countdown.aria": "Hitung mundur menuju pernikahan",
       "countdown.intro": "MENGHITUNG HARI MENUJU SELAMANYA",
       "countdown.title": "Kami sangat menantikan hari bahagia ini",
@@ -311,8 +333,12 @@
       "gallery.showMore": "Lihat foto lainnya",
       "gallery.showLess": "Tampilkan lebih sedikit",
       "rsvp.intro": "KAMI MENYIAPKAN TEMPAT UNTUK ANDA",
-      "rsvp.title": "Maukah Anda Bergabung?",
-      "rsvp.body": 'Kehadiran Anda sangat berarti bagi kami.<br /><span class="rsvp-deadline">Mohon konfirmasi kehadiran sebelum 3 Januari 2027.</span>',
+      "rsvp.title": "Mohon Konfirmasi Kehadiran",
+      "rsvp.body": "Kehadiran Anda sangat berarti bagi kami.",
+      "rsvp.requiredLabel": "Catatan untuk setiap tamu",
+      "rsvp.requiredHeading": "RSVP Anda Wajib Dikirim",
+      "rsvp.requiredStatement": "RSVP wajib dikirim oleh setiap tamu undangan, bahkan jika Anda tidak dapat hadir.",
+      "rsvp.requiredDeadline": "Mohon kirim jawaban Anda sebelum <strong>3 Januari 2027</strong> agar kami dapat menyiapkan segala sesuatu untuk hari istimewa kami.",
       "rsvp.lateNotice": "Jika Anda mengonfirmasi dalam 14 hari menjelang pernikahan, atau perlu mengubah rencana setelahnya, silakan hubungi kami langsung.",
       "rsvp.attendance": "Kehadiran",
       "rsvp.attendYes": "✓ Saya akan hadir",
@@ -396,6 +422,10 @@
       "wishes.update": "Simpan perubahan",
       "wishes.editHint": "Satu ucapan untuk setiap undangan. Anda bisa kembali untuk mengubahnya kapan saja.",
       "wishes.empty": "Belum ada ucapan. Anda bisa menjadi yang pertama.",
+      "wishes.previous": "Sebelumnya",
+      "wishes.next": "Berikutnya",
+      "wishes.page": "Halaman {page} dari {pages}",
+      "wishes.paginationAria": "Halaman ucapan",
       "footer.title": "Terima Kasih",
       "footer.text": "Terima kasih telah menjadi bagian dari kisah indah kami.",
       "dynamic.savedStatus": "Jawaban Anda tersimpan pada {date}. Kirim ulang formulir jika ingin mengubahnya.",
@@ -498,7 +528,7 @@
     renderOwnWish();
     renderGifts();
     if (submitButton) submitButton.textContent = t(editingSavedResponse ? 'rsvp.saveChanges' : 'rsvp.submit');
-    if (latestWishes.length) renderWishes(latestWishes);
+    renderWishes();
     if (music) updateMusicButton(!music.paused);
   }
 
@@ -968,6 +998,10 @@
   const wishStatus = document.getElementById('wishStatus');
   const wishList = document.getElementById('wishList');
   const wishesEmpty = document.getElementById('wishesEmpty');
+  const wishesPagination = document.getElementById('wishesPagination');
+  const wishPrev = document.getElementById('wishPrev');
+  const wishNext = document.getElementById('wishNext');
+  const wishPageIndicator = document.getElementById('wishPageIndicator');
   const wishSubmit = wishForm.querySelector('button[type=submit]');
   const wishFields = document.getElementById('wishFields');
   const savedWishBox = document.getElementById('savedWish');
@@ -1761,16 +1795,39 @@
     });
   }
 
+  // An unbiased Fisher-Yates shuffle. Called once whenever a fresh feed
+  // arrives, so each wish has an equal chance of appearing on the first page.
+  function shuffleWishes(wishes) {
+    const order = wishes.slice();
+    for (let index = order.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      const held = order[index];
+      order[index] = order[swap];
+      order[swap] = held;
+    }
+    return order;
+  }
+
+  // Passing a feed stores a fresh randomized order and returns to page one.
+  // Calling without one repaints the current page, which is what a language
+  // switch or a page navigation does. The order never changes mid-visit.
   function renderWishes(wishes) {
-    latestWishes = wishes;
-    const visible = wishes
-      .filter(wish => wish && String(wish.message || '').trim() && String(wish.name || '').trim())
-      .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
+    if (wishes !== undefined) {
+      latestWishes = shuffleWishes(wishes.filter(wish =>
+        wish && String(wish.message || '').trim() && String(wish.name || '').trim()
+      ));
+      wishPage = 0;
+    }
+
+    const pages = Math.max(1, Math.ceil(latestWishes.length / WISHES_PER_PAGE));
+    if (wishPage >= pages) wishPage = pages - 1;
+    const start = wishPage * WISHES_PER_PAGE;
+    const current = latestWishes.slice(start, start + WISHES_PER_PAGE);
 
     wishList.textContent = '';
-    wishesEmpty.hidden = visible.length > 0;
+    wishesEmpty.hidden = current.length > 0;
 
-    for (const wish of visible) {
+    for (const wish of current) {
       const item = document.createElement('li');
       item.className = 'wish-item';
 
@@ -1792,7 +1849,25 @@
       item.append(text, meta);
       wishList.append(item);
     }
+
+    if (wishesPagination) wishesPagination.hidden = latestWishes.length <= WISHES_PER_PAGE;
+    if (wishPrev) wishPrev.disabled = wishPage === 0;
+    if (wishNext) wishNext.disabled = wishPage >= pages - 1;
+    if (wishPageIndicator) {
+      wishPageIndicator.textContent = format(t('wishes.page'), {page: wishPage + 1, pages});
+    }
   }
+
+  function changeWishPage(step) {
+    const pages = Math.max(1, Math.ceil(latestWishes.length / WISHES_PER_PAGE));
+    const next = wishPage + step;
+    if (next < 0 || next >= pages) return;
+    wishPage = next;
+    renderWishes();
+  }
+
+  wishPrev?.addEventListener('click', () => changeWishPage(-1));
+  wishNext?.addEventListener('click', () => changeWishPage(1));
 
   async function loadWishes() {
     if (backendEndpoint()) {
@@ -1953,9 +2028,9 @@
   }
 
   // Every visit gets its own gallery arrangement. The carousel and the "show
-  // more" grid share one order in the markup, so use a single shuffled index
-  // list for both and keep them in sync. This runs before the slide references
-  // are captured below.
+  // more" grid hold the same photos in the markup, but they should not read in
+  // the same order, so each gets its own unbiased shuffle. This runs before the
+  // slide references are captured below.
   (function shuffleGallery() {
     const track = document.querySelector('.archive-carousel');
     const grid = document.querySelector('.archive-grid');
@@ -1963,13 +2038,27 @@
     const carouselItems = [...track.children];
     const gridItems = [...grid.children];
     const count = Math.min(carouselItems.length, gridItems.length);
-    const order = Array.from({length: count}, (_, index) => index);
-    for (let index = count - 1; index > 0; index -= 1) {
-      const swap = Math.floor(Math.random() * (index + 1));
-      [order[index], order[swap]] = [order[swap], order[index]];
+    const shuffledOrder = () => {
+      const order = Array.from({length: count}, (_, index) => index);
+      for (let index = count - 1; index > 0; index -= 1) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [order[index], order[swap]] = [order[swap], order[index]];
+      }
+      return order;
+    };
+    const carouselOrder = shuffledOrder();
+    const gridOrder = shuffledOrder();
+    // The opening three photos must never be the same three in the same order.
+    // If a pair of shuffles does collide there, trade one grid photo for the
+    // next one in line so the two leading sets part company.
+    const leadingPhotos = order => order.slice(0, 3).slice().sort((a, b) => a - b).join(',');
+    if (count > 1 && leadingPhotos(gridOrder) === leadingPhotos(carouselOrder)) {
+      const lead = count > 3 ? 2 : 0;
+      const next = count > 3 ? 3 : 1;
+      [gridOrder[lead], gridOrder[next]] = [gridOrder[next], gridOrder[lead]];
     }
-    track.append(...order.map(index => carouselItems[index]));
-    grid.append(...order.map(index => gridItems[index]));
+    track.append(...carouselOrder.map(index => carouselItems[index]));
+    grid.append(...gridOrder.map(index => gridItems[index]));
   })();
 
   const carousel = document.querySelector('.archive-carousel');

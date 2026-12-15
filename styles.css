@@ -3,6 +3,7 @@
 :root {
   --cream: #f7f1e6; --paper: #eee0cb; --rose: #c98684;
   --burgundy: #792a32; --red: #9d4146; --gold: #c4a16a; --ink: #3c2b2a;
+  --countdown-bg: linear-gradient(135deg,#6d1b28,#8d343c 55%,#671a26);
   --font-display: Georgia, 'Times New Roman', 'Noto Serif', serif;
   --font-body: Georgia, 'Times New Roman', serif;
 }
@@ -102,6 +103,12 @@ h2 { font:italic normal 35px/1.2 var(--font-display); margin:15px 0; color:var(-
 .detail-row p { margin:7px 0; font-size:14px; line-height:1.6; }
 .detail-row .detail-venue { margin:10px 0 0; padding-top:10px; border-top:1px solid #e4d6c1; font-size:12px; color:#6b524a; }
 .detail-note { margin:22px auto 0; font-size:12px; line-height:1.6; color:#6b524a; font-style:italic; }
+/* A quiet, dedicated pause for the one request we make about attire. */
+.dress-code-section { position:relative; overflow:hidden; background:#f9f2e7; }
+.dress-code-section > :not(.painting-backdrop) { position:relative; z-index:1; }
+.dress-code-theme { margin:0 auto; font:italic normal clamp(22px,5vw,28px)/1.25 var(--font-display); color:var(--burgundy); text-wrap:balance; }
+.dress-code-card { max-width:340px; margin:30px auto 0; padding:24px 22px; border:1px solid #d8c5ac; border-radius:6px; background:#fff9f0a8; box-shadow:0 10px 26px #51281a0a; }
+.dress-code-body { margin:0; font-size:14px; line-height:1.8; color:#5a443e; }
 .couple-intro { max-width:340px; margin:0 auto; font-size:14px; line-height:1.7; font-style:italic; color:#6b524a; }
 .couple-grid { max-width:360px; margin:34px auto 0; display:flex; flex-direction:column; align-items:center; gap:14px; }
 .couple-section { position:relative; }
@@ -132,7 +139,7 @@ h2 { font:italic normal 35px/1.2 var(--font-display); margin:15px 0; color:var(-
 .interlude-ornament b { font:normal 18px/1 var(--font-display); }
 .interlude-divider .divider-img { width:135px; margin:14px auto 16px; opacity:.95; }
 .interlude-quote { max-width:24ch; margin:0 auto; font:italic 400 clamp(20px,6vw,24px)/1.5 var(--font-display); color:#fff6e9; text-shadow:0 2px 16px #2b141280; }
-.countdown-section { padding:56px 26px 58px; text-align:center; color:var(--cream); background:linear-gradient(135deg,#6d1b28,#8d343c 55%,#671a26); }
+.countdown-section { padding:56px 26px 58px; text-align:center; color:var(--cream); background:var(--countdown-bg); }
 .countdown-section h2 { color:#fff6e9; margin:12px 0 26px; }
 .countdown-section .section-intro { color:var(--gold); }
 .countdown-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; max-width:360px; margin:0 auto 18px; }
@@ -163,6 +170,19 @@ h2 { font:italic normal 35px/1.2 var(--font-display); margin:15px 0; color:var(-
 .rsvp-intro { font-size:15px; line-height:1.6; }
 .rsvp-deadline { display:inline-block; margin-top:8px; font-size:11px; letter-spacing:.08em; color:var(--burgundy); font-style:italic; }
 .rsvp-late-notice { margin:14px 0 0; padding:10px 13px; border-left:2px solid var(--gold); background:#fff9f0a3; color:#5a443e; font-size:12px; line-height:1.65; }
+/* Make the RSVP request impossible to miss without obscuring the form below. */
+.rsvp-required-notice { position:relative; max-width:340px; margin:0 auto; padding:24px 22px 0; overflow:hidden; border:2px solid var(--burgundy); border-radius:8px; background:#fff8ee; box-shadow:0 14px 32px #51281a38,8px 8px 0 #792a3218; text-align:left; }
+.rsvp-required-notice::before { content:""; position:absolute; inset:7px; border:1px solid #c4a16a99; border-radius:4px; pointer-events:none; }
+.rsvp-required-header { position:relative; z-index:1; display:flex; align-items:center; gap:14px; margin-bottom:17px; }
+.rsvp-required-icon { display:grid; place-items:center; width:46px; height:46px; flex:none; border:1px solid #d9b47b; border-radius:50%; color:#fff8ee; background:var(--burgundy); box-shadow:0 4px 12px #792a3238; }
+.rsvp-required-icon svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.rsvp-required-label { margin:0 0 4px; color:#875b30; font-size:9px; font-weight:700; letter-spacing:.24em; line-height:1.2; text-transform:uppercase; }
+.rsvp-required-heading { margin:0; color:var(--burgundy); font:700 19px/1.3 var(--serif, Georgia, serif); }
+.rsvp-required-statement { position:relative; z-index:1; margin:0; padding:0 0 19px; border-bottom:1px solid #c4a16a99; font:400 15px/1.6 var(--font-body); color:#382726; }
+.rsvp-required-deadline { position:relative; z-index:1; display:flex; align-items:flex-start; gap:10px; margin:18px -22px 0; padding:16px 22px 18px; background:#6f1d2c; color:var(--cream); }
+.rsvp-required-deadline > span { margin-top:4px; color:#e2c28d; font-size:10px; }
+.rsvp-required-deadline p { margin:0; font:400 15px/1.6 var(--font-body); }
+.rsvp-required-deadline strong { color:#d9b47b; font-weight:700; }
 .guest-seat-note { margin:12px 0 0; padding:9px 12px; border:1px solid #d8c5ac; border-radius:4px; background:#fff9f0a8; font-size:11px; font-style:italic; letter-spacing:.03em; color:var(--burgundy); }
 form { margin:42px auto 0; text-align:left; max-width:340px; }
 .attendance, .events-choice { padding:0; margin:0 0 24px; border:0; display:grid; gap:10px; }
@@ -241,6 +261,16 @@ form { margin:42px auto 0; text-align:left; max-width:340px; }
 .wish-item { padding:16px 18px; border:1px solid #e2d2bd; border-radius:6px; background:#fffdf8; box-shadow:0 6px 18px #51281a08; }
 .wish-text { margin:0 0 9px; font-size:13.5px; line-height:1.75; font-style:italic; color:#4a3733; overflow-wrap:anywhere; }
 .wish-meta { margin:0; font-size:9px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#a8844f; }
+/* Pagination keeps the same card language as the feed, with plenty of room
+   for either control even when a guest is on the last page. */
+.wishes-pagination { display:flex; align-items:center; justify-content:center; gap:12px; margin:22px auto 0; max-width:340px; }
+.wishes-pagination[hidden] { display:none !important; }
+.wishes-page-button { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:40px; padding:8px 14px; border:1px solid #b99472; border-radius:999px; background:#fff9f0a8; color:var(--burgundy); font-size:10px; letter-spacing:.14em; text-transform:uppercase; }
+.wishes-page-button svg { width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.wishes-page-button:hover:not(:disabled) { background:#fff9f0; border-color:var(--burgundy); }
+.wishes-page-button:focus-visible { outline:2px solid var(--rose); outline-offset:2px; }
+.wishes-page-button:disabled { opacity:.4; cursor:not-allowed; }
+.wishes-page-indicator { font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:#8a6a4f; white-space:nowrap; }
 .closing { padding:125px 30px 140px; text-align:center; background:url('assets/svg/bg-cover.svg') center/cover no-repeat; }
 .closing p { font-size:16px; font-style:italic; line-height:1.7; }
 .footer-names { font:italic 23px var(--font-display); margin:40px 0 8px; color:var(--burgundy); }
@@ -369,6 +399,7 @@ section, footer { scroll-margin-top: 66px; }
   .detail-row .detail-venue { font-size: 13px; }
   .details-actions { max-width: 880px; margin: 0 auto; }
   .detail-note { margin: 18px auto 0; }
+  .dress-code-card { max-width: 460px; }
 
   .countdown-section { padding: 76px clamp(40px, 6vw, 96px); }
   .countdown-section h2 { font-size: 40px; }
@@ -404,6 +435,7 @@ section, footer { scroll-margin-top: 66px; }
   }
   .rsvp-copy h2 { margin: 14px 0 16px; }
   .rsvp-intro { font-size: 16.5px; }
+  .rsvp-required-heading { font-size: 22px; }
   .rsvp-layout form { margin: 0; max-width: none; }
   .rsvp-section .guest-seat-note { margin-top: 22px; max-width: 360px; }
 
@@ -435,6 +467,8 @@ section, footer { scroll-margin-top: 66px; }
   .wishes-feed { padding: 6px 0 0 48px; border-left: 1px solid #dccbb4; min-height: 320px; }
   .wishes-empty { margin: 0; max-width: 34ch; text-align: left; }
   .wish-list { margin-top: 0; max-width: none; }
+  .wishes-pagination { max-width: none; justify-content: flex-start; }
+  .wishes-page-indicator { color: #e6cda7; }
 
   .closing { padding: 132px clamp(56px, 6vw, 96px) 152px; background-size: cover; }
   .closing h2 { font-size: 44px; }

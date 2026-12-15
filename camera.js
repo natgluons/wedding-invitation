@@ -110,7 +110,7 @@
     const actionAvailability = document.getElementById('cameraActionAvailability');
     actionTitle.textContent = needsRsvp ? 'RSVP to Unlock' : '';
     actionDescription.textContent = needsRsvp
-      ? 'Confirm your attendance to unlock our wedding camera and share your favorite moments with us.'
+      ? 'An RSVP is required from every invited guest, whether you are able to attend or not. Please confirm your response to unlock our wedding camera and share your favorite moments with us.'
       : confirmed && !unlocked ? `These controls cannot be used until ${releaseLabel} WIB.` : '';
     actionAvailability.textContent = needsRsvp
       ? `Available ${formatLongDate(releaseDate)} · ${formatTime(releaseDate)} WIB`
@@ -123,7 +123,7 @@
     fileInputs.forEach(input => { input.disabled = !confirmed || !unlocked || closed || full; });
     if (!confirmed || !unlocked || closed || full) stopStream();
     gallery.replaceChildren();
-    if (!confirmed) setStatus('RSVP “attending” to receive 12 photos per confirmed guest.');
+    if (!confirmed) setStatus('RSVP “attending” to receive 12 photos per confirmed guest. An RSVP is required from every invited guest, even if you are unable to attend.');
     else if (closed) setStatus(revealed ? 'The camera is closed. Enjoy the wedding album.' : `The camera is closed. The album opens ${revealLabel} WIB.`);
     else if (!unlocked) setStatus(`Your film roll is ready. It opens ${releaseLabel} WIB.`);
     else if (revealed) setStatus(`The album is live. Keep adding your moments until the camera closes ${closeLabel} WIB.`);
@@ -187,7 +187,7 @@
   async function queueFile(file) {
     if (!file) return;
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024) { setStatus('Choose a JPEG, PNG or WebP photo under 12 MB.'); return; }
-    if (!confirmed) { setStatus('RSVP “attending” to unlock your film roll.'); return; }
+    if (!confirmed) { setStatus('Your RSVP is required. Please confirm your response to unlock your film roll.'); return; }
     if (!unlocked) { setStatus('Your film roll is ready. It opens before the celebration.'); return; }
     if (closed) { setStatus('The camera is closed.'); return; }
     if (used + (await allQueued()).length >= exposureLimit) { setStatus('Your film roll is full.'); return; }

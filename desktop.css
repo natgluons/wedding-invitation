@@ -169,7 +169,8 @@ h2 { font-family:"Cormorant Garamond",Georgia,serif; font-size:84px; font-weight
 /* Decorations sit in the margins, clear of copy and controls. */
 .rsvp-section { background-size:150px auto,auto; }
 .gift-section { background-size:125px auto,auto; }
-.countdown-section { overflow:hidden; background:linear-gradient(120deg,#471d29,#792a32); }
+:root { --countdown-bg: linear-gradient(120deg,#471d29,#792a32); }
+.countdown-section { overflow:hidden; background:var(--countdown-bg); }
 .countdown-section::after { content:""; position:absolute; right:-25px; bottom:-40px; width:125px; height:125px; background:url('assets/images/branch-right.webp') center/contain no-repeat; opacity:.55; pointer-events:none; }
 #details { background:url('assets/images/branch-left.webp') left top/230px auto no-repeat,#f7f1e6; }
 #details::after { display:block; content:""; border:0; position:absolute; inset:auto auto 0 0; width:46%; height:200px; background:url('assets/svg/pavilion-landscape.svg') left bottom/100% auto no-repeat; -webkit-mask-image:linear-gradient(90deg,#000 70%,transparent); mask-image:linear-gradient(90deg,#000 70%,transparent); pointer-events:none; }
@@ -356,6 +357,14 @@ body::after { content:""; position:fixed; inset:18px; z-index:0; border:1px soli
   .rsvp-section .painting-rsvp-side { width:240px; }
   .camera-shell { max-width:48rem; padding-inline:2rem; }
 }
+
+/* The requirement sits in the form column, directly above the saved response.
+   Both cards share the form's inner width, so their edges line up exactly. */
+.rsvp-section .rsvp-layout { --rsvp-form-pad:38px; grid-template-rows:auto 1fr; row-gap:20px; align-items:stretch; }
+.rsvp-section .rsvp-copy { grid-column:1; grid-row:1 / span 2; align-self:center; }
+.rsvp-section .rsvp-required-notice { grid-column:2; grid-row:1; align-self:end; max-width:none; margin-inline:0; }
+.rsvp-section .rsvp-layout form { grid-column:2; grid-row:2; align-self:start; padding:var(--rsvp-form-pad); }
+@media(max-width:1100px) { .rsvp-section .rsvp-layout { --rsvp-form-pad:28px; } }
 
 /* Optical alignment with the inset strokes of the countdown numerals. */
 .count-label { position:relative; left:5px; }

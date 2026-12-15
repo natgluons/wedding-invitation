@@ -28,13 +28,13 @@
   <link rel="preload" as="image" href="assets/prewed-pics/web/DSC_7533.webp" fetchpriority="low" />
   <link rel="preload" as="image" href="assets/prewed-pics/web/DSC_7528.webp" fetchpriority="low" />
   <link rel="preload" as="image" href="assets/prewed-pics/web/DSC_7581.webp" fetchpriority="low" />
-  <link rel="stylesheet" href="styles.css?v=20261208-wishlist-red-1" />
-  <link rel="stylesheet" href="desktop.css?v=20261207-camera-aesthetic-5" media="(min-width: 960px)" />
+  <link rel="stylesheet" href="styles.css?v=20261215-dropdown-statement-1" />
+  <link rel="stylesheet" href="desktop.css?v=20261215-countdown-bg-1" media="(min-width: 960px)" />
   <link rel="stylesheet" href="vowfable-outro.css?v=20261208-maker-credit-links-1" />
   <script defer src="config.js?v=20261207-camera-endpoint-1"></script>
-  <script defer src="main.js?v=20261208-wishlist-dream-button-1"></script>
+  <script defer src="main.js?v=20261215-dress-cards-1"></script>
   <script defer src="vowfable-outro.js?v=20261208-maker-credit-links-1"></script>
-  <script defer src="camera.js?v=20261208-rsvp-prompt-state-1"></script>
+  <script defer src="camera.js?v=20261215-rsvp-required-1"></script>
 </head>
 <body>
   <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-P5433RT2" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
@@ -73,6 +73,7 @@
         <nav class="head-nav" aria-label="Invitation sections" data-i18n-aria="head.navAria">
           <a href="#couple" data-i18n="nav.couple">Couple</a>
           <a href="#details" data-i18n="nav.details">Details</a>
+          <a href="#dress-code" data-i18n="nav.dressCode">Dress Code</a>
           <a href="#story" data-i18n="nav.story">Story</a>
           <a href="#wedding-camera">Camera</a>
           <a href="#wedding-album" data-i18n="nav.album">Album</a>
@@ -169,6 +170,19 @@
         <div class="details-actions">
           <a class="secondary location-button" href="https://www.google.com/maps/search/?api=1&amp;query=Grand+Mercure+Kemayoran+Magnolia+Ballroom+Jakarta" target="_blank" rel="noopener noreferrer" ><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-i18n="details.viewLocation">View location</span></a>
           <button type="button" class="secondary location-button" id="openCalendar" aria-haspopup="dialog" aria-controls="calendarDialog"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-11 5h4"/></svg><span data-i18n="details.calendar">Add to calendar</span></button>
+        </div>
+      </section>
+
+      <section class="paper-section dress-code-section" id="dress-code" aria-labelledby="dressCodeTitle">
+        <span class="painting-backdrop painting-peonies" aria-hidden="true"></span>
+        <div class="section-head" data-reveal-group>
+          <div class="section-intro" data-i18n="dress.intro">A NOTE ON ATTIRE</div>
+          <h2 id="dressCodeTitle" data-i18n="dress.title">Dress Code</h2>
+          <img class="divider-img" src="assets/svg/cloud-divider.svg" alt="" />
+          <p class="dress-code-theme" data-i18n="dress.theme">Kindly avoid blue and white</p>
+        </div>
+        <div class="dress-code-card" data-reveal-group>
+          <p class="dress-code-body" data-i18n="dress.body">We invite you to celebrate with us in any colour of your choice, except blue and white. Kindly leave blue and white to our family, bridesmaids, and best man.</p>
         </div>
       </section>
 
@@ -306,10 +320,26 @@
         <div class="rsvp-layout">
           <div class="rsvp-copy" data-reveal-group>
             <div class="section-intro" data-i18n="rsvp.intro">WE SAVED YOU A SEAT</div>
-            <h2 data-i18n="rsvp.title">Will You Join Us?</h2>
-            <p class="rsvp-intro" data-i18n-html="rsvp.body">Your presence would mean the world to us.<br /><span class="rsvp-deadline">Kindly respond by 3 January 2027.</span></p>
+            <h2 data-i18n="rsvp.title">Kindly Respond</h2>
+            <p class="rsvp-intro" data-i18n-html="rsvp.body">Your presence would mean the world to us.</p>
             <p class="rsvp-late-notice" id="rsvpLateNotice" data-i18n="rsvp.lateNotice" hidden>If you are replying within two weeks of the wedding, or need to change your plans later, please contact us directly.</p>
             <p class="guest-seat-note" id="guestSeatNote" hidden></p>
+          </div>
+          <div class="rsvp-required-notice" role="note" aria-labelledby="rsvpRequiredHeading" data-reveal>
+            <div class="rsvp-required-header">
+              <span class="rsvp-required-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4.5 9h15M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"/><path d="m8.5 15 2.1 2.1 4.9-5"/></svg>
+              </span>
+              <div>
+                <p class="rsvp-required-label" data-i18n="rsvp.requiredLabel">A note for every guest</p>
+                <p class="rsvp-required-heading" id="rsvpRequiredHeading" data-i18n="rsvp.requiredHeading">Your RSVP Is Required</p>
+              </div>
+            </div>
+            <p class="rsvp-required-statement" data-i18n="rsvp.requiredStatement">An RSVP is required from every invited guest, even if you are unable to attend.</p>
+            <div class="rsvp-required-deadline">
+              <span aria-hidden="true">✦</span>
+              <p data-i18n-html="rsvp.requiredDeadline">Please respond by <strong>3 January 2027</strong> so we can make the necessary arrangements for our special day.</p>
+            </div>
           </div>
           <form id="rsvpForm" data-reveal>
           <input class="hp-field" type="text" id="rsvpWebsite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
@@ -486,6 +516,17 @@
           <div class="wishes-feed" data-reveal>
             <p class="wishes-empty" id="wishesEmpty" data-i18n="wishes.empty">No wishes yet. Be the first to leave one.</p>
             <ul class="wish-list" id="wishList" aria-live="polite"></ul>
+            <nav class="wishes-pagination" id="wishesPagination" aria-label="Wishes pages" data-i18n-aria="wishes.paginationAria" hidden>
+              <button type="button" class="wishes-page-button" id="wishPrev" data-i18n-aria="wishes.previous">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7" /></svg>
+                <span data-i18n="wishes.previous">Previous</span>
+              </button>
+              <span class="wishes-page-indicator" id="wishPageIndicator" aria-live="polite"></span>
+              <button type="button" class="wishes-page-button" id="wishNext" data-i18n-aria="wishes.next">
+                <span data-i18n="wishes.next">Next</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7" /></svg>
+              </button>
+            </nav>
           </div>
         </div>
       </section>
