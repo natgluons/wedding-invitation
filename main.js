@@ -1882,20 +1882,31 @@
   async function fetchEdgeWishes(offset = 0) {
     const base = String(config.cameraEndpoint || '').trim();
     if (!base) return {wishes: [], total: 0, hasMore: false};
-    const url = new URL('/wishes', base);
-    url.searchParams.set('code', inviteCode);
-    url.searchParams.set('limit', String(WISHES_PAGE));
-    url.searchParams.set('offset', String(offset));
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 8000);
-    try {
-      const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
-      if (!response.ok) return {wishes: [], total: 0, hasMore: false};
-      const data = await response.json();
-      if (!data || !Array.isArray(data.wishes)) return {wishes: [], total: 0, hasMore: false};
-      return {wishes: data.wishes, total: Number(data.total) || data.wishes.length, hasMore: Boolean(data.hasMore)};
-    } catch { return {wishes: [], total: 0, hasMore: false}; }
-    finally { window.clearTimeout(timer); }
+    const wishes = [];
+    let total = 0;
+    let nextOffset = offset;
+
+    while (true) {
+      const url = new URL('/wishes', base);
+      url.searchParams.set('code', inviteCode);
+      url.searchParams.set('limit', String(WISHES_PAGE));
+      url.searchParams.set('offset', String(nextOffset));
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
+        if (!response.ok) return {wishes: [], total: 0, hasMore: false};
+        const data = await response.json();
+        if (!data || !Array.isArray(data.wishes)) return {wishes: [], total: 0, hasMore: false};
+        wishes.push(...data.wishes);
+        total = Number(data.total) || wishes.length;
+        if (!data.hasMore || data.wishes.length === 0) break;
+        nextOffset += data.wishes.length;
+      } catch { return {wishes: [], total: 0, hasMore: false}; }
+      finally { window.clearTimeout(timer); }
+    }
+
+    return {wishes, total, hasMore: false};
   }
 
   // After the takeover a wish is one JSON POST to the Worker. Before it, the
@@ -1992,8 +2003,11 @@
       ownWish = result.wish || {...wish, submittedAt: new Date().toISOString()};
       editingWish = false;
       renderOwnWish();
-      // A successful response includes the moderated feed; no second request.
-      if (Array.isArray(result.wishes)) {
+      // The edge response contains only one server page. Re-fetch every page so
+      // browser pagination can show the complete feed.
+      if (wishesSource === 'edge') {
+        await loadWishes();
+      } else if (Array.isArray(result.wishes)) {
         applyWishes({wishes: result.wishes, total: result.total, hasMore: result.hasMore});
       }
       setStatus(wishStatus, t('dynamic.wishSuccess'), 'success');
