@@ -113,6 +113,7 @@ h2 { font:italic normal 35px/1.2 var(--font-display); margin:15px 0; color:var(-
 .dress-code-theme { margin:0 auto; font:italic normal clamp(22px,5vw,28px)/1.25 var(--font-display); color:var(--burgundy); text-wrap:balance; }
 .dress-code-card { max-width:340px; margin:30px auto 0; padding:24px 22px; border:1px solid #d8c5ac; border-radius:6px; background:#fff9f0a8; box-shadow:0 10px 26px #51281a0a; }
 .dress-code-body { margin:0; font-size:14px; line-height:1.8; color:#5a443e; }
+.dress-code-body + .dress-code-body { margin-top:14px; }
 .couple-intro { max-width:340px; margin:0 auto; font-size:14px; line-height:1.7; font-style:italic; color:#6b524a; }
 .couple-grid { max-width:360px; margin:34px auto 0; display:flex; flex-direction:column; align-items:center; gap:14px; }
 .couple-section { position:relative; }
