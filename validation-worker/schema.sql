@@ -164,6 +164,14 @@ CREATE TABLE IF NOT EXISTS camera_reveal_override (
   mode TEXT NOT NULL CHECK(mode IN ('open','closed')),
   updated_at INTEGER NOT NULL
 );
+-- Who owns the three camera times: 'sheet' (the Settings tab, mirrored by
+-- sync) or 'edge' (edited in the dashboard). Saving the schedule in the
+-- dashboard switches to 'edge'; handing it back clears the camera digest so
+-- the next sync restores the sheet's values.
+CREATE TABLE IF NOT EXISTS camera_config (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  source TEXT NOT NULL DEFAULT 'sheet'
+);
 CREATE TABLE IF NOT EXISTS camera_photos (
   id TEXT PRIMARY KEY,
   code_hash TEXT NOT NULL,

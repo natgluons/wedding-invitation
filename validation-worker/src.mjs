@@ -42,6 +42,29 @@ async function cameraSchedule(env) {
   const closing=await env.DB.prepare('SELECT camera_close_at FROM camera_close WHERE id=1').first();
   return {openAt:row.camera_open_at,revealAt:row.album_reveal_at,closeAt:closing?closing.camera_close_at:row.album_reveal_at+REVEAL_TO_CLOSE};
 }
+// The Settings tab owns the camera times until the dashboard saves them.
+// A database that predates camera_config is treated as sheet-owned.
+async function cameraSource(env) {
+  try {
+    const row=await env.DB.prepare('SELECT source FROM camera_config WHERE id=1').first();
+    return row&&row.source==='edge'?'edge':'sheet';
+  } catch { return 'sheet'; }
+}
+async function cameraReady(env) {
+  try { await env.DB.prepare('SELECT source FROM camera_config WHERE id=1').first(); return true; }
+  catch { return false; }
+}
+async function cameraAdminInfo(env) {
+  const schedule=await cameraSchedule(env);
+  const override=await env.DB.prepare('SELECT mode FROM camera_reveal_override WHERE id=1').first();
+  return {revealed:await albumRevealed(env,schedule),
+    unlockAt:new Date(schedule.openAt).toISOString(),
+    revealAt:new Date(schedule.revealAt).toISOString(),
+    closeAt:new Date(schedule.closeAt).toISOString(),
+    closed:cameraClosed(schedule),
+    override:override?.mode||'auto',
+    source:await cameraSource(env)};
+}
 // An explicit couple action wins over the schedule. Without one, the album
 // opens by itself at the configured time and stays live after the camera
 // closes, because a revealed album is not a closing action.
@@ -664,15 +687,46 @@ export default {
         if(!body||!['open','close','auto'].includes(body.action)||!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
         if(body.action==='auto')await env.DB.prepare('DELETE FROM camera_reveal_override WHERE id=1').run();
         else await env.DB.prepare('INSERT INTO camera_reveal_override(id,mode,updated_at) VALUES(1,?,?) ON CONFLICT(id) DO UPDATE SET mode=excluded.mode,updated_at=excluded.updated_at').bind(body.action==='open'?'open':'closed',Date.now()).run();
-        const schedule=await cameraSchedule(env);
-        return reply({ok:true,revealed:await albumRevealed(env,schedule),revealAt:new Date(schedule.revealAt).toISOString(),closed:cameraClosed(schedule),closeAt:new Date(schedule.closeAt).toISOString()});
+        return reply({ok:true,...await cameraAdminInfo(env)});
+      }
+      // The couple edits the three camera times in the dashboard. Saving them
+      // here makes D1 the owner, so a later sync no longer overwrites them
+      // with the Settings tab.
+      if(path==='/camera/schedule'&&request.method==='POST'){
+        if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
+        if(!await cameraReady(env))return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const body=await request.json().catch(()=>null);
+        if(!body||body.closeAt===undefined||body.closeAt===null||body.closeAt==='')return reply({ok:false,error:'Choose the opening, reveal and closing times'},400);
+        let times;
+        try{ times=parseSchedule(body); }catch{ return reply({ok:false,error:'Choose valid opening, reveal and closing times'},400); }
+        if(!times) return reply({ok:false,error:'Choose valid opening, reveal and closing times'},400);
+        await env.DB.batch([
+          env.DB.prepare(`INSERT INTO camera_schedule(id,camera_open_at,album_reveal_at) VALUES(1,?,?)
+            ON CONFLICT(id) DO UPDATE SET camera_open_at=excluded.camera_open_at,album_reveal_at=excluded.album_reveal_at`).bind(times.openAt,times.revealAt),
+          env.DB.prepare(`INSERT INTO camera_close(id,camera_close_at) VALUES(1,?)
+            ON CONFLICT(id) DO UPDATE SET camera_close_at=excluded.camera_close_at`).bind(times.closeAt),
+          env.DB.prepare(`INSERT INTO camera_config(id,source) VALUES(1,'edge')
+            ON CONFLICT(id) DO UPDATE SET source='edge'`)
+        ]);
+        return reply({ok:true,...await cameraAdminInfo(env)});
+      }
+      // Handing the times back to the sheet is reversible too: clearing the
+      // camera digest makes the next sync apply the Settings tab again even
+      // when the sheet itself did not change.
+      if(path==='/camera/schedule/source'&&request.method==='POST'){
+        if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
+        if(!await cameraReady(env))return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const body=await request.json().catch(()=>null);
+        const source=body?.source==='edge'?'edge':'sheet';
+        await env.DB.prepare(`INSERT INTO camera_config(id,source) VALUES(1,?)
+          ON CONFLICT(id) DO UPDATE SET source=excluded.source`).bind(source).run();
+        if(source==='sheet'){ try{ await env.DB.prepare("UPDATE sync_digest SET camera='' WHERE id=1").run(); }catch{} }
+        return reply({ok:true,...await cameraAdminInfo(env)});
       }
       if(path==='/camera/admin'&&request.method==='GET'){
         if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
-        const schedule=await cameraSchedule(env);
-        const override=await env.DB.prepare('SELECT mode FROM camera_reveal_override WHERE id=1').first();
         const photos=await env.DB.prepare('SELECT id,created_at AS createdAt,byte_size AS byteSize,status FROM camera_photos ORDER BY created_at DESC').all();
-        return reply({ok:true,revealed:await albumRevealed(env,schedule),unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),closeAt:new Date(schedule.closeAt).toISOString(),closed:cameraClosed(schedule),override:override?.mode||'auto',photos:photos.results||[]});
+        return reply({ok:true,...await cameraAdminInfo(env),photos:photos.results||[]});
       }
       if(path==='/camera/admin/upload'&&request.method==='POST'){
         if(!await adminAuthorized(request,env))return reply({ok:false,error:'Unauthorized'},401);
@@ -805,7 +859,8 @@ export default {
         }
         if(applyGuests&&guestsOwner!=='sheet') applyGuests=false;
         const applyContent=!sameContent;
-        const applyCamera=Boolean(data.camera)&&!sameCamera;
+        const cameraOwner=await cameraSource(env);
+        const applyCamera=Boolean(data.camera)&&!sameCamera&&cameraOwner==='sheet';
         // The wishlist mirror only has to run when the tab changed, or once
         // after the list changed hands (a takeover or a hand-back clears `mode`).
         const mirrorNeeded=applyContent||(digest?.mode||'')!==source;

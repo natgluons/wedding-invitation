@@ -175,6 +175,9 @@
     .wishlist-form input, .wishlist-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; resize: vertical; }
     .wishlist-form input:focus-visible, .wishlist-form textarea:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
     .wishlist-form-actions { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
+    .camera-times-form { margin: 0 0 22px; }
+    .camera-override { margin-top: 0; }
+    .camera-override h3 { margin: 0 0 4px; font-family: var(--font-display); font-size: 1.05rem; }
     .gift-grid { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
     .gift-card { display: grid; grid-template-columns: auto 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
     .gift-card.is-hidden { opacity: .55; }
@@ -295,6 +298,35 @@
       </nav>
 
       <div id="photosPanel" role="tabpanel" aria-labelledby="photosTab">
+        <div class="wishlist-source" id="cameraSource">
+          <h2>Camera &amp; album times</h2>
+          <p id="cameraSourceNote" class="hint"></p>
+        </div>
+        <form class="wishlist-form camera-times-form" id="cameraScheduleForm">
+          <label for="cameraOpenAt">Camera opens (WIB)
+            <input id="cameraOpenAt" name="cameraOpenAt" type="datetime-local" required />
+          </label>
+          <label for="cameraRevealAt">Album reveals (WIB)
+            <input id="cameraRevealAt" name="cameraRevealAt" type="datetime-local" required />
+          </label>
+          <label for="cameraCloseAt">Camera closes (WIB)
+            <input id="cameraCloseAt" name="cameraCloseAt" type="datetime-local" required />
+          </label>
+          <div class="wishlist-form-actions">
+            <button type="submit" id="cameraSaveButton">Save camera times</button>
+            <button type="button" id="cameraHandBackButton" class="ghost" hidden>Use the sheet’s Settings again</button>
+          </div>
+        </form>
+        <div class="wishlist-source camera-override" id="cameraOverride">
+          <h3>Album right now</h3>
+          <p id="cameraOverrideNote" class="hint"></p>
+          <div class="toolbar-actions">
+            <button id="revealOpenButton" type="button">Reveal album now</button>
+            <button id="revealCloseButton" type="button" class="ghost">Hide album again</button>
+            <button id="revealAutoButton" type="button" class="ghost">Follow the schedule</button>
+          </div>
+        </div>
+
         <label class="dropzone" id="dropzone" for="fileInput">
           <span class="dropzone-title">Add photos</span>
           <span class="dropzone-note">JPEG, PNG or WebP · up to 12 MB each.</span>
@@ -512,6 +544,16 @@
       const passwordInput = document.getElementById('password');
       const dashboard = document.getElementById('dashboard');
       const albumState = document.getElementById('albumState');
+      const cameraForm = document.getElementById('cameraScheduleForm');
+      const cameraOpenAt = document.getElementById('cameraOpenAt');
+      const cameraRevealAt = document.getElementById('cameraRevealAt');
+      const cameraCloseAt = document.getElementById('cameraCloseAt');
+      const cameraHandBackButton = document.getElementById('cameraHandBackButton');
+      const cameraSourceNote = document.getElementById('cameraSourceNote');
+      const cameraOverrideNote = document.getElementById('cameraOverrideNote');
+      const revealOpenButton = document.getElementById('revealOpenButton');
+      const revealCloseButton = document.getElementById('revealCloseButton');
+      const revealAutoButton = document.getElementById('revealAutoButton');
       const refreshButton = document.getElementById('refreshButton');
       const signOutButton = document.getElementById('signOutButton');
       const dropzone = document.getElementById('dropzone');
@@ -613,6 +655,19 @@
           day: 'numeric', month: 'short', year: 'numeric',
           hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'
         }).format(date) + ' WIB';
+      };
+      // The schedule inputs are wall-clock times in Jakarta (WIB), like the
+      // sheet's Settings tab, independent of the browser's own timezone.
+      const WIB_OFFSET = 7 * 60 * 60 * 1000;
+      const toWibInput = value => {
+        const ms = Date.parse(value);
+        if (!Number.isFinite(ms)) return '';
+        return new Date(ms + WIB_OFFSET).toISOString().slice(0, 16);
+      };
+      const fromWibInput = value => {
+        if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(value || ''))) return null;
+        const ms = Date.parse(`${value}:00+07:00`);
+        return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
       };
       const basicAuth = password => {
         const bytes = new TextEncoder().encode(`${ADMIN_USER}:${password}`);
@@ -761,6 +816,23 @@
             ? 'Album hidden by an override'
             : `Album hidden until ${formatTime(data.revealAt)}`;
         albumState.textContent = `${visibility} · camera closes ${formatTime(data.closeAt)}`;
+        cameraOpenAt.value = toWibInput(data.unlockAt);
+        cameraRevealAt.value = toWibInput(data.revealAt);
+        cameraCloseAt.value = toWibInput(data.closeAt);
+        const cameraOwned = data.source === 'edge';
+        cameraSourceNote.textContent = cameraOwned
+          ? 'These camera times are saved here. The sheet’s Settings tab no longer changes them.'
+          : 'These times come from the Settings tab in the spreadsheet. Saving them here takes them over.';
+        cameraHandBackButton.hidden = !cameraOwned;
+        const override = data.override || 'auto';
+        cameraOverrideNote.textContent = override === 'open'
+          ? 'The album is showing to guests now, regardless of the schedule.'
+          : override === 'closed'
+            ? 'The album is hidden from guests now, regardless of the schedule.'
+            : 'The album follows the reveal time above.';
+        revealOpenButton.disabled = override === 'open';
+        revealCloseButton.disabled = override === 'closed';
+        revealAutoButton.disabled = override === 'auto';
         releasePreviews();
         photoGrid.replaceChildren();
         photos.forEach(photo => photoGrid.append(photoCard(photo)));
@@ -1592,6 +1664,68 @@ Richard & Natasha`;
         return true;
       }
 
+      async function saveCameraTimes(event) {
+        event.preventDefault();
+        const openAt = fromWibInput(cameraOpenAt.value);
+        const revealAt = fromWibInput(cameraRevealAt.value);
+        const closeAt = fromWibInput(cameraCloseAt.value);
+        if (!openAt || !revealAt || !closeAt) {
+          setStatus('Fill in the camera opening, album reveal and camera closing times.', 'error');
+          return;
+        }
+        try {
+          setStatus('Saving camera times…');
+          await api('/camera/schedule', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ openAt, revealAt, closeAt })
+          });
+          await refresh(true);
+          setStatus('Camera times saved. The camera and album follow these times now.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function handBackCameraTimes() {
+        if (!confirm('Use the Settings tab in the spreadsheet for the camera times again? The next sync replaces these times with the sheet’s values.')) return;
+        try {
+          setStatus('Handing the camera times back to the sheet…');
+          await api('/camera/schedule/source', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ source: 'sheet' })
+          });
+          await refresh(true);
+          setStatus('Handed back to the sheet. The next sync brings the Settings tab’s times over.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function setRevealOverride(action) {
+        const messages = {
+          open: 'The album is showing to guests now.',
+          close: 'The album is hidden from guests now.',
+          auto: 'The album follows the schedule again.'
+        };
+        try {
+          setStatus('Updating album visibility…');
+          await api('/camera/reveal', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action })
+          });
+          await refresh(true);
+          setStatus(messages[action] || 'Album visibility updated.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
       async function removePhoto(photo) {
         if (!confirm('Remove this photo from the wedding album? It will be deleted from storage.')) return;
         try {
@@ -1685,6 +1819,11 @@ Richard & Natasha`;
         });
       }
       takeOverButton.addEventListener('click', () => setSource('edge'));
+      cameraForm.addEventListener('submit', saveCameraTimes);
+      cameraHandBackButton.addEventListener('click', handBackCameraTimes);
+      revealOpenButton.addEventListener('click', () => setRevealOverride('open'));
+      revealCloseButton.addEventListener('click', () => setRevealOverride('close'));
+      revealAutoButton.addEventListener('click', () => setRevealOverride('auto'));
       handBackButton.addEventListener('click', () => setSource('sheet'));
       takeOverWishesButton.addEventListener('click', () => setWishesSource('edge'));
       handBackWishesButton.addEventListener('click', () => setWishesSource('sheet'));
