@@ -116,4 +116,27 @@ assert.match(worker, /path==='\/wishes' && request\.method==='GET'/, 'the guest 
 assert.match(worker, /path==='\/wishes' && request\.method==='POST'/, 'a wish is written at the edge');
 assert.match(worker, /path==='\/wishes\/admin'/);
 assert.match(worker, /mirrorWishesStatements/, 'the sheet guestbook is mirrored while it owns it');
-console.log('Dashboard checks passed: photo, wishlist and wishes tabs, wishlist form and actions, gift picture copies, guestbook moderation, sheet-owner guards, and schema safety.');
+
+// Guests: the last sheet tab to move. Everything the Guests tab did lives in
+// the dashboard, and the RSVP follows because the sheet lookup cannot find a
+// guest only the dashboard knows.
+assert.match(page, /id="guestsTab"[^>]*aria-controls="guestsPanel"/);
+assert.match(page, /id="guestsPanel"/);
+assert.match(page, /id="guestForm"/);
+for (const id of ['guestName', 'guestSeats', 'guestCategory', 'guestLang', 'guestLikely', 'guestDefinite', 'guestHolyMat', 'guestShared', 'guestSummary', 'guestSearch', 'guestStatus', 'takeOverGuestsButton', 'handBackGuestsButton']) {
+  assert.match(page, new RegExp(`id="${id}"`), `the guest tab has ${id}`);
+}
+assert.match(page, /\/guests\/admin\/save/);
+assert.match(page, /\/guests\/admin\/remove/);
+assert.match(page, /\/guests\/admin\/source/);
+assert.match(page, /Copy link/);
+assert.match(page, /Copy message/);
+assert.match(page, /config\.siteUrl/, 'links are built from the public invitation address');
+assert.match(worker, /path==='\/guests\/admin'/);
+assert.match(worker, /path==='\/rsvp' && request\.method==='POST'/, 'the RSVP write moves to the Worker');
+assert.match(worker, /mirrorGuestStatements/, 'the sheet guest list is mirrored while it owns it');
+assert.match(worker, /guestsKept/, 'an empty Guests tab never erases the whitelist');
+const mainJs = fs.readFileSync('main.js', 'utf8');
+assert.match(mainJs, /submitRsvp/, 'the invitation page routes the RSVP to whoever owns the guest list');
+assert.match(mainJs, /mirror\.rsvpSource === 'edge'/, 'the mirror says who owns the RSVP');
+console.log('Dashboard checks passed: photo, wishlist, wishes and guests tabs, guest list and RSVP controls, gift picture copies, guestbook moderation, sheet-owner guards, and schema safety.');

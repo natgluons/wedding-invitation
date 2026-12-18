@@ -293,6 +293,226 @@ async function guestByCode(env,code) {
 function safeWishMessage(value) {
   return String(value??'').trim().slice(0,300);
 }
+// ---- Guest list ----------------------------------------------------------
+// The last part of the sheet to move. `guests_config.source` says who owns the
+// list: while it is 'sheet' every sync mirrors the Guests tab and the page keeps
+// RSVPing through Apps Script, so deploying changes nothing. 'edge' makes D1 the
+// list and takes the RSVPs with it, because an RSVP needs a guest the database
+// already knows: the sheet's lookup cannot find one it has never been told about.
+const EVENT_KEYS = new Set(['both','holy-matrimony','reception']);
+const RSVP_EVENT_LABELS = {'both':'Holy Matrimony + Reception','holy-matrimony':'Holy Matrimony only','reception':'Reception only'};
+// One person in a party brings twelve photos, the same quota the sheet's
+// calculated column used for the camera.
+const EXPOSURES_PER_GUEST = 12;
+
+async function guestsSource(env) {
+  try {
+    const row=await env.DB.prepare('SELECT source FROM guests_config WHERE id=1').first();
+    return row?.source==='edge'?'edge':'sheet';
+  } catch { return 'sheet'; }
+}
+// A database that has not run the newest schema keeps the mirror-only behaviour.
+async function guestListReady(env) {
+  try { await env.DB.prepare('SELECT 1 FROM guests_config LIMIT 1').first(); return true; }
+  catch { return false; }
+}
+// Codes land in links people read aloud and type by hand, so the alphabet leaves
+// out the letters and digits that look alike.
+const CODE_ALPHABET='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+function newGuestCode(length=10) {
+  const bytes=crypto.getRandomValues(new Uint8Array(length));
+  return Array.from(bytes,byte=>CODE_ALPHABET[byte%CODE_ALPHABET.length]).join('');
+}
+function guestCode(value) {
+  const code=String(value??'').trim();
+  return /^[a-zA-Z0-9]{8,64}$/.test(code)?code:'';
+}
+function guestName(value) { return String(value??'').trim().slice(0,100); }
+function guestLanguage(value) { return String(value??'').trim().toLowerCase()==='id'?'id':'en'; }
+function guestCategory(value) { return String(value??'').trim().slice(0,40); }
+function smallCount(value,fallback=0) {
+  const number=Math.floor(Number(value));
+  return Number.isFinite(number)?Math.max(0,Math.min(number,100)):fallback;
+}
+async function readRsvp(env,hash) {
+  const row=await env.DB.prepare('SELECT attendance,guests,events,message,submitted_at FROM rsvp_responses WHERE code_hash=?').bind(hash).first();
+  if(!row) return null;
+  return {attendance:row.attendance,guests:row.guests,events:row.events,message:row.message,submittedAt:new Date(row.submitted_at).toISOString()};
+}
+// The shared part of a verified guest's page: the wishlist, the gift methods and
+// the saved RSVP. /invite and /rsvp?action=guest answer the same shape, so an
+// older cached page still finds its answer when the guest list has moved here.
+async function invitePayload(env,code) {
+  const hash=await sha256(code);
+  let row;
+  try {
+    row=await env.DB.prepare('SELECT s.synced_at,g.name,g.max_guests,g.revoked,c.gifts,c.wishlist FROM sync_state s LEFT JOIN guests g ON g.code_hash=? LEFT JOIN content c ON c.id=1 WHERE s.id=1').bind(hash).first();
+  } catch { return {unavailable:true}; }
+  if(!row || !row.gifts || Date.now()-row.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000) return {unavailable:true};
+  if(!row.name || row.revoked) return {invalid:true};
+  const source=await wishlistSource(env);
+  const wishesOwner=await wishesSource(env);
+  const guestsOwner=await guestsSource(env);
+  let ownWishRow=null;
+  if(wishesOwner==='edge') { try { ownWishRow=await readOwnWish(env,hash); } catch { ownWishRow=null; } }
+  let response=null;
+  if(guestsOwner==='edge') { try { response=await readRsvp(env,hash); } catch { response=null; } }
+  const base={guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishesSource:wishesOwner,
+    guestsSource:guestsOwner,rsvpSource:guestsOwner,wish:ownWishRow,response};
+  if(source==='edge') {
+    let wishlist;
+    try { wishlist=await readWishlist(env,hash); }
+    catch { return {unavailable:true}; }
+    return {...base,wishlist,source};
+  }
+  let wishlist;
+  try {wishlist=JSON.parse(row.wishlist);}catch{return {unavailable:true};}
+  if(!Array.isArray(wishlist)) return {unavailable:true};
+  wishlist=wishlist.filter(item=>item&&item.hidden!==true).map(item=>({
+    id:item.id,name:item.name,description:item.description,image:item.image,
+    link:item.link,price:item.price,claimed:Boolean(item.claimed),
+    mine:Boolean(item.claimedByHash)&&item.claimedByHash===hash
+  }));
+  return {...base,wishlist,source:'sheet'};
+}
+// The dashboard's list: the whitelist plus the planning columns and the answer
+// each guest gave. Paged because the couple scrolls it on a phone.
+async function readGuestList(env,{offset,limit,search,status}) {
+  const term=`%${String(search||'').replace(/[%_]/g,'').slice(0,60)}%`;
+  // The dashboard filters by answer, which the summary counts too: who is
+  // coming, who said no, and who still owes an answer.
+  const clauses=['(g.name LIKE ? OR d.code LIKE ? OR d.category LIKE ?)'];
+  const args=[term,term,term];
+  if(status==='attending') clauses.push("r.attendance='attending'");
+  else if(status==='declined') clauses.push("r.attendance='not-attending'");
+  else if(status==='waiting') clauses.push('r.code_hash IS NULL');
+  const where=clauses.join(' AND ');
+  const total=Number((await env.DB.prepare(`SELECT count(*) AS n FROM guests g LEFT JOIN guest_details d ON d.code_hash=g.code_hash LEFT JOIN rsvp_responses r ON r.code_hash=g.code_hash WHERE ${where}`).bind(...args).first())?.n)||0;
+  const rows=await env.DB.prepare(`SELECT g.code_hash AS codeHash,g.name,g.max_guests AS maxGuests,g.revoked,
+      d.code,d.category,d.lang,d.likely_not AS likelyNot,d.definitely_not AS definitelyNot,
+      d.holy_mat AS holyMat,d.shared,
+      r.attendance,r.guests AS rsvpGuests,r.events AS rsvpEvents,r.submitted_at AS rsvpAt
+    FROM guests g LEFT JOIN guest_details d ON d.code_hash=g.code_hash
+    LEFT JOIN rsvp_responses r ON r.code_hash=g.code_hash
+    WHERE ${where}
+    ORDER BY g.name COLLATE NOCASE, g.code_hash LIMIT ? OFFSET ?`).bind(...args,limit,offset).all();
+  return {total,guests:(rows.results||[]).map(row=>({
+    codeHash:row.codeHash,name:row.name,maxGuests:row.maxGuests,revoked:Boolean(row.revoked),
+    code:row.code||'',category:row.category||'',lang:row.lang||'en',
+    likelyNot:row.likelyNot||0,definitelyNot:row.definitelyNot||0,
+    holyMat:Boolean(row.holyMat),shared:Boolean(row.shared),
+    rsvp:row.attendance?{attendance:row.attendance,guests:row.rsvpGuests,events:row.rsvpEvents,submittedAt:new Date(row.rsvpAt).toISOString()}:null
+  }))};
+}
+// The planning numbers from the sheet's own summary tables, computed here so the
+// guest list can leave the spreadsheet without losing them. "Possible" subtracts
+// the definite refusals, then the couple's own likely-not estimate, exactly the
+// way the sheet's columns did.
+async function readGuestSummary(env) {
+  const categories=await env.DB.prepare(`SELECT CASE WHEN trim(d.category)='' THEN '-' ELSE trim(d.category) END AS category,
+      count(*) AS invitations,sum(g.max_guests) AS people,
+      sum(d.likely_not) AS likelyNot,sum(d.definitely_not) AS definitelyNot
+    FROM guests g LEFT JOIN guest_details d ON d.code_hash=g.code_hash
+    WHERE g.revoked=0 GROUP BY 1 ORDER BY 1 COLLATE NOCASE`).all();
+  const rows=(categories.results||[]).map(row=>{
+    const people=Number(row.people)||0, definitely=Number(row.definitelyNot)||0, likely=Number(row.likelyNot)||0;
+    const possible=Math.max(people-definitely,0);
+    return {category:row.category,invitations:Number(row.invitations)||0,people,likelyNot:likely,definitelyNot:definitely,
+      possible,minusLikely:Math.max(possible-likely,0)};
+  });
+  const total=rows.reduce((acc,row)=>({
+    invitations:acc.invitations+row.invitations,people:acc.people+row.people,
+    likelyNot:acc.likelyNot+row.likelyNot,definitelyNot:acc.definitelyNot+row.definitelyNot,
+    possible:acc.possible+row.possible,minusLikely:acc.minusLikely+row.minusLikely
+  }),{invitations:0,people:0,likelyNot:0,definitelyNot:0,possible:0,minusLikely:0});
+  const rsvp=await env.DB.prepare(`SELECT count(*) AS responses,
+      coalesce(sum(CASE WHEN attendance='attending' THEN guests ELSE 0 END),0) AS attending,
+      coalesce(sum(CASE WHEN attendance='attending' AND events IN ('both','reception') THEN guests ELSE 0 END),0) AS reception,
+      coalesce(sum(CASE WHEN attendance='attending' AND events IN ('both','holy-matrimony') THEN guests ELSE 0 END),0) AS holyMat,
+      coalesce(sum(CASE WHEN attendance='not-attending' THEN 1 ELSE 0 END),0) AS declined
+    FROM rsvp_responses`).first();
+  return {categories:rows,total,
+    rsvp:{responses:Number(rsvp?.responses)||0,attending:Number(rsvp?.attending)||0,
+      reception:Number(rsvp?.reception)||0,holyMat:Number(rsvp?.holyMat)||0,declined:Number(rsvp?.declined)||0,
+      awaiting:Math.max(total.invitations-(Number(rsvp?.responses)||0),0)}};
+}
+// One conditional write per RSVP. A retried submit carries the same request ID
+// and reads the stored answer back instead of writing a second one.
+async function saveGuestRsvp(env,{hash,name,attendance,guests,events,message,requestId,maxGuests}) {
+  const existing=await env.DB.prepare('SELECT request_id,attendance,guests,events,submitted_at FROM rsvp_responses WHERE code_hash=?').bind(hash).first();
+  if(existing&&existing.request_id&&existing.request_id===requestId) {
+    return {ok:true,updated:existing.attendance!==attendance||existing.guests!==guests||existing.events!==events,
+      submittedAt:new Date(existing.submitted_at).toISOString(),recovered:true};
+  }
+  const now=Date.now();
+  const party=attendance==='attending'?guests:0;
+  const event=attendance==='attending'?events:'';
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO rsvp_responses(code_hash,name,attendance,guests,events,message,request_id,submitted_at,updated_at)
+      VALUES(?,?,?,?,?,?,?,?,?)
+      ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,attendance=excluded.attendance,guests=excluded.guests,
+        events=excluded.events,message=excluded.message,request_id=excluded.request_id,updated_at=excluded.updated_at`)
+      .bind(hash,name,attendance,party,event,String(message||'').slice(0,500),requestId,now,now),
+    // The camera quota follows the answer: an attending party of two unlocks
+    // twenty-four photos, a decline closes it.
+    env.DB.prepare('UPDATE guests SET camera_exposures=? WHERE code_hash=?')
+      .bind(Math.min(party,maxGuests)*EXPOSURES_PER_GUEST,hash)
+  ]);
+  return {ok:true,updated:Boolean(existing),submittedAt:new Date(now).toISOString()};
+}
+// While the sheet owns the list these rows are a copy of the Guests and RSVP
+// tabs; the dashboard reads them and a takeover needs no import.
+function mirrorGuestStatements(env,guests,rsvp,version) {
+  const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
+  const payload=JSON.stringify(guests);
+  const now=Date.now();
+  const statements=[
+    env.DB.prepare(`DELETE FROM guests WHERE ${condition}
+      AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(version,payload),
+    env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked)
+      SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),
+        json_extract(value,'$.cameraExposures'),json_extract(value,'$.revoked')
+      FROM json_each(?) WHERE ${condition}
+      ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,
+        camera_exposures=excluded.camera_exposures,revoked=excluded.revoked
+      WHERE ${condition} AND (guests.name<>excluded.name OR guests.max_guests<>excluded.max_guests
+        OR guests.camera_exposures<>excluded.camera_exposures OR guests.revoked<>excluded.revoked)`).bind(payload,version,version),
+    env.DB.prepare(`DELETE FROM guest_details WHERE ${condition}
+      AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(version,payload),
+    env.DB.prepare(`INSERT INTO guest_details(code_hash,code,category,lang,likely_not,definitely_not,holy_mat,shared,created_at,updated_at)
+      SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.code'),json_extract(value,'$.category'),
+        json_extract(value,'$.lang'),json_extract(value,'$.likelyNot'),json_extract(value,'$.definitelyNot'),
+        json_extract(value,'$.holyMat'),json_extract(value,'$.shared'),?,?
+      FROM json_each(?) WHERE ${condition}
+      ON CONFLICT(code_hash) DO UPDATE SET code=excluded.code,category=excluded.category,lang=excluded.lang,
+        likely_not=excluded.likely_not,definitely_not=excluded.definitely_not,holy_mat=excluded.holy_mat,
+        shared=excluded.shared,updated_at=excluded.updated_at
+      WHERE ${condition} AND (guest_details.code<>excluded.code OR guest_details.category<>excluded.category
+        OR guest_details.lang<>excluded.lang OR guest_details.likely_not<>excluded.likely_not
+        OR guest_details.definitely_not<>excluded.definitely_not OR guest_details.holy_mat<>excluded.holy_mat
+        OR guest_details.shared<>excluded.shared)`).bind(now,now,payload,version,version)
+  ];
+  // `null` means the spreadsheet predates the RSVP snapshot, which must leave
+  // the mirrored answers alone instead of reading as "nobody answered".
+  if(Array.isArray(rsvp)) {
+    const rsvpPayload=JSON.stringify(rsvp);
+    statements.push(
+      env.DB.prepare(`DELETE FROM rsvp_responses WHERE ${condition}
+        AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(version,rsvpPayload),
+      env.DB.prepare(`INSERT INTO rsvp_responses(code_hash,name,attendance,guests,events,message,request_id,submitted_at,updated_at)
+        SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.attendance'),
+          json_extract(value,'$.guests'),coalesce(json_extract(value,'$.events'),''),coalesce(json_extract(value,'$.message'),''),
+          '',json_extract(value,'$.submittedAt'),?
+        FROM json_each(?) WHERE ${condition}
+        ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,attendance=excluded.attendance,guests=excluded.guests,
+          events=excluded.events,message=excluded.message,submitted_at=excluded.submitted_at,updated_at=excluded.updated_at
+        WHERE ${condition} AND (rsvp_responses.name<>excluded.name OR rsvp_responses.attendance<>excluded.attendance
+          OR rsvp_responses.guests<>excluded.guests OR rsvp_responses.events<>excluded.events
+          OR rsvp_responses.message<>excluded.message OR rsvp_responses.submitted_at<>excluded.submitted_at)`).bind(now,rsvpPayload,version,version)
+    );
+  }
+  return statements;
+}
 export async function sha256(value) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))), b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -301,13 +521,24 @@ export function validateSnapshot(body) {
   if (!Array.isArray(body.gifts) || !Array.isArray(body.wishlist)) throw Error('Invalid content');
   if (body.gifts.length>200 || body.wishlist.length>1000) throw Error('Invalid content');
   if (body.wishes!==undefined&&(!Array.isArray(body.wishes)||body.wishes.length>5000)) throw Error('Invalid wishes');
+  if (body.rsvp!==undefined&&(!Array.isArray(body.rsvp)||body.rsvp.length>5000)) throw Error('Invalid rsvp');
   const seen=new Set();
+  const rsvpSeen=new Set();
   return {
     guests: body.guests.map(row=>{
       if (!row || !/^[a-f0-9]{64}$/.test(row.codeHash) || seen.has(row.codeHash) || typeof row.name!=='string' || !row.name.trim() || row.name.length>100 || !Number.isInteger(row.maxGuests) || row.maxGuests<1 || row.maxGuests>100 || typeof row.revoked!=='boolean') throw Error('Invalid guest row');
       seen.add(row.codeHash);
       if(row.cameraExposures!==undefined&&(!Number.isInteger(row.cameraExposures)||row.cameraExposures<0||row.cameraExposures>1200))throw Error('Invalid guest row');
-      return {codeHash:row.codeHash,name:row.name.trim(),maxGuests:row.maxGuests,cameraExposures:row.cameraExposures??0,revoked:row.revoked?1:0};
+      // The planning columns beside the whitelist are optional, so a sheet that
+      // never had them keeps syncing with neutral defaults.
+      const code=row.code===undefined||row.code===null?'':String(row.code);
+      if(code&&!/^[a-zA-Z0-9]{8,64}$/.test(code)) throw Error('Invalid guest row');
+      const likelyNot=row.likelyNot===undefined?0:row.likelyNot;
+      const definitelyNot=row.definitelyNot===undefined?0:row.definitelyNot;
+      if(!Number.isInteger(likelyNot)||likelyNot<0||likelyNot>100||!Number.isInteger(definitelyNot)||definitelyNot<0||definitelyNot>100) throw Error('Invalid guest row');
+      return {codeHash:row.codeHash,name:row.name.trim(),maxGuests:row.maxGuests,cameraExposures:row.cameraExposures??0,revoked:row.revoked?1:0,
+        code,category:row.category===undefined?'':String(row.category).slice(0,40),
+        lang:row.lang==='id'?'id':'en',likelyNot,definitelyNot,holyMat:row.holyMat?1:0,shared:row.shared?1:0};
     }),
     // Gifts are built and sanitised by Apps Script. Only their size is bounded
     // here, so a broken sheet cannot bloat the edge copy.
@@ -321,6 +552,22 @@ export function validateSnapshot(body) {
     // sync must not read that as "the couple deleted every wish".
     wishesSent: Array.isArray(body.wishes),
     wishes: Array.isArray(body.wishes) ? sanitizeWishes(body.wishes) : null,
+    // Same rule for the RSVP tab: a sheet without it leaves the mirror alone.
+    rsvpSent: Array.isArray(body.rsvp),
+    rsvp: Array.isArray(body.rsvp) ? body.rsvp.flatMap(row=>{
+      if(!row||!/^[a-f0-9]{64}$/.test(row.codeHash)||rsvpSeen.has(row.codeHash)) return [];
+      const name=String(row.name??'').trim().slice(0,100);
+      const attendance=row.attendance;
+      if(!name||(attendance!=='attending'&&attendance!=='not-attending')) return [];
+      const guests=Number(row.guests);
+      if(!Number.isInteger(guests)||guests<0||guests>100) return [];
+      const events=attendance==='attending'?(EVENT_KEYS.has(row.events)?row.events:''):'';
+      if(attendance==='attending'&&!events) return [];
+      const submittedAt=Date.parse(row.submittedAt);
+      if(!Number.isFinite(submittedAt)||submittedAt<0) return [];
+      rsvpSeen.add(row.codeHash);
+      return [{codeHash:row.codeHash,name,attendance,guests,events,message:String(row.message??'').slice(0,500),submittedAt}];
+    }) : null,
     camera: parseSchedule(body.camera)
   };
 }
@@ -518,7 +765,6 @@ export default {
         // does change writes only the rows that differ.
         const condition='NOT EXISTS (SELECT 1 FROM sync_state WHERE id=1 AND source_version>?)';
         const guestPayload=JSON.stringify(rows);
-        const guestsDigest=await sha256(guestPayload);
         const contentDigest=await sha256(data.gifts+'\n'+data.wishlist);
         const cameraDigest=data.camera?await sha256(JSON.stringify([data.camera.openAt,data.camera.revealAt,data.camera.closeAt])):'';
         const source=await wishlistSource(env);
@@ -538,10 +784,26 @@ export default {
           try {wishDigest=await env.DB.prepare('SELECT wishes,mode FROM wishes_digest WHERE id=1').first();}
           catch {wishDigestReady=false;}
         }
+        // The guest list mirrors only while the sheet owns it. Once the dashboard
+        // has taken it over, the sheet's Guests and RSVP tabs are history and the
+        // next push must not put them back.
+        const guestsOwner=await guestsSource(env);
+        const rsvpPayload=data.rsvpSent?JSON.stringify(data.rsvp):'';
+        // The RSVP answers ride in the guest digest: they are part of the same
+        // tab-driven copy, and a new answer is a reason to refresh both.
+        const guestsDigest=await sha256(guestPayload+'\n'+rsvpPayload);
         const sameGuests=digestReady&&Boolean(digest)&&digest.guests===guestsDigest;
         const sameContent=digestReady&&Boolean(digest)&&digest.content===contentDigest;
         const sameCamera=digestReady&&Boolean(digest)&&digest.camera===cameraDigest;
-        const applyGuests=!sameGuests;
+        let applyGuests=!sameGuests;
+        let guestListKept=false;
+        if(applyGuests&&rows.length===0) {
+          // An empty payload is what a deleted or half-restored Guests tab looks
+          // like. Keeping the current whitelist beats trusting it.
+          const held=Number((await env.DB.prepare('SELECT count(*) AS n FROM guests').first())?.n)||0;
+          if(held>0){ applyGuests=false; guestListKept=true; }
+        }
+        if(applyGuests&&guestsOwner!=='sheet') applyGuests=false;
         const applyContent=!sameContent;
         const applyCamera=Boolean(data.camera)&&!sameCamera;
         // The wishlist mirror only has to run when the tab changed, or once
@@ -550,18 +812,7 @@ export default {
         const applyDigest=digestReady&&(applyGuests||applyContent||applyCamera||(digest?.mode||'')!==source);
         const statements=[];
         if(applyGuests) {
-          statements.push(
-            env.DB.prepare(`DELETE FROM guests WHERE ${condition}
-              AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(body.version,guestPayload),
-            env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked)
-              SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.name'),json_extract(value,'$.maxGuests'),
-                json_extract(value,'$.cameraExposures'),json_extract(value,'$.revoked')
-              FROM json_each(?) WHERE ${condition}
-              ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,
-                camera_exposures=excluded.camera_exposures,revoked=excluded.revoked
-              WHERE guests.name<>excluded.name OR guests.max_guests<>excluded.max_guests
-                OR guests.camera_exposures<>excluded.camera_exposures OR guests.revoked<>excluded.revoked`)
-              .bind(guestPayload,body.version));
+          statements.push(...mirrorGuestStatements(env,rows,data.rsvpSent?data.rsvp:null,body.version));
         }
         if(applyContent) {
           statements.push(env.DB.prepare(`INSERT INTO content(id,gifts,wishlist) VALUES(1,?,?)
@@ -606,7 +857,7 @@ export default {
         // Only a push that actually applied something logs, so `wrangler tail`
         // shows the real changes and not one line every five minutes.
         if(applyGuests||applyContent||applyCamera||mirrorWishes) {
-          console.log(JSON.stringify({sync:{version:body.version,count:rows.length,guests:applyGuests,content:applyContent,camera:applyCamera,wishlist:source,wishes:wishesOwner,statements:statements.length}}));
+          console.log(JSON.stringify({sync:{version:body.version,count:rows.length,guests:applyGuests,guestList:guestsOwner,guestsKept:guestListKept,content:applyContent,camera:applyCamera,wishlist:source,wishes:wishesOwner,statements:statements.length}}));
         }
         // While the sheet owns the wishlist, every sync refreshes the copy here.
         // Claims still go to Apps Script, so this stays a mirror; the copy is
@@ -622,7 +873,7 @@ export default {
         // Pictures only orphan when a gift row actually went away; scanning for
         // them on every push was 28 row reads per sync for nothing.
         if(dropped) await pruneWishlistImages(env);
-        return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet',wishes:wishesOwner,applied:{guests:applyGuests,content:applyContent,camera:applyCamera,statements:statements.length}});
+        return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet',wishes:wishesOwner,guests:guestsOwner,guestsKept:guestListKept,applied:{guests:applyGuests,content:applyContent,camera:applyCamera,statements:statements.length}});
       }
       if(path==='/validate' && request.method==='POST') {
         const text=await request.text();
@@ -645,44 +896,102 @@ export default {
       if(path==='/invite' && request.method==='GET') {
         const code=new URL(request.url).searchParams.get('code');
         if(typeof code!=='string'||!/^[a-zA-Z0-9]{8,64}$/.test(code)) return reply({ok:false,error:'Invalid invitation'},400);
-        const hash=await sha256(code);
-        let row;
-        try {
-          row=await env.DB.prepare('SELECT s.synced_at,g.name,g.max_guests,g.revoked,c.gifts,c.wishlist FROM sync_state s LEFT JOIN guests g ON g.code_hash=? LEFT JOIN content c ON c.id=1 WHERE s.id=1').bind(hash).first();
-        } catch {
-          // The content table is missing, so this database predates the
-          // mirror. Answer as unavailable and let the page read the sheet.
-          return reply({ok:false,unavailable:true},503);
+        const payload=await invitePayload(env,code);
+        if(payload.unavailable) return reply({ok:false,unavailable:true},503);
+        if(payload.invalid) return reply({ok:false,error:'Invalid invitation'},403);
+        return reply({ok:true,...payload});
+      }
+      // The guest list in the dashboard. While the sheet owns it this is the
+      // mirror; the takeover makes it the list, and the RSVP comes with it
+      // because an answer needs a guest the database knows.
+      if(path==='/guests/admin' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await guestListReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const url=new URL(request.url);
+        const limit=Math.min(Math.max(Number(url.searchParams.get('limit'))||50,1),100);
+        const offset=Math.max(Number(url.searchParams.get('offset'))||0,0);
+        const list=await readGuestList(env,{offset,limit,search:url.searchParams.get('search')||'',status:url.searchParams.get('status')||''});
+        return reply({ok:true,source:await guestsSource(env),total:list.total,guests:list.guests,summary:await readGuestSummary(env)});
+      }
+      if(path==='/guests/admin/save' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await guestListReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        if((await guestsSource(env))!=='edge') return reply({ok:false,error:'Take the guest list over before editing it here'},409);
+        const body=await request.json().catch(()=>null);
+        const name=guestName(body?.name);
+        if(!name) return reply({ok:false,error:'A guest needs a name'},400);
+        const maxGuests=smallCount(body?.maxGuests,2);
+        if(maxGuests<1) return reply({ok:false,error:'Allow at least one seat'},400);
+        const existing=/^[a-f0-9]{64}$/.test(String(body?.codeHash||''))?String(body.codeHash):'';
+        let hash=existing,code='';
+        if(!hash) {
+          // A new invitation: a code is generated unless the couple typed one,
+          // and it is permanent afterwards, because the RSVP and the guest's
+          // photos hang off the hash of it.
+          code=guestCode(body?.code)||newGuestCode();
+          hash=await sha256(code);
+          const clash=await env.DB.prepare('SELECT 1 FROM guests WHERE code_hash=?').bind(hash).first();
+          if(clash) return reply({ok:false,error:'That code already belongs to a guest'},409);
+        } else {
+          const current=await env.DB.prepare('SELECT code FROM guest_details WHERE code_hash=?').bind(hash).first();
+          code=current?.code||'';
         }
-        if(!row || !row.gifts || Date.now()-row.synced_at>Number(env.MAX_SYNC_AGE_SECONDS||900)*1000) return reply({ok:false,unavailable:true},503);
-        if(!row.name || row.revoked) return reply({ok:false,error:'Invalid invitation'},403);
-        // Once the edge owns the wishlist the list and its claims come straight
-        // from D1. Before that, the sheet's mirrored copy is used unchanged.
-        const source=await wishlistSource(env);
-        // The page needs to know whether the guestbook is still in the sheet,
-        // because writes go to a different place in each mode.
-        const wishesOwner=await wishesSource(env);
-        // The guest's own wish lives at the edge as soon as it owns the
-        // guestbook, whether or not the wishlist has been taken over too.
-        let ownWishRow=null;
-        if(wishesOwner==='edge') { try { ownWishRow=await readOwnWish(env,hash); } catch { ownWishRow=null; } }
+        const now=Date.now();
+        const revoked=body?.revoked===true?1:0;
+        // The camera quota follows the invitation size and the answer already on
+        // file, so shrinking a party does not leave a quota it never had.
+        const answer=await env.DB.prepare('SELECT attendance,guests FROM rsvp_responses WHERE code_hash=?').bind(hash).first();
+        const exposures=answer?.attendance==='attending'?Math.min(answer.guests,maxGuests)*EXPOSURES_PER_GUEST:0;
+        await env.DB.batch([
+          env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked) VALUES(?,?,?,?,?)
+            ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,
+              camera_exposures=excluded.camera_exposures,revoked=excluded.revoked`)
+            .bind(hash,name,maxGuests,exposures,revoked),
+          env.DB.prepare(`INSERT INTO guest_details(code_hash,code,category,lang,likely_not,definitely_not,holy_mat,shared,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(code_hash) DO UPDATE SET code=excluded.code,category=excluded.category,lang=excluded.lang,
+              likely_not=excluded.likely_not,definitely_not=excluded.definitely_not,holy_mat=excluded.holy_mat,
+              shared=excluded.shared,updated_at=excluded.updated_at`)
+            .bind(hash,code,guestCategory(body?.category),guestLanguage(body?.lang),
+              smallCount(body?.likelyNot),smallCount(body?.definitelyNot),
+              body?.holyMat===true?1:0,body?.shared===true?1:0,now,now)
+        ]);
+        return reply({ok:true,codeHash:hash,code,created:!existing});
+      }
+      if(path==='/guests/admin/remove' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if((await guestsSource(env))!=='edge') return reply({ok:false,error:'Take the guest list over before editing it here'},409);
+        const body=await request.json().catch(()=>null);
+        const hash=String(body?.codeHash||'');
+        if(!/^[a-f0-9]{64}$/.test(hash)) return reply({ok:false,error:'Invalid guest'},400);
+        // Photos already in the album keep their copy: they are the couple's
+        // memories and the album shows them by name, not by invitation.
+        await env.DB.batch([
+          env.DB.prepare('DELETE FROM guests WHERE code_hash=?').bind(hash),
+          env.DB.prepare('DELETE FROM guest_details WHERE code_hash=?').bind(hash),
+          env.DB.prepare('DELETE FROM rsvp_responses WHERE code_hash=?').bind(hash)
+        ]);
+        return reply({ok:true});
+      }
+      // One click, reversible, like the wishlist and the guestbook. A takeover
+      // refuses an empty copy, and one without codes would leave the couple
+      // unable to send a link until the next sheet push.
+      if(path==='/guests/admin/source' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        if(!await guestListReady(env)) return reply({ok:false,error:'Run the updated schema.sql first'},503);
+        const body=await request.json().catch(()=>null);
+        const source=body?.source==='edge'?'edge':'sheet';
         if(source==='edge') {
-          let wishlist;
-          try { wishlist=await readWishlist(env,hash); }
-          catch { return reply({ok:false,unavailable:true},503); }
-          return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source,wishesSource:wishesOwner,wish:ownWishRow});
+          const guests=Number((await env.DB.prepare('SELECT count(*) AS n FROM guests').first())?.n)||0;
+          const codes=Number((await env.DB.prepare("SELECT count(*) AS n FROM guest_details WHERE code<>''").first())?.n)||0;
+          if(!guests) return reply({ok:false,error:'The local guest list is empty; let one sheet sync run first'},409);
+          if(codes<guests) return reply({ok:false,error:'The invitation codes are still arriving; let one sheet sync run first'},409);
         }
-        // The mirror records who claimed a wish by code hash, so ownership is
-        // decided here without the raw code ever reaching the database.
-        let wishlist;
-        try {wishlist=JSON.parse(row.wishlist);}catch{return reply({ok:false,unavailable:true},503);}
-        if(!Array.isArray(wishlist)) return reply({ok:false,unavailable:true},503);
-        wishlist=wishlist.filter(item=>item&&item.hidden!==true).map(item=>({
-          id:item.id,name:item.name,description:item.description,image:item.image,
-          link:item.link,price:item.price,claimed:Boolean(item.claimed),
-          mine:Boolean(item.claimedByHash)&&item.claimedByHash===hash
-        }));
-        return reply({ok:true,guest:{name:row.name,maxGuests:row.max_guests},gifts:JSON.parse(row.gifts),wishlist,source:'sheet',wishesSource:wishesOwner,wish:ownWishRow});
+        await env.DB.prepare('INSERT INTO guests_config(id,source) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET source=excluded.source').bind(source).run();
+        // A hand-back has to put the sheet's rows back over the dashboard's
+        // edits, so the next sync must re-read them instead of trusting the digest.
+        try {await env.DB.prepare("UPDATE sync_digest SET guests='' WHERE id=1").run();} catch {}
+        return reply({ok:true,source});
       }
       // Words of Love, once the edge owns it: the feed is public to verified
       // guests and a wish is one upsert keyed by the guest's code hash.
@@ -995,9 +1304,57 @@ export default {
       // has to inject a <script> tag, which mobile browsers block. Forwarding
       // here removes that dependency. Writes still go straight to Apps Script,
       // so this route never sees a submitted RSVP. Nothing is cached or logged.
+      // The invitation page's RSVP, once D1 owns the guest list. The name comes
+      // from `guests`, never from the request, and the party size is checked
+      // against the invitation the guest was actually given.
+      if(path==='/rsvp' && request.method==='POST') {
+        if((await guestsSource(env))!=='edge') return reply({ok:false,error:'The RSVP still lives in the sheet'},409);
+        const body=await request.json().catch(()=>null);
+        const code=typeof body?.code==='string'?body.code:'';
+        if(!/^[a-zA-Z0-9]{8,64}$/.test(code)) return reply({ok:false,error:'Invalid invitation'},400);
+        const requestId=String(body?.requestId||'');
+        if(!/^[a-zA-Z0-9-]{8,80}$/.test(requestId)) return reply({ok:false,error:'Invalid RSVP request'},400);
+        const attendance=body?.attendance==='attending'?'attending':body?.attendance==='not-attending'?'not-attending':'';
+        if(!attendance) return reply({ok:false,error:'Choose an answer'},400);
+        const hash=await sha256(code);
+        const guest=await env.DB.prepare('SELECT name,max_guests,revoked FROM guests WHERE code_hash=?').bind(hash).first();
+        if(!guest||guest.revoked) return reply({ok:false,error:'Invalid invitation'},403);
+        let guests=0,events='';
+        if(attendance==='attending') {
+          const party=Number(body?.guests);
+          if(!Number.isInteger(party)||party<1||party>guest.max_guests) return reply({ok:false,error:'Party size exceeds invitation allowance'},400);
+          if(!EVENT_KEYS.has(body?.events)) return reply({ok:false,error:'Choose which events you can attend'},400);
+          guests=party;
+          events=body.events;
+        }
+        const result=await saveGuestRsvp(env,{hash,name:guest.name,attendance,guests,events,
+          message:String(body?.message??'').slice(0,500),requestId,maxGuests:guest.max_guests});
+        return reply(result);
+      }
       if(path==='/rsvp' && request.method==='GET') {
-        if(!env.RSVP_ENDPOINT) return reply({ok:false,error:'Not configured'},503);
         const incoming=new URL(request.url);
+        // Once the guest list lives here, the page's guest lookup and receipt
+        // checks are answered locally: the sheet no longer holds the RSVP, and
+        // an invitation the sheet never learned about still has to work.
+        if(await guestsSource(env)==='edge') {
+          const action=incoming.searchParams.get('action')||'guest';
+          const code=incoming.searchParams.get('code')||'';
+          if(action==='guest'&&/^[a-zA-Z0-9]{8,64}$/.test(code)) {
+            const payload=await invitePayload(env,code);
+            if(payload.unavailable) return reply({ok:false,unavailable:true},503);
+            if(payload.invalid) return reply({ok:false,error:'Invalid invitation'},403);
+            return reply({ok:true,...payload});
+          }
+          if(action==='receipt') {
+            const hash=await sha256(code);
+            const row=await env.DB.prepare('SELECT request_id,attendance,guests,events,submitted_at FROM rsvp_responses WHERE code_hash=?').bind(hash).first().catch(()=>null);
+            if(row&&row.request_id===String(incoming.searchParams.get('requestId')||'')) {
+              return reply({ok:true,updated:false,submittedAt:new Date(row.submitted_at).toISOString(),recovered:true});
+            }
+            return reply({ok:false,pending:true});
+          }
+        }
+        if(!env.RSVP_ENDPOINT) return reply({ok:false,error:'Not configured'},503);
         const target=new URL(env.RSVP_ENDPOINT);
         incoming.searchParams.forEach((value,key)=>{
           if(key!=='callback') target.searchParams.set(key,value);

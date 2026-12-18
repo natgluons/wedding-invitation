@@ -25,10 +25,9 @@ window.WEDDING_CONFIG = {
   calendarLocation: 'Grand Mercure Kemayoran, Jakarta, Indonesia',
   calendarDetails: '',
 
-  // Public address of the published invitation, used as the default base when
-  // generating guest links with `node tools/generate-links.js`.
-  // Example: 'https://yourname.github.io/wedding-invitation/'
-  siteUrl: '',
+  // Public address of the published invitation, used as the base for guest
+  // links: the dashboard's "Copy link" and `node tools/generate-links.js`.
+  siteUrl: 'https://wedding-natasha.richardputra.com/',
 
   // Optional WhatsApp number for the "message us instead" fallback.
   // Country code, digits only, no plus sign. Example: '6281234567890'

@@ -216,6 +216,40 @@
     .wish-admin-actions { display: flex; gap: 6px; justify-content: flex-end; }
     .wish-admin-actions button { padding: 6px 12px; font-size: .78rem; }
     #wishesMore { display: block; margin: 18px auto 0; }
+    .guest-summary { display: grid; gap: 14px; margin: 0 0 22px; }
+    .guest-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
+    .guest-tile { padding: 14px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; text-align: center; }
+    .guest-tile strong { display: block; font-family: var(--font-display); font-size: 1.7rem; line-height: 1.15; }
+    .guest-tile span { color: var(--muted); font-size: .7rem; letter-spacing: .07em; text-transform: uppercase; }
+    .guest-tile.is-warn strong { color: var(--red); }
+    .guest-table-wrap { overflow-x: auto; }
+    .guest-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+    .guest-table th, .guest-table td { padding: 7px 9px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    .guest-table th:first-child, .guest-table td:first-child { text-align: left; }
+    .guest-table th { color: var(--muted); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
+    .guest-table tfoot td { font-weight: 700; border-bottom: 0; }
+    .guest-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 14px; }
+    .guest-filters input, .guest-filters select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-transform: none; }
+    .guest-filters input { flex: 1 1 220px; max-width: 340px; }
+    .guest-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .guest-card { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; text-align: left; }
+    .guest-card.is-revoked { opacity: .58; }
+    .guest-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
+    .guest-name { font-family: var(--font-display); font-size: 1.12rem; font-weight: 600; }
+    .guest-badge { padding: 1px 8px; border-radius: 999px; background: var(--paper-deep); color: var(--red-dark); font-size: .68rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .guest-badge.is-attending { background: #e8efdc; color: #44552f; }
+    .guest-badge.is-declined { background: #f4dedd; color: var(--red-dark); }
+    .guest-badge.is-revoked { background: #efe3e2; color: var(--red-dark); }
+    .guest-badge.is-quiet { background: transparent; color: var(--muted); }
+    .guest-meta, .guest-rsvp { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
+    .guest-rsvp { white-space: pre-wrap; }
+    .guest-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+    .guest-actions button { padding: 6px 12px; font-size: .78rem; }
+    .wishlist-form select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
+    .wishlist-form label.check { display: flex; align-items: center; gap: 8px; justify-content: flex-start; text-align: left; }
+    .wishlist-form label.check input { width: auto; min-height: 0; }
+    .wishlist-form select:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    #guestsMore { display: block; margin: 18px auto 0; }
     @media (max-width: 640px) {
       .shell { padding-top: 30px; }
       .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -257,6 +291,7 @@
         <button id="photosTab" type="button" class="tab" role="tab" aria-controls="photosPanel" aria-selected="true" data-panel="photosPanel">Photos</button>
         <button id="wishlistTab" type="button" class="tab" role="tab" aria-controls="wishlistPanel" aria-selected="false" data-panel="wishlistPanel">Wishlist</button>
         <button id="wishesTab" type="button" class="tab" role="tab" aria-controls="wishesPanel" aria-selected="false" data-panel="wishesPanel">Wishes</button>
+        <button id="guestsTab" type="button" class="tab" role="tab" aria-controls="guestsPanel" aria-selected="false" data-panel="guestsPanel">Guests</button>
       </nav>
 
       <div id="photosPanel" role="tabpanel" aria-labelledby="photosTab">
@@ -336,6 +371,89 @@
         <p id="wishesEmpty" class="empty" hidden>No wishes yet.</p>
         <ul id="wishFeed" class="wish-admin-list"></ul>
         <button id="wishesMore" type="button" class="ghost" hidden>Show more</button>
+      </div>
+
+      <div id="guestsPanel" role="tabpanel" aria-labelledby="guestsTab" hidden>
+        <div class="wishlist-source" id="guestsSource">
+          <h2>Guest list</h2>
+          <p id="guestsSourceNote" class="hint"></p>
+          <div class="toolbar-actions">
+            <button id="takeOverGuestsButton" type="button">Take over the guest list</button>
+            <button id="handBackGuestsButton" type="button" class="ghost" hidden>Hand it back to the sheet</button>
+          </div>
+        </div>
+
+        <div class="guest-summary" id="guestSummary" hidden>
+          <div class="guest-tiles" id="guestTiles"></div>
+          <div class="guest-table-wrap">
+            <table class="guest-table" id="guestSummaryTable">
+              <thead>
+                <tr><th>Side</th><th>Invitations</th><th>People</th><th>Likely not</th><th>Definitely not</th><th>Possible</th><th>Minus likely not</th></tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="hint" id="guestCapacityNote"></p>
+        </div>
+
+        <form class="wishlist-form" id="guestForm">
+          <h2 id="guestFormTitle">Add a guest</h2>
+          <input type="hidden" id="guestHash" />
+          <label for="guestName">Name
+            <input id="guestName" name="guestName" maxlength="100" required />
+          </label>
+          <label for="guestSeats">Seats
+            <input id="guestSeats" name="guestSeats" type="number" min="1" max="100" value="2" required />
+          </label>
+          <label for="guestCategory">Side
+            <input id="guestCategory" name="guestCategory" list="guestCategories" maxlength="40" placeholder="Nat, Gilbert, Lili, Richard" />
+            <datalist id="guestCategories"></datalist>
+          </label>
+          <label for="guestLang">Language
+            <select id="guestLang" name="guestLang">
+              <option value="en">English</option>
+              <option value="id">Bahasa Indonesia</option>
+            </select>
+          </label>
+          <label for="guestLikely">Likely not coming
+            <input id="guestLikely" name="guestLikely" type="number" min="0" max="100" value="0" />
+          </label>
+          <label for="guestDefinite">Definitely not coming
+            <input id="guestDefinite" name="guestDefinite" type="number" min="0" max="100" value="0" />
+          </label>
+          <label for="guestCodeInput" class="wide" id="guestCodeField">Invitation code
+            <input id="guestCodeInput" name="guestCodeInput" maxlength="64" placeholder="Leave blank to generate one" autocomplete="off" />
+          </label>
+          <label class="check" for="guestHolyMat">
+            <input id="guestHolyMat" name="guestHolyMat" type="checkbox" />
+            Invited to Holy Matrimony
+          </label>
+          <label class="check" for="guestShared">
+            <input id="guestShared" name="guestShared" type="checkbox" />
+            Invitation already sent
+          </label>
+          <div class="wishlist-form-actions">
+            <button type="submit" id="guestSaveButton">Save guest</button>
+            <button type="button" id="guestCancelButton" class="ghost" hidden>Cancel edit</button>
+          </div>
+        </form>
+
+        <div class="list-head">
+          <h2>Guests</h2>
+          <p id="guestCount" class="count"></p>
+        </div>
+        <div class="guest-filters">
+          <input id="guestSearch" type="search" placeholder="Search name, code or side" autocomplete="off" />
+          <select id="guestStatus">
+            <option value="">Everyone</option>
+            <option value="attending">Coming</option>
+            <option value="declined">Not coming</option>
+            <option value="waiting">Waiting to answer</option>
+          </select>
+        </div>
+        <p id="guestsEmpty" class="empty" hidden>No guests yet.</p>
+        <ul id="guestList" class="guest-list"></ul>
+        <button id="guestsMore" type="button" class="ghost" hidden>Show more guests</button>
       </div>
     </section>
 
@@ -423,6 +541,48 @@
       let wishes = [];
       let wishesSource = 'sheet';
       let wishesTotal = 0;
+      const guestForm = document.getElementById('guestForm');
+      const guestFormTitle = document.getElementById('guestFormTitle');
+      const guestList = document.getElementById('guestList');
+      const guestCount = document.getElementById('guestCount');
+      const guestsEmpty = document.getElementById('guestsEmpty');
+      const guestsMore = document.getElementById('guestsMore');
+      const guestSearch = document.getElementById('guestSearch');
+      const guestStatus = document.getElementById('guestStatus');
+      const guestsSourceNote = document.getElementById('guestsSourceNote');
+      const takeOverGuestsButton = document.getElementById('takeOverGuestsButton');
+      const handBackGuestsButton = document.getElementById('handBackGuestsButton');
+      const guestSummary = document.getElementById('guestSummary');
+      const guestTiles = document.getElementById('guestTiles');
+      const guestSummaryTable = document.getElementById('guestSummaryTable');
+      const guestCapacityNote = document.getElementById('guestCapacityNote');
+      const guestCategories = document.getElementById('guestCategories');
+      const guestSaveButton = document.getElementById('guestSaveButton');
+      const guestCancelButton = document.getElementById('guestCancelButton');
+      const guestCodeField = document.getElementById('guestCodeField');
+      const guestFields = {
+        hash: document.getElementById('guestHash'),
+        name: document.getElementById('guestName'),
+        seats: document.getElementById('guestSeats'),
+        category: document.getElementById('guestCategory'),
+        lang: document.getElementById('guestLang'),
+        likely: document.getElementById('guestLikely'),
+        definite: document.getElementById('guestDefinite'),
+        code: document.getElementById('guestCodeInput'),
+        holyMat: document.getElementById('guestHolyMat'),
+        shared: document.getElementById('guestShared')
+      };
+      const GUESTS_PAGE = 50;
+      // The venue plan: the couple tracks confirmations against this number.
+      const GUEST_CAPACITY = 250;
+      const EVENT_LABELS = {
+        'both': 'Holy Matrimony + Reception',
+        'holy-matrimony': 'Holy Matrimony only',
+        'reception': 'Reception only'
+      };
+      let guests = [];
+      let guestsSource = 'sheet';
+      let guestsTotal = 0;
       const wishlistForm = document.getElementById('wishlistForm');
       const wishlistFormTitle = document.getElementById('wishlistFormTitle');
       const giftSaveButton = document.getElementById('giftSaveButton');
@@ -1063,12 +1223,359 @@
         }
       }
 
+      const INVITE_BASE = String(config.siteUrl || 'https://wedding-natasha.richardputra.com/');
+      // The link the sheet used to build by hand. The code is permanent, the
+      // language is the guest's own, and the name personalises the greeting.
+      function guestLink(guest) {
+        const url = new URL(INVITE_BASE);
+        url.searchParams.set('code', guest.code);
+        url.searchParams.set('lang', guest.lang || 'en');
+        url.searchParams.set('name', guest.name);
+        return url.href;
+      }
+
+      function guestMessage(guest) {
+        const link = guestLink(guest);
+        const name = guest.name;
+        if (guest.lang === 'id') {
+          return `Kepada ${name},
+
+Dengan penuh sukacita, kami ingin mengundang Anda untuk merayakan hari pernikahan kami.
+
+🗓️ Minggu, 17 Januari 2027
+📍 Grand Mercure Jakarta Kemayoran
+
+Informasi acara dan cara RSVP dapat dilihat melalui undangan digital kami:
+
+${link}
+
+Mohon konfirmasi kehadiran Anda paling lambat 3 Januari 2027. Kami hanya dapat menampung tamu yang telah mengonfirmasi kehadirannya.
+
+Kehadiran Anda akan sangat berarti bagi kami di awal babak baru ini.
+
+Dengan cinta,
+Richard & Natasha`;
+        }
+        return `Dear ${name},
+
+With love and joy, we would like to invite you to celebrate our wedding day with us.
+
+🗓️ Sunday, 17 January 2027
+📍 Grand Mercure Jakarta Kemayoran
+
+Please find the event details and RSVP information through our digital invitation below:
+
+${link}
+
+Kindly RSVP by 3 January 2027 to secure your place. Please note that we can only accommodate guests who have confirmed their attendance in advance.
+
+It would mean so much to us to have you there as we begin this new chapter together.
+
+With love,
+Richard & Natasha`;
+      }
+
+      async function copyText(text, label) {
+        try {
+          await navigator.clipboard.writeText(text);
+          setStatus(`${label} copied.`, 'ok');
+        } catch {
+          setStatus('The browser refused the clipboard. Copy the text from the row by hand.', 'error');
+        }
+      }
+
+      function renderGuestSummary(summary) {
+        if (!summary) {
+          guestSummary.hidden = true;
+          return;
+        }
+        guestSummary.hidden = false;
+        const { total, rsvp, categories } = summary;
+        // The sheet's own planning tiles, with the venue plan next to them.
+        const tiles = [
+          ['Invitations', total.invitations, false],
+          ['People invited', total.people, false],
+          ['Possible', total.possible, false],
+          ['Minus likely not', total.minusLikely, false],
+          ['Coming now', rsvp.attending, rsvp.attending > GUEST_CAPACITY],
+          ['Reception', rsvp.reception, false],
+          ['Holy Matrimony', rsvp.holyMat, false],
+          ['Waiting to answer', rsvp.awaiting, false]
+        ];
+        guestTiles.replaceChildren(...tiles.map(([label, value, warn]) => {
+          const tile = document.createElement('div');
+          tile.className = 'guest-tile' + (warn ? ' is-warn' : '');
+          const number = document.createElement('strong');
+          number.textContent = String(value);
+          const caption = document.createElement('span');
+          caption.textContent = label;
+          tile.append(number, caption);
+          return tile;
+        }));
+        guestSummaryTable.tBodies[0].replaceChildren(...(categories || []).map(row => {
+          const tr = document.createElement('tr');
+          for (const value of [row.category, row.invitations, row.people, row.likelyNot, row.definitelyNot, row.possible, row.minusLikely]) {
+            const cell = document.createElement('td');
+            cell.textContent = String(value);
+            tr.append(cell);
+          }
+          return tr;
+        }));
+        guestCapacityNote.textContent = rsvp.attending > GUEST_CAPACITY
+          ? `${rsvp.attending} guests have confirmed, over the ${GUEST_CAPACITY}-person plan.`
+          : `${rsvp.attending} of the ${GUEST_CAPACITY}-person plan confirmed so far.`;
+      }
+
+      function guestCard(guest, editable) {
+        const card = document.createElement('li');
+        card.className = 'guest-card' + (guest.revoked ? ' is-revoked' : '');
+        card.dataset.hash = guest.codeHash;
+
+        const identity = document.createElement('div');
+        identity.className = 'guest-identity';
+        const badge = (text, kind = '') => {
+          const span = document.createElement('span');
+          span.className = 'guest-badge' + (kind ? ' is-' + kind : '');
+          span.textContent = text;
+          identity.append(span);
+        };
+        const name = document.createElement('strong');
+        name.className = 'guest-name';
+        name.textContent = guest.name;
+        identity.append(name);
+        if (guest.category) badge(guest.category);
+        badge(guest.lang === 'id' ? 'ID' : 'EN', 'quiet');
+        if (guest.holyMat) badge('Holy Mat', 'quiet');
+        if (guest.shared) badge('Sent', 'quiet');
+        if (guest.revoked) badge('Revoked', 'revoked');
+        else if (guest.rsvp) {
+          badge(guest.rsvp.attendance === 'attending' ? `Coming · ${guest.rsvp.guests}` : 'Not coming',
+            guest.rsvp.attendance === 'attending' ? 'attending' : 'declined');
+        } else badge('Waiting', 'quiet');
+
+        const meta = document.createElement('p');
+        meta.className = 'guest-meta';
+        meta.textContent = [
+          guest.code ? `Code ${guest.code}` : 'No code yet',
+          `${guest.maxGuests} seat${guest.maxGuests === 1 ? '' : 's'}`,
+          guest.likelyNot ? `${guest.likelyNot} likely not` : '',
+          guest.definitelyNot ? `${guest.definitelyNot} definitely not` : ''
+        ].filter(Boolean).join(' · ');
+        card.append(identity, meta);
+
+        if (guest.rsvp) {
+          const answer = document.createElement('p');
+          answer.className = 'guest-rsvp';
+          const detail = guest.rsvp.attendance === 'attending'
+            ? `${guest.rsvp.guests} guest${guest.rsvp.guests === 1 ? '' : 's'} · ${EVENT_LABELS[guest.rsvp.events] || guest.rsvp.events}`
+            : 'Not attending';
+          answer.textContent = `${detail} · answered ${formatTime(guest.rsvp.submittedAt)}`
+            + (guest.rsvp.message ? `\n“${guest.rsvp.message}”` : '');
+          card.append(answer);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'guest-actions';
+        // Copying works even while the sheet owns the list: the codes are
+        // already mirrored here and nothing is written.
+        const copyLink = document.createElement('button');
+        copyLink.type = 'button';
+        copyLink.className = 'ghost';
+        copyLink.textContent = 'Copy link';
+        copyLink.addEventListener('click', () => copyText(guestLink(guest), `Link for ${guest.name}`));
+        const copyMessage = document.createElement('button');
+        copyMessage.type = 'button';
+        copyMessage.className = 'ghost';
+        copyMessage.textContent = 'Copy message';
+        copyMessage.addEventListener('click', () => copyText(guestMessage(guest), `Message for ${guest.name}`));
+        actions.append(copyLink, copyMessage);
+        if (editable) {
+          const edit = document.createElement('button');
+          edit.type = 'button';
+          edit.className = 'ghost';
+          edit.textContent = 'Edit';
+          edit.addEventListener('click', () => editGuest(guest));
+          const revoke = document.createElement('button');
+          revoke.type = 'button';
+          revoke.className = 'ghost';
+          revoke.textContent = guest.revoked ? 'Restore' : 'Revoke';
+          revoke.addEventListener('click', () => saveGuest({
+            codeHash: guest.codeHash, name: guest.name, maxGuests: guest.maxGuests,
+            category: guest.category, lang: guest.lang, likelyNot: guest.likelyNot,
+            definitelyNot: guest.definitelyNot, holyMat: guest.holyMat,
+            shared: guest.shared, revoked: !guest.revoked
+          }));
+          const remove = document.createElement('button');
+          remove.type = 'button';
+          remove.className = 'remove';
+          remove.textContent = 'Remove';
+          remove.addEventListener('click', () => removeGuest(guest));
+          actions.append(edit, revoke, remove);
+        }
+        card.append(actions);
+        return card;
+      }
+
+      function renderGuests(data, append) {
+        guestsSource = data.source;
+        guestsTotal = Number(data.total) || 0;
+        const edge = guestsSource === 'edge';
+        guestsSourceNote.textContent = edge
+          ? 'The guest list now lives here. New guests, edits and RSVPs stay in D1; the sheet’s Guests and RSVP tabs are history.'
+          : 'The sheet’s Guests tab still owns the list. Codes and links can be copied here, but take it over before adding or editing a guest.';
+        takeOverGuestsButton.hidden = edge;
+        handBackGuestsButton.hidden = !edge;
+        guestForm.inert = !edge;
+        guestSaveButton.disabled = !edge;
+        const items = data.guests || [];
+        guests = append ? guests.concat(items) : items;
+        if (!append) guestList.replaceChildren();
+        for (const guest of items) guestList.append(guestCard(guest, edge));
+        guestsEmpty.hidden = guests.length > 0;
+        guestsEmpty.textContent = edge ? 'No guest matches this filter.' : 'No guests copied here yet. Let one sheet sync run, then take the list over.';
+        guestsMore.hidden = guests.length >= guestsTotal;
+        guestsMore.textContent = `Show more guests (${Math.max(guestsTotal - guests.length, 0)} left)`;
+        guestCount.textContent = guestsTotal
+          ? `${guestsTotal} guest${guestsTotal === 1 ? '' : 's'} · showing ${guests.length}`
+          : '';
+        renderGuestSummary(data.summary);
+        // The side is a suggestion list, not a closed set: a new side is fine.
+        const sides = (data.summary?.categories || [])
+          .map(row => row.category)
+          .filter(side => side && side !== '-');
+        guestCategories.replaceChildren(...sides.map(side => {
+          const option = document.createElement('option');
+          option.value = side;
+          return option;
+        }));
+      }
+
+      async function refreshGuests(append = false) {
+        try {
+          const offset = append ? guests.length : 0;
+          const params = new URLSearchParams({offset: String(offset), limit: String(GUESTS_PAGE)});
+          const search = guestSearch.value.trim();
+          if (search) params.set('search', search);
+          if (guestStatus.value) params.set('status', guestStatus.value);
+          const data = await api(`/guests/admin?${params}`);
+          renderGuests(data, append);
+        } catch (error) {
+          // A database that has not run the newest schema must not lock the
+          // couple out of the photos, the wishlist or the guestbook.
+          if (error.status === 401) throw error;
+          guestsSource = 'unavailable';
+          guestsSourceNote.textContent = error.message;
+          takeOverGuestsButton.hidden = true;
+          handBackGuestsButton.hidden = true;
+          guestList.replaceChildren();
+          guestCount.textContent = '';
+          guestsEmpty.hidden = true;
+          guestsMore.hidden = true;
+          guestSummary.hidden = true;
+          guestForm.inert = true;
+        }
+      }
+
+      async function saveGuest(payload) {
+        try {
+          setStatus(payload.codeHash ? 'Saving the guest…' : 'Adding the guest…');
+          const data = await api('/guests/admin/save', {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+          });
+          const added = !payload.codeHash;
+          resetGuestForm();
+          await refreshGuests();
+          setStatus(added
+            ? `Guest added with code ${data.code}. Copy the link when you are ready.`
+            : 'Guest saved.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function removeGuest(guest) {
+        if (!confirm(`Remove ${guest.name} and their invitation? Their photos stay in the album, but the link stops working and their RSVP is deleted.`)) return;
+        try {
+          setStatus('Removing the guest…');
+          await api('/guests/admin/remove', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({codeHash: guest.codeHash})
+          });
+          await refreshGuests();
+          setStatus('Guest removed.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function setGuestsSource(source) {
+        if (source === 'edge' && !confirm('Take the guest list over? From now on new guests and edits happen here, and the sheet’s Guests and RSVP tabs are ignored.')) return;
+        if (source === 'sheet' && !confirm('Hand the guest list back to the sheet? The next sync replaces these rows with the Guests tab, so guests added here are lost.')) return;
+        try {
+          setStatus(source === 'edge' ? 'Taking over the guest list…' : 'Handing the guest list back…');
+          await api('/guests/admin/source', {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({source})
+          });
+          resetGuestForm();
+          await refreshGuests();
+          setStatus(source === 'edge'
+            ? 'The guest list now lives here. The sheet’s Guests tab is ignored from now on.'
+            : 'The sheet owns the guest list again.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      function editGuest(guest) {
+        guestFormTitle.textContent = 'Edit guest';
+        guestFields.hash.value = guest.codeHash;
+        guestFields.name.value = guest.name;
+        guestFields.seats.value = String(guest.maxGuests);
+        guestFields.category.value = guest.category || '';
+        guestFields.lang.value = guest.lang || 'en';
+        guestFields.likely.value = String(guest.likelyNot || 0);
+        guestFields.definite.value = String(guest.definitelyNot || 0);
+        guestFields.holyMat.checked = Boolean(guest.holyMat);
+        guestFields.shared.checked = Boolean(guest.shared);
+        guestFields.code.value = guest.code || '';
+        guestFields.code.readOnly = true;
+        // The code is permanent: the guest's link, their photos and their RSVP
+        // all hang off the hash of it, so editing it would orphan them.
+        guestCodeField.hidden = true;
+        guestSaveButton.textContent = 'Save changes';
+        guestCancelButton.hidden = false;
+        guestForm.scrollIntoView({behavior: 'smooth', block: 'center'});
+        guestFields.name.focus({preventScroll: true});
+      }
+
+      function resetGuestForm() {
+        guestFormTitle.textContent = 'Add a guest';
+        guestFields.hash.value = '';
+        guestFields.name.value = '';
+        guestFields.seats.value = '2';
+        guestFields.category.value = '';
+        guestFields.lang.value = 'en';
+        guestFields.likely.value = '0';
+        guestFields.definite.value = '0';
+        guestFields.holyMat.checked = false;
+        guestFields.shared.checked = false;
+        guestFields.code.value = '';
+        guestFields.code.readOnly = false;
+        guestCodeField.hidden = false;
+        guestSaveButton.textContent = 'Save guest';
+        guestCancelButton.hidden = true;
+      }
+
       async function signIn(password) {
         authorization = basicAuth(password);
         try {
           await refresh(true);
           await refreshWishlist();
           await refreshWishes();
+          await refreshGuests();
         } catch (error) {
           authorization = '';
           if (error.status === 401) {
@@ -1167,6 +1674,7 @@
         });
         refreshWishlist().catch(() => {});
         refreshWishes().catch(() => {});
+        refreshGuests().catch(() => {});
       });
       for (const tab of document.querySelectorAll('.tabs .tab')) {
         tab.addEventListener('click', () => {
@@ -1181,6 +1689,36 @@
       takeOverWishesButton.addEventListener('click', () => setWishesSource('edge'));
       handBackWishesButton.addEventListener('click', () => setWishesSource('sheet'));
       wishesMore.addEventListener('click', () => refreshWishes(true).catch(() => {}));
+      takeOverGuestsButton.addEventListener('click', () => setGuestsSource('edge'));
+      handBackGuestsButton.addEventListener('click', () => setGuestsSource('sheet'));
+      guestsMore.addEventListener('click', () => refreshGuests(true).catch(() => {}));
+      guestCancelButton.addEventListener('click', resetGuestForm);
+      guestForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const hash = guestFields.hash.value.trim();
+        const payload = {
+          name: guestFields.name.value.trim(),
+          maxGuests: Number(guestFields.seats.value),
+          category: guestFields.category.value.trim(),
+          lang: guestFields.lang.value,
+          likelyNot: Number(guestFields.likely.value),
+          definitelyNot: Number(guestFields.definite.value),
+          holyMat: guestFields.holyMat.checked,
+          shared: guestFields.shared.checked
+        };
+        if (hash) payload.codeHash = hash;
+        else payload.code = guestFields.code.value.trim();
+        if (!payload.name) { setStatus('Give the guest a name.', 'error'); return; }
+        saveGuest(payload);
+      });
+      // Searching is debounced so a typed name costs one request, not one per
+      // keystroke.
+      let guestSearchTimer = 0;
+      guestSearch.addEventListener('input', () => {
+        clearTimeout(guestSearchTimer);
+        guestSearchTimer = setTimeout(() => refreshGuests().catch(() => {}), 300);
+      });
+      guestStatus.addEventListener('change', () => refreshGuests().catch(() => {}));
       copyImagesButton.addEventListener('click', copyAllGiftImages);
       giftCancelButton.addEventListener('click', resetGiftForm);
       wishlistForm.addEventListener('submit', event => {

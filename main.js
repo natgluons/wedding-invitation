@@ -985,6 +985,9 @@
   // 'sheet' until the edge mirror says otherwise: the guestbook moves to D1 in
   // one dashboard click, and the page has to know which side it is talking to.
   let wishesSource = 'sheet';
+  // Who owns the RSVP. It follows the guest list: once the dashboard owns the
+  // guests, an answer is written to D1 because the sheet cannot look them up.
+  let rsvpSource = 'sheet';
   // The feed is fetched once at startup and again when the mirror reveals the
   // edge owns it. Without this counter the slower sheet answer could land last
   // and overwrite the edge feed.
@@ -1520,13 +1523,21 @@
         // Once the edge owns the guestbook, its own wish and feed come from D1
         // and the sheet's stale copy must not be rendered over them.
         wishesSource = mirror.wishesSource === 'edge' ? 'edge' : 'sheet';
+        // Same rule for the RSVP: the mirror says whether the answer is saved in
+        // D1 or still in the spreadsheet.
+        rsvpSource = mirror.rsvpSource === 'edge' ? 'edge' : 'sheet';
         if (wishesSource === 'edge') {
           if (mirror.wish !== undefined) { ownWish = mirror.wish || null; renderOwnWish(); }
           loadWishes();
         }
         finishOpening();
       }
-      const result = await backendQuery({action: 'guest', code: inviteCode});
+      // When D1 owns the guest list the mirror is the whole record: the saved
+      // answer travels with it, so Apps Script is not asked at all and a guest
+      // the spreadsheet has never seen still gets their invitation.
+      const result = mirror && mirror.rsvpSource === 'edge'
+        ? {ok: true, guest: mirror.guest, gifts: mirror.gifts, wish: mirror.wish, response: mirror.response}
+        : await backendQuery({action: 'guest', code: inviteCode});
       if (!result.ok || !result.guest || !String(result.guest.name || '').trim() || !Number.isInteger(result.guest.maxGuests) || result.guest.maxGuests < 1 || result.guest.maxGuests > 100) {
         personalization = {invitedName: '', seats: null};
         guestNameInput.value = '';
@@ -1612,6 +1623,35 @@
         if (!receipt.pending) return receipt;
         await new Promise(resolve => setTimeout(resolve, 1000));
       }
+    } catch {}
+    return {ok: false, reason: 'network'};
+  }
+
+  // Once D1 owns the guest list the answer is written there, not to Apps Script:
+  // the sheet's lookup cannot find a guest that only the dashboard knows about.
+  // The Worker makes a repeated request ID idempotent, so a retry after a lost
+  // response cannot store a second answer.
+  async function submitRsvp(payload) {
+    if (rsvpSource !== 'edge') return postToBackend(payload);
+    const worker = String(config.cameraEndpoint || '').trim();
+    if (!worker) return {ok: false, reason: 'unconfigured'};
+    try {
+      const response = await fetch(new URL('/rsvp', worker).href, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        cache: 'no-store',
+        body: JSON.stringify({
+          code: payload.code,
+          requestId: payload.requestId,
+          attendance: payload.attendance,
+          guests: payload.guests,
+          events: payload.events,
+          message: payload.message || ''
+        })
+      });
+      const result = await response.json().catch(() => null);
+      if (response.ok && result && result.ok) return result;
+      if (result && result.error) return {ok: false, error: result.error};
     } catch {}
     return {ok: false, reason: 'network'};
   }
@@ -1732,7 +1772,7 @@
     rsvpFields.inert = true;
     setStatus(formStatus, t('dynamic.sendingRsvp'), 'pending');
 
-    const result = await postToBackend(payload);
+    const result = await submitRsvp(payload);
 
     submitButton.disabled = false;
     rsvpFields.inert = false;

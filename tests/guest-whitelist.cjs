@@ -418,9 +418,12 @@ context.Utilities.Charset={UTF_8:'UTF_8'};
 context.Utilities.computeDigest=(_,value)=>[...createHash('sha256').update(value).digest()].map(byte=>byte>127?byte-256:byte);
 let mirror=run('validationSnapshot_()');
 assert.equal(mirror.find(row=>row.name==='Alice').codeHash,createHash('sha256').update(code).digest('hex'));
-assert.equal(mirror.some(row=>'code' in row),false,'sync never contains working invitation codes');
+// The dashboard needs the code itself to hand a guest their link once the list
+// moves off the sheet. It travels to the Worker with the sync and is only
+// returned by the authenticated admin list, never by a guest route.
+assert.equal(mirror.find(row=>row.name==='Alice').code,code,'the mirror carries the code for the dashboard');
 guests.push(['Duplicate',2,'custom',false,code,'']);
 mirror=run('validationSnapshot_()');
 assert.equal(mirror.find(row=>row.codeHash===createHash('sha256').update(code).digest('hex')).revoked,true);
 guests.pop();
-console.log('Worker snapshot checks passed: exact SHA-256 hashes, current header positions, no raw codes, and duplicate-code rejection.');
+console.log('Worker snapshot checks passed: exact SHA-256 hashes, current header positions, a code for the dashboard, and duplicate-code rejection.');

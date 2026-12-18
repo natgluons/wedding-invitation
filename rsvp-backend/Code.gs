@@ -824,6 +824,23 @@ function validationSnapshot_() {
   const values = sheet.getDataRange().getValues();
   const headers = values[0].map(value => String(value).trim());
   const column = Object.fromEntries(GUEST_HEADERS.map(header => [header, headers.indexOf(header)]));
+  // The planning columns beside the whitelist are optional: a hand-made sheet
+  // without them still syncs, and the dashboard fills the gaps with defaults.
+  const side = headers.indexOf('Tamu');
+  const lang = headers.indexOf('Lang');
+  const likely = headers.indexOf('Likely Not');
+  const definite = headers.indexOf('Definitely Not');
+  const holyMat = headers.indexOf('Holy Mat');
+  const shared = headers.indexOf('Share');
+  const extra = (row, index, limit) => {
+    if (index < 0) return '';
+    return String(row[index] === undefined ? '' : row[index]).trim().slice(0, limit);
+  };
+  const count = (row, index) => {
+    if (index < 0) return 0;
+    const number = Math.floor(Number(row[index]));
+    return Number.isFinite(number) ? Math.max(0, Math.min(number, 100)) : 0;
+  };
   const byCode = new Map();
   const rsvpInfo = getSheet_(RSVP_SHEET, RSVP_HEADERS).getDataRange().getValues();
   const rsvpHeaders = rsvpInfo[0].map(value => String(value).trim());
@@ -833,8 +850,8 @@ function validationSnapshot_() {
   const confirmed = new Map();
   for (const row of rsvpInfo.slice(1)) {
     const code = String(row[rsvpCode] || '').trim();
-    const count = Number(row[rsvpGuests]);
-    if (/^[a-zA-Z0-9]{8,64}$/.test(code) && row[rsvpAttendance] === 'attending' && Number.isInteger(count) && count > 0) confirmed.set(code, count);
+    const party = Number(row[rsvpGuests]);
+    if (/^[a-zA-Z0-9]{8,64}$/.test(code) && row[rsvpAttendance] === 'attending' && Number.isInteger(party) && party > 0) confirmed.set(code, party);
   }
   for (const row of values.slice(1)) {
     const code = String(row[column.Code] || '').trim();
@@ -845,9 +862,59 @@ function validationSnapshot_() {
     const invalid = !name || name.length > 100 || !Number.isInteger(maxGuests) || maxGuests < 1 || maxGuests > 100;
     byCode.set(code, {codeHash: hashCode_(code), name: name.slice(0, 100) || 'Invalid invitation', maxGuests:invalid ? 1 : maxGuests,
       cameraExposures: isTrue_(row[column.Revoke]) ? 0 : Math.min(confirmed.get(code) || 0, maxGuests) * 12,
-      revoked: invalid || isTrue_(row[column.Revoke])});
+      revoked: invalid || isTrue_(row[column.Revoke]),
+      code,
+      category: extra(row, side, 40),
+      lang: extra(row, lang, 8).toLowerCase() === 'id' ? 'id' : 'en',
+      likelyNot: count(row, likely),
+      definitelyNot: count(row, definite),
+      holyMat: isTrue_(row[holyMat]),
+      shared: isTrue_(row[shared])});
   }
   return [...byCode.values()];
+}
+
+// The RSVP tab as the edge mirror needs it: one current answer per invitation,
+// keyed by the code hash so the raw code stays in the spreadsheet. Rows with an
+// unusable code or attendance are skipped rather than failing the sync.
+function rsvpSnapshot_() {
+  const sheet = getSheet_(RSVP_SHEET, RSVP_HEADERS);
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(value => String(value).trim());
+  const at = name => headers.indexOf(name);
+  const codeColumn = at('Guest code');
+  if (codeColumn < 0) return [];
+  const seen = new Set();
+  return values.slice(1).flatMap(row => {
+    const code = String(row[codeColumn] || '').trim();
+    if (!/^[a-zA-Z0-9]{8,64}$/.test(code)) return [];
+    const attendance = String(row[at('Attendance')] || '').trim();
+    if (attendance !== 'attending' && attendance !== 'not-attending') return [];
+    const codeHash = hashCode_(code);
+    if (seen.has(codeHash)) return [];
+    seen.add(codeHash);
+    const guests = Number(row[at('Guests')]);
+    return [{
+      codeHash,
+      name: (String(row[at('Name')] || '').trim() || 'Guest').slice(0, 100),
+      attendance,
+      guests: attendance === 'attending' ? Math.max(0, Math.min(Number.isFinite(guests) ? guests : 0, 100)) : 0,
+      events: attendance === 'attending' ? eventKey_(String(row[at('Events')] || '')) : '',
+      message: String(row[at('Message')] || '').slice(0, 500),
+      submittedAt: sheetTimeToIso_(row[at('Submitted at')])
+    }];
+  });
+}
+
+// The RSVP tab stores the submission time as `yyyy-MM-dd HH:mm:ss` in Jakarta
+// time, so it is normalised to an ISO instant before it leaves the sheet.
+function sheetTimeToIso_(value) {
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return value.toISOString();
+  const text = String(value || '').trim();
+  if (!text) return new Date(0).toISOString();
+  const parsed = new Date(text.replace(' ', 'T') + '+07:00');
+  return Number.isNaN(parsed.getTime()) ? new Date(0).toISOString() : parsed.toISOString();
 }
 
 // The wishlist as the edge mirror needs it: the same rows the page shows, plus
@@ -930,10 +997,13 @@ function syncSnapshot_(syncOptions) {
   // Worker only mirrors these rows; after the dashboard takes it over they are
   // ignored and D1 is the guestbook.
   const wishes = wishesSnapshot_();
+  // The RSVP tab travels too, so the guest list can move to D1 without losing
+  // the answers already collected and so the dashboard can show them.
+  const rsvp = rsvpSnapshot_();
   const camera = cameraScheduleSnapshot_();
   const response = UrlFetchApp.fetch(url + '/sync', {
     method:'post', contentType:'application/json', headers:{Authorization:'Bearer ' + secret},
-    payload:JSON.stringify({version,guests,gifts,wishlist,wishes,...(camera ? {camera} : {})}), muteHttpExceptions:true
+    payload:JSON.stringify({version,guests,gifts,wishlist,wishes,rsvp,...(camera ? {camera} : {})}), muteHttpExceptions:true
   });
   const status = response.getResponseCode();
   if (status === 409) return 'A newer guest-list sync is already active.';

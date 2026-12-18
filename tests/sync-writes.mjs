@@ -106,10 +106,10 @@ const settled=await measure(1003,{guests:renamed});
 assert.equal(settled.writes,1,`the snapshot after a change is free again, got ${settled.writes}`);
 
 // A guest who is not in the sheet any more is deleted, and nobody else is
-// rewritten.
+// rewritten. The planning row in guest_details goes with it.
 const removed=renamed.filter((_,index)=>index!==3);
 const oneDelete=await measure(1004,{guests:removed});
-assert.equal(oneDelete.writes,3,`one dropped guest costs its delete, the digest and the liveness row, got ${oneDelete.writes}`);
+assert.equal(oneDelete.writes,4,`one dropped guest costs its two deletes, the digest and the liveness row, got ${oneDelete.writes}`);
 assert.equal(sqlite.prepare('SELECT count(*) AS n FROM guests').get().n,49);
 
 // Camera times that did not move cost nothing.

@@ -57,6 +57,8 @@ function build() {
     validationSnapshot_ = () => [{codeHash: 'a'.repeat(64), name: 'Guest', maxGuests: 2, revoked: false}];
     readGifts_ = () => [{id: 'bca', method: 'bca'}];
     wishlistSnapshot_ = () => [{id: 'kettle', name: 'Kettle', claimed: false, claimedByHash: ''}];
+    wishesSnapshot_ = () => [];
+    rsvpSnapshot_ = () => [{codeHash: 'c'.repeat(64), name: 'Guest', attendance: 'attending', guests: 1, events: 'both', message: '', submittedAt: '2026-12-10T00:00:00.000Z'}];
     cameraScheduleSnapshot_ = () => ({openAt: '2027-01-17T11:30:00.000Z', revealAt: '2027-01-17T12:00:00.000Z'});
   `, context);
   const run = expression => vm.runInContext(expression, context);
@@ -71,6 +73,7 @@ for (const sheetName of ['Guests', 'Gifts', 'Wishlist', 'Settings']) {
   assert.equal(syncs.length, 1, sheetName + ' edits must sync');
   assert.equal(syncs[0].gifts.length, 1, 'gifts ride along');
   assert.equal(syncs[0].wishlist.length, 1, 'the wishlist rides along');
+  assert.equal(syncs[0].rsvp.length, 1, 'the answers already collected ride along');
   assert.deepEqual(syncs[0].camera, {openAt: '2027-01-17T11:30:00.000Z', revealAt: '2027-01-17T12:00:00.000Z'}, 'camera and album times ride along separately');
 }
 

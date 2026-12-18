@@ -98,6 +98,47 @@ CREATE TABLE IF NOT EXISTS wishes_digest (
   wishes TEXT NOT NULL DEFAULT '',
   mode TEXT NOT NULL DEFAULT ''
 );
+-- The guest list is the last thing to leave the spreadsheet. Same ownership
+-- rule: 'sheet' mirrors the Guests tab on every sync and keeps validating
+-- against it, 'edge' makes these tables the list and the place RSVPs land.
+CREATE TABLE IF NOT EXISTS guests_config (
+  id INTEGER PRIMARY KEY CHECK(id = 1),
+  source TEXT NOT NULL CHECK(source IN ('sheet','edge'))
+);
+-- Everything the Guests sheet used for planning besides the whitelist itself:
+-- the raw invitation code (needed to hand a guest their link after the
+-- takeover, admin-only), the side of the wedding, the language of their
+-- invitation and the couple's estimates. Its own table because
+-- CREATE TABLE IF NOT EXISTS cannot add columns to `guests`, which the live
+-- database already had.
+CREATE TABLE IF NOT EXISTS guest_details (
+  code_hash TEXT PRIMARY KEY,
+  code TEXT NOT NULL DEFAULT '',
+  category TEXT NOT NULL DEFAULT '',
+  lang TEXT NOT NULL DEFAULT 'en',
+  likely_not INTEGER NOT NULL DEFAULT 0 CHECK(likely_not BETWEEN 0 AND 100),
+  definitely_not INTEGER NOT NULL DEFAULT 0 CHECK(definitely_not BETWEEN 0 AND 100),
+  holy_mat INTEGER NOT NULL DEFAULT 0 CHECK(holy_mat IN (0,1)),
+  shared INTEGER NOT NULL DEFAULT 0 CHECK(shared IN (0,1)),
+  created_at INTEGER NOT NULL DEFAULT 0,
+  updated_at INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS guest_details_code ON guest_details(code);
+-- One current RSVP per invitation, keyed by the guest's code hash so a guest
+-- can change their answer. `request_id` makes a retried submit idempotent
+-- instead of writing a second answer. Mirrored from the sheet's RSVP tab until
+-- the guest list moves here, then written by the invitation page itself.
+CREATE TABLE IF NOT EXISTS rsvp_responses (
+  code_hash TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  attendance TEXT NOT NULL CHECK(attendance IN ('attending','not-attending')),
+  guests INTEGER NOT NULL DEFAULT 0 CHECK(guests BETWEEN 0 AND 100),
+  events TEXT NOT NULL DEFAULT '',
+  message TEXT NOT NULL DEFAULT '',
+  request_id TEXT NOT NULL DEFAULT '',
+  submitted_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS camera_state (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),
