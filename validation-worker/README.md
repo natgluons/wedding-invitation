@@ -2,15 +2,15 @@
 
 Worker: https://wedding-invitation-validation.richardputra2910.workers.dev
 
-The Worker validates the short invitation code against a private D1 mirror. It stores only SHA-256 code hashes, the invitation name, maximum party size, and revocation state. It also mirrors the gift methods and the wishlist, so a verified guest renders the page without waiting for the spreadsheet. It cannot read saved responses or wishes. It never publishes a list of invitations.
+The Worker validates the short invitation code against a private D1 mirror. Guest rows are keyed by a SHA-256 code hash; the raw code is kept beside it in `guest_details` for the authenticated dashboard (link and message buttons) and is never returned by a guest route or a public feed. It also mirrors the gift methods, the wishlist, the guestbook and the RSVP answers, so a verified guest renders the page without waiting for the spreadsheet. It never publishes a list of invitations.
 
 `POST /validate` accepts `{ "code": "..." }` as `text/plain` JSON (no CORS preflight) and returns one matching guest. `GET /invite?code=...` returns the guest, the gift methods and the wishlist in one call; a wish's owner arrives as a code hash, so `mine` is decided at the edge and the raw code never reaches D1. `POST /sync` requires the private sync secret and atomically replaces the mirror; older snapshots cannot replace newer snapshots. `GET /health` reports whether an initial sync has happened.
 
-Snapshots arrive every couple of minutes whether or not the sheet changed, so `/sync` keeps a SHA-256 of each part it last applied in `sync_digest` (guests, content, camera, and which side owns the wishlist). A part whose digest matches is not read or written at all, and a part that does change writes only the rows that differ — an idle push costs one read and one write, the `sync_state` liveness stamp. A takeover or hand-back clears the stored owner, so the next sync reconciles instead of trusting the digest. `POST /sync` reports the parts it applied and how many statements it ran.
+Snapshots arrive every couple of minutes whether or not the sheet changed, so `/sync` keeps a SHA-256 of each part it last applied in `sync_digest` (guests and their RSVP answers, content, camera, and which side owns the wishlist). A part whose digest matches is not read or written at all, and a part that does change writes only the rows that differ — an idle push costs one read and one write, the `sync_state` liveness stamp. A takeover or hand-back clears the stored owner, so the next sync reconciles instead of trusting the digest. `POST /sync` reports the parts it applied and how many statements it ran.
 
 The camera uses the same verified invitation codes: `GET /camera/state?code=...`, `POST /camera/upload` with `X-Invitation-Code` and image bytes (JPEG/PNG/WebP, maximum 12 MiB), and `GET /camera/photo/<id>?code=...`. State reports RSVP grant, and three separate times: the camera opening (`unlockAt`), the album reveal (`revealAt`) and the upload close (`closeAt`), plus `closed`. All times arrive with `POST /sync` as `camera: {"openAt":"…","revealAt":"…","closeAt":"…"}` from the sheet's Settings tab; the Worker keeps the last good triple and falls back to 18:30/19:00/22:00 WIB only before the first one arrives. A sync without `closeAt` keeps the camera open for three hours after `revealAt`, so a sheet that predates the close row does not shut the camera the moment the album appears. Upload authorization is enforced on the server and requires confirmed attendance, an open camera window, and remaining party quota; **uploads stop at `closeAt`, never at `revealAt`**, so guests keep adding photos while the album is already live during the celebration. The only per-invitation identity stored in D1/R2 is a SHA-256 code hash. Photo objects use unpredictable IDs and private R2 access; the API checks authorization on every upload and download. The album becomes guest-visible at `revealAt` on its own. `POST /camera/reveal` (JSON `{"action":"open"|"close"|"auto"}`) lets the couple override the schedule: `open` reveals early, `close` hides it even after `revealAt`, and `auto` clears the override. `GET /camera/admin` and remove-only `POST /camera/moderate` (`{"id":"…","action":"remove"}`) require admin authorization. Guest uploads are approved as soon as they are received. The album dashboard uses `GET /camera/admin?all=1`, `POST /camera/admin/upload` (raw JPEG/PNG/WebP up to 12 MiB, stored approved under the `album-admin` sentinel owner) and `action:"remove"`, which deletes a photo in any state from R2 and D1. Admin requests accept either the `CAMERA_ADMIN_SECRET` bearer for scripts or HTTP Basic credentials from the hardcoded `admin` / `password` pair (`ADMIN_USER` / `ADMIN_PASSWORD` in `src.mjs`); no Cloudflare secrets are needed for the dashboard. Dashboard-added photos are exempt from the guest exposure trigger; run `schema.sql` before deploying because it now drops and recreates `camera_exposure_quota`. Guest uploads are approved on receipt and become visible to verified invitees at the scheduled reveal; before then, guests see only their own photos. The dashboard removes photos from both R2 and D1, freeing the exposure. Running `schema.sql` migrates existing pending uploads to approved and updates the quota trigger. One server-side database trigger enforces the entire party exposure quota.
 
-Saved RSVP answers stay in the spreadsheet. Wishes stay there too until the couple takes the guestbook over (see below); after that D1 is the guestbook and the sheet's Wishes tab is history. A guest lookup therefore still finishes on Apps Script, but only to fill in those fields: the invitation, the guest's name, the gift methods and the wishlist are already on screen from the edge.
+Saved RSVP answers stay in the spreadsheet until the guest list is taken over; after that D1 is the list and the RSVP, and the invitation page needs no Apps Script call at all (see below). Wishes stay there too until the couple takes the guestbook over; after that D1 is the guestbook and the sheet's Wishes tab is history.
 
 ## Words of Love: sheet mirror, then optional edge takeover
 
@@ -24,6 +24,28 @@ A wish is one row per invitation: the name always comes from `guests`, the first
 Dashboard routes: `GET /wishes/admin?offset=&limit=` (all rows newest first, hidden flagged, paged, `limit` capped at 100), `POST /wishes/admin/moderate` `{"id":"…","action":"hide"|"show"|"remove"}`, and `POST /wishes/admin/source` `{"source":"edge"|"sheet"}`. Moderation answers 409 while the sheet owns the guestbook; the takeover is refused while the local copy is empty, so it cannot blank the feed. A takeover or hand-back clears `wishes_digest.mode`, and a hand-back lets the next sync put the sheet's rows back over anything written at the edge.
 
 The mirror has its own digest table because `CREATE TABLE IF NOT EXISTS` cannot add columns to an existing database. A spreadsheet that predates this part sends no `wishes` key at all, which the sync treats as "leave the mirror alone" rather than "the couple deleted every wish".
+
+## Guest list and RSVPs: sheet mirror, then optional edge takeover
+
+`guests_config.source` decides who owns the guest list; a missing row or table means `sheet`.
+
+- `sheet` — `/sync` mirrors the Guests tab into `guests` (the whitelist, unchanged) plus `guest_details` (raw `code`, `category` from `Tamu`, `lang`, `likely_not`, `definitely_not`, `holy_mat`, `shared`), and the RSVP tab into `rsvp_responses` (one current answer per code hash). The guest and RSVP parts share one digest (`guestPayload + rsvpPayload`), and only rows that differ are written. A sheet that sends no `rsvp` key leaves the mirrored answers alone (`rsvpSent: false`), the same rule as `wishes`.
+- `edge` — D1 is the list. The sync skips the guest and RSVP mirror entirely (`applied.guests: false`), so the sheet's tabs cannot overwrite dashboard edits or answers submitted on the site.
+
+An empty `guests` array while the table still holds rows never deletes anything: the sync keeps the list, skips the guest and RSVP statements, leaves the guest digest untouched and reports `guestsKept: true`. A deleted or half-restored Guests tab therefore cannot lock every guest out.
+
+Dashboard routes (admin authorization):
+
+- `GET /guests/admin?offset=&limit=&search=&status=` — `limit` defaults to 50, capped at 100; `search` matches name, code or side; `status` is `attending`, `declined` or `waiting`. Returns `{source,total,guests,summary}`. `summary` carries the sheet's planning table per side and in total (`invitations`, `people`, `likelyNot`, `definitelyNot`, `possible`, `minusLikely`) plus RSVP counts (`responses`, `attending`, `reception`, `holyMat`, `declined`, `awaiting`).
+- `POST /guests/admin/save` — `{codeHash?,code?,name,maxGuests,revoked,category,lang,likelyNot,definitelyNot,holyMat,shared}`. Without `codeHash` a new invitation is created: `code` as given, or a generated 10-character code from an unambiguous alphabet, stored with `code_hash = sha256(code)`. A code cannot be changed afterwards, because the hash keys the guest's RSVP and photos. The camera quota is recomputed from any existing attending answer and the new `maxGuests`.
+- `POST /guests/admin/remove` — `{codeHash}` deletes the guest, their details and their RSVP. Album photos stay.
+- `POST /guests/admin/source` — `{"source":"edge"|"sheet"}`. The takeover answers 409 while the list is empty or any guest lacks a code; the hand-back clears the guest digest so the next sync restores the sheet's rows.
+
+RSVP routes:
+
+- `POST /rsvp` `{code,requestId,attendance,guests,events,message?}` — only while `edge` (409 otherwise). The name and allowance come from `guests`, never from the request; attending requires `guests` from 1 to the invitation's maximum and `events` in `both`, `holy-matrimony` or `reception`; a decline stores zero guests and no events. `requestId` (8–80 characters of `[a-zA-Z0-9-]`) makes a retry after a lost response read the stored result back (`recovered: true`) instead of writing again; a new request ID replaces the answer (`updated: true`). The write also sets `guests.camera_exposures = attending party × 12`.
+- `GET /rsvp?action=guest&code=…` and `?action=receipt&code=…&requestId=…` answer from D1 while `edge`, in the same shape as `/invite` and the Apps Script receipt, so a page cached before the takeover still works; other actions still proxy to Apps Script.
+- `GET /invite` adds `guestsSource`, `rsvpSource` (they are the same value) and `response` (the saved answer or `null`).
 
 ## Wishlist: sheet mirror, then optional edge takeover
 
@@ -74,14 +96,16 @@ The frontend opens immediately after a successful edge check; the Apps Script re
 npx wrangler deploy --config validation-worker/wrangler.jsonc
 node tests/validation-worker.mjs
 node tests/invite-mirror.mjs
-node tests/wishlist-edge.mjs
 node tests/guest-whitelist.cjs
+node tests/guests-edge.mjs
+node tests/wishlist-edge.mjs
+node tests/wishes-edge.mjs
 node tests/camera-schedule.cjs
 node tests/camera-behavior.cjs
 ```
 
 The D1 schema is in `schema.sql`. `wrangler secret bulk` sets the Worker `SYNC_SECRET`; the Apps Script `INVITE_WORKER_SYNC_SECRET` must match. The secret is never part of committed source or browser responses. Avoid changing it without updating both sides.
 
-**Staging** runs the same code against its own database and bucket: `npx wrangler deploy --config validation-worker/wrangler.jsonc --env staging` (Worker `wedding-invitation-validation-staging`, D1 `wedding-invitation-validation-staging`, R2 `wedding-invitation-photos-staging`). It has no `SYNC_SECRET`, `RSVP_ENDPOINT` is only used for read-only lookups, and `MAX_SYNC_AGE_SECONDS` is set high because nothing syncs into it. `tools/staging-seed.sh` copies the guest list, wishlist and gift pictures over from production; the site side is documented in the main README.
+**Staging** runs the same code against its own database and bucket: `npx wrangler deploy --config validation-worker/wrangler.jsonc --env staging` (Worker `wedding-invitation-validation-staging`, D1 `wedding-invitation-validation-staging`, R2 `wedding-invitation-photos-staging`). It has no `SYNC_SECRET`, `RSVP_ENDPOINT` only backs the actions that still proxy to Apps Script, and `MAX_SYNC_AGE_SECONDS` is set high because nothing syncs into it. `tools/staging-seed.sh` copies the guest list, wishlist and gift pictures over from production, points the guest list, guestbook and wishlist at D1, and adds a fixed preview guest (`STGPREVIEW01`); the site side is documented in the main README.
 
 **A schema change needs `wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql` before the new Worker is deployed.** Every statement is `CREATE TABLE IF NOT EXISTS`, so running it repeatedly is safe. Until the `content` table exists, `GET /invite` answers 503 and the page quietly reads the sheet instead, exactly as before the mirror. Until `wishlist_config` exists, every wishlist route behaves as if the source were `sheet`, so an older database keeps serving the mirror while the schema is applied.

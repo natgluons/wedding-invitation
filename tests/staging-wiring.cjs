@@ -31,9 +31,9 @@ assert.doesNotMatch(staging, /SYNC_SECRET/, 'staging has no sheet-sync secret');
 assert.match(config, /host\.startsWith\('staging-'\)/, 'the staging- host is detected');
 assert.match(config, /wedding-invitation-staging\./, 'the staging workers.dev host is detected too');
 assert.match(config, /const api = 'https:\/\/wedding-invitation-validation-staging\.richardputra2910\.workers\.dev'/, 'staging points at the staging API');
-assert.match(config, /config\.rsvpEndpoint = api \+ '\/rsvp'/, 'staging reads the sheet through the read-only proxy');
+assert.match(config, /config\.rsvpEndpoint = api \+ '\/rsvp'/, 'staging points at the staging API for RSVPs');
 assert.match(config, /if \(!staging\) return;/, 'production hosts keep the production settings');
 assert.match(config, /noindex/, 'staging keeps itself out of search results');
-assert.match(config, /RSVPs and wishes are not saved/, 'the staging banner says what is off');
+assert.match(config, /changes stay in staging and never reach your guests/, 'the staging banner says where data goes');
 
 console.log('staging-wiring: ok');

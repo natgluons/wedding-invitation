@@ -38,10 +38,9 @@ window.WEDDING_CONFIG = {
    Staging
    The staging deployment keeps its own Worker, D1 database and R2 bucket,
    so previewing never touches real guests, photos, wishes or claims. The
-   only thing it shares with production is the read-only Apps Script proxy:
-   `rsvpEndpoint` points at the staging Worker's `/rsvp`, which forwards GET
-   lookups and refuses writes, so an RSVP submitted there is never saved.
-   Hosts: staging-wedding-natasha.richardputra.com and
+   guest list, guestbook and wishlist are edge-owned there, so staging RSVPs
+   and wishes stay in staging D1, and a fixed preview guest carries a known
+   code. Hosts: staging-wedding-natasha.richardputra.com and
    wedding-invitation-staging.<account>.workers.dev.
 ------------------------------------------------------------------- */
 (function () {
@@ -54,6 +53,9 @@ window.WEDDING_CONFIG = {
   config.cameraEndpoint = api;
   config.rsvpEndpoint = api + '/rsvp';
   config.staging = true;
+  // Links copied from the staging dashboard stay on staging, with the
+  // staging-only guest codes the seed installed.
+  config.siteUrl = 'https://staging-wedding-natasha.richardputra.com/';
   // Staging is a private preview; keep it out of search results even if the
   // link is ever pasted somewhere public.
   const robots = document.createElement('meta');
@@ -62,7 +64,7 @@ window.WEDDING_CONFIG = {
   document.head.appendChild(robots);
   // Say plainly why a submitted RSVP or wish does not appear afterwards.
   const banner = document.createElement('div');
-  banner.textContent = 'Staging preview · RSVPs and wishes are not saved';
+  banner.textContent = 'Staging preview · changes stay in staging and never reach your guests';
   banner.style.cssText = 'position:fixed;left:0;right:0;bottom:0;z-index:2147483647;' +
     'padding:5px 10px;background:#792a32;color:#fff8ed;text-align:center;' +
     'font:12px/1.4 system-ui,sans-serif;letter-spacing:.02em;pointer-events:none';

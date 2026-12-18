@@ -350,13 +350,61 @@ npx wrangler deploy --config validation-worker/wrangler.jsonc
 
 After the Apps Script deploy, open the dashboard's Wishes tab: it fills from the next sync (the Wishes tab of the sheet), and **Take over** is refused until that copy exists, so there is no way to cut over to an empty guestbook by mistake.
 
+## Guests and RSVPs
+
+The guest list is the last part of the spreadsheet to move, and the RSVP travels with it: an answer needs a guest the database knows, and the sheet's lookup cannot find a guest that only the dashboard has ever seen.
+
+The owner is `guests_config.source` in D1, with the same two values as the wishlist:
+
+- `sheet` (the default) — the `Guests` tab is the list and the `RSVP` tab holds the answers. Every sync mirrors both into D1 (`guests`, `guest_details`, `rsvp_responses`), the invitation keeps validating and RSVPing through the sheet, and the dashboard's **Guests** tab shows the copy, its codes and the answers already collected. Codes and ready-to-send messages can be copied from there even before the takeover.
+- `edge` — D1 is the list. The dashboard adds, edits, revokes and removes guests, the invitation page posts its RSVP to `POST /rsvp` on the Worker, and the sheet's Guests and RSVP tabs are ignored on later syncs.
+
+Switching is one click in **Guests**: **Take over the guest list**, and **Hand it back to the sheet** reverses it. The takeover is refused until a sync has brought the raw invitation codes — one sync after the updated Apps Script is deployed — so the couple can never cut over to a list they cannot send links for. Nobody re-types anything.
+
+What the mirror reads from the Guests tab beyond the whitelist columns (`Name`, `Max guests`, `Revoke`, `Code`, `Invitation link`) is optional: `Tamu` (side of the wedding), `Lang` (`en` or `id`), `Likely Not`, `Definitely Not`, `Holy Mat` and `Share`. A sheet without those headers still syncs; the dashboard fills neutral defaults. The `Copyable Message`, `Rec` and `All unique` columns are the couple's own formulas and are not read; the dashboard writes the message itself, in the guest's language, from `siteUrl` in `config.js`.
+
+The **Guests** tab shows:
+
+- the planning summary the sheet calculated in its side tables: invitations, people, likely not, definitely not, possible (people minus definite refusals) and minus likely not, per side and in total, plus the 250-person venue plan against confirmed attendees;
+- every guest with their code, seats, language, side, Holy Matrimony flag, "already sent" flag, RSVP answer and note, paged fifty at a time, searchable by name, code or side, and filterable by coming / not coming / waiting;
+- **Copy link** and **Copy message** per guest (English or Indonesian, matching the guest's language);
+- **Add a guest** (the Worker generates a 10-character code unless the couple types one), **Edit**, **Revoke / Restore** and **Remove**.
+
+A code is permanent once created: the link, the guest's photos and the RSVP all hang off its hash, so the edit form does not offer to change it. Removing a guest deletes their invitation, details and RSVP; photos they already added to the album stay, because the album is the couple's memory, not the invitation's.
+
+Once D1 owns the list:
+
+- `POST /rsvp` stores one answer per invitation: the name and maximum party come from `guests`, never from the request; the party size is checked against the invitation; `requestId` makes a retry after a lost response idempotent; and the guest's camera allowance becomes attending party size × 12 (or 0 on a decline), the same rule the sheet's calculated column used.
+- `GET /invite` carries `guestsSource`, `rsvpSource` and the saved `response`, so the invitation page needs no Apps Script call at all: it reads its saved answer from the mirror and posts a new one to the Worker. `GET /rsvp?action=guest` and `?action=receipt` answer from D1 too, so a page cached before the takeover still works.
+- A guest added in the dashboard has a working link immediately: `/validate`, `/invite` and `/rsvp` read the same D1 rows.
+
+Handing the list back to the sheet costs anything added at the edge: the next sync replaces the rows with the `Guests` tab again and drops answers that are not in the `RSVP` tab, because the Worker cannot write to the spreadsheet. The sheet's tabs are kept as the rollback copy, not deleted.
+
+An empty `Guests` payload never erases the whitelist: if the tab is deleted or restored blank, the sync keeps the current rows and reports `guestsKept: true`, so a half-restored spreadsheet cannot lock every guest out.
+
+Deploy order for the guest list:
+
+```sh
+# 1. New tables: guests_config, guest_details, rsvp_responses.
+npx wrangler d1 execute wedding-invitation-validation --remote --file validation-worker/schema.sql
+
+# 2. The guest admin and RSVP routes.
+npx wrangler deploy --config validation-worker/wrangler.jsonc
+
+# 3. Paste rsvp-backend/Code.gs into Apps Script and redeploy the web app to a new version.
+```
+
+After the Apps Script deploy, let one sync run (or run `syncInvitationWorker()`), then open **Guests** in the dashboard and press **Take over the guest list**. Until that click the sheet is still in charge.
+
+Run `node tests/guests-edge.mjs` for the mirror, takeover, dashboard edits, RSVP write/edit/idempotency, quota, summary, hand-back and empty-tab guard.
+
 ## Fast Cloudflare invitation validation
 
 The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the existing short links. Apps Script remains responsible for saved responses and writes. Follow `validation-worker/README.md` for the one-time Google-side sync activation. The private configuration file is `rsvp-backend/worker-sync.private.gs` (git-ignored); it is for the Apps Script project, never the website. Before initial sync the site falls back to its existing Apps Script check. Guest edits then sync automatically, with a five-minute backup trigger.
 
 ## Wedding dashboard
 
-Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has two tabs: **Photos** and **Wishlist**.
+Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has four tabs: **Photos**, **Wishlist**, **Wishes** and **Guests**.
 
 The dashboard signs in with a fixed `admin` user and `password` password hardcoded as `ADMIN_USER` and `ADMIN_PASSWORD` in `validation-worker/src.mjs`. No `CAMERA_ADMIN_USER` / `CAMERA_ADMIN_PASSWORD` Worker secrets or `.dev.vars` entries are needed — edit those two constants to rotate the pair. The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 
@@ -398,9 +446,9 @@ The site deploy after that publishes the dashboard at `/album-admin`.
 
 **<https://staging-wedding-natasha.richardputra.com>** is the preview copy. It serves the same files, but keeps its own Worker, D1 database (`wedding-invitation-validation-staging`) and R2 bucket (`wedding-invitation-photos-staging`), so photos, claims and wishlist edits made there never reach the real album or guest list. `config.js` picks the staging endpoints from the hostname, so nothing has to be edited to switch; the dashboard is at `/album-admin` on the same host with the same sign-in.
 
-The one shared piece is the Apps Script lookup. On staging `rsvpEndpoint` points at the staging Worker's `/rsvp`, which forwards read-only GET queries and refuses writes: a guest lookup shows the real person and their saved answer, while an RSVP or wish submitted on staging is not saved. A bar across the bottom of every staging page says so, and the pages carry `noindex`.
+The one shared piece is the Apps Script lookup for a sheet that has not handed its list over. On staging the guest list, guestbook and wishlist are edge-owned, so a staging RSVP or wish is saved in the staging D1 and never reaches a real guest (or the sheet). A bar across the bottom of every staging page says so, and the pages carry `noindex`.
 
-Use the test code `HDUQCDH404` (guest `testing`), or a real guest link with the `staging-` host swapped in.
+Use the preview guest `STGPREVIEW01` (seeded by `tools/staging-seed.sh`, with a preview answer), the test code `HDUQCDH404` (guest `testing`), or a real guest link with the `staging-` host swapped in.
 
 Deploy both halves after a change:
 
@@ -415,6 +463,6 @@ Refresh staging's copy of the guest list, wishlist and gift pictures from produc
 tools/staging-seed.sh
 ```
 
-The script empties the copied tables on staging first (it refuses to run against a database name without `-staging`), resets every guest's photo allowance, points the wishlist at D1, and moves the camera window to "open now, closes in thirty days" so uploads can be tried. Photos uploaded on staging are left alone. A schema change still needs `npx wrangler d1 execute wedding-invitation-validation-staging --remote --file validation-worker/schema.sql`.
+The script empties the copied tables on staging first (it refuses to run against a database name without `-staging`), resets every guest's photo allowance, points the wishlist, guest list and guestbook at D1, adds a fixed preview guest with code `STGPREVIEW01` and two preview answers, and moves the camera window to "open now, closes in thirty days" so uploads can be tried. Photos uploaded on staging are left alone. A schema change still needs `npx wrangler d1 execute wedding-invitation-validation-staging --remote --file validation-worker/schema.sql`.
 
 The staging Worker has no `SYNC_SECRET`, so Apps Script cannot push to it, and its `MAX_SYNC_AGE_SECONDS` is large so the seeded mirror never looks stale.
