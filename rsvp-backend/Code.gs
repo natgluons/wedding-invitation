@@ -826,12 +826,13 @@ function validationSnapshot_() {
   const column = Object.fromEntries(GUEST_HEADERS.map(header => [header, headers.indexOf(header)]));
   // The planning columns beside the whitelist are optional: a hand-made sheet
   // without them still syncs, and the dashboard fills the gaps with defaults.
-  const side = headers.indexOf('Tamu');
-  const lang = headers.indexOf('Lang');
-  const likely = headers.indexOf('Likely Not');
-  const definite = headers.indexOf('Definitely Not');
-  const holyMat = headers.indexOf('Holy Mat');
-  const shared = headers.indexOf('Share');
+  // These are the couple's real headers; `Reception RSVP` and `Holy Matrimony
+  // RSVP` are formulas over the RSVP tab, which is mirrored separately.
+  const side = headers.indexOf('Tamu siapa?');
+  const lang = headers.indexOf('Language');
+  const likely = headers.indexOf('Likely Not Attending');
+  const definite = headers.indexOf('Definitely Not attending');
+  const shared = headers.indexOf('Shared?');
   const extra = (row, index, limit) => {
     if (index < 0) return '';
     return String(row[index] === undefined ? '' : row[index]).trim().slice(0, limit);
@@ -868,7 +869,9 @@ function validationSnapshot_() {
       lang: extra(row, lang, 8).toLowerCase() === 'id' ? 'id' : 'en',
       likelyNot: count(row, likely),
       definitelyNot: count(row, definite),
-      holyMat: isTrue_(row[holyMat]),
+      // The sheet has no "invited to Holy Matrimony" flag; the couple ticks it
+      // in the dashboard. `Holy Matrimony RSVP` is derived from the answers.
+      holyMat: false,
       shared: isTrue_(row[shared])});
   }
   return [...byCode.values()];

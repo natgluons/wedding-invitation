@@ -427,3 +427,24 @@ mirror=run('validationSnapshot_()');
 assert.equal(mirror.find(row=>row.codeHash===createHash('sha256').update(code).digest('hex')).revoked,true);
 guests.pop();
 console.log('Worker snapshot checks passed: exact SHA-256 hashes, current header positions, a code for the dashboard, and duplicate-code rejection.');
+
+// The couple's real Guests tab places the planning columns between the
+// whitelist columns and matches them by name (trimmed). Reading the wrong
+// headers used to make every side, language and planning count come over
+// blank, so pin the workbook layout: side `Tamu siapa?`, `Language`,
+// `Likely Not Attending`, `Definitely Not attending`, `Shared? `.
+const originalGuests = sheets.Guests;
+const realHeaders = ['Name','Max guests','Tamu siapa?','Likely Not Attending','Definitely Not attending','Language','Copyable Message','Shared? ','Revoke','Reception RSVP','Holy Matrimony RSVP','RSVP','Code','Invitation link','Message formula','All unique'];
+sheets.Guests = sheet([
+  realHeaders,
+  ['Alice', 2, 'Hery', 1, 2, 'id', 'Dear Alice', true, false, 2, 2, 2, code, '', '', '']
+]);
+const realRow = run('validationSnapshot_()').find(row => row.code === code);
+assert.equal(realRow.category, 'Hery', 'the side comes from Tamu siapa?');
+assert.equal(realRow.lang, 'id', 'the language comes from Language');
+assert.equal(realRow.likelyNot, 1, 'likely-not comes from Likely Not Attending');
+assert.equal(realRow.definitelyNot, 2, 'definitely-not comes from Definitely Not attending');
+assert.equal(realRow.shared, true, 'already-sent comes from Shared?');
+assert.equal(realRow.holyMat, false, 'there is no invited-to-Holy-Matrimony column in the sheet');
+sheets.Guests = originalGuests;
+console.log('Guest planning columns check passed: the real Guests tab headers map to side, language, likely/definitely not and already sent.');
