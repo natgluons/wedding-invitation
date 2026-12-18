@@ -363,12 +363,13 @@ Switching is one click in **Guests**: **Take over the guest list**, and **Hand i
 
 What the mirror reads from the Guests tab beyond the whitelist columns (`Name`, `Max guests`, `Revoke`, `Code`, `Invitation link`) is optional: `Tamu siapa?` (the side or family, shown as the planning table's rows), `Language` (`en` or `id`), `Likely Not Attending`, `Definitely Not attending` and `Shared?` (already sent). A sheet without those headers still syncs; the dashboard fills neutral defaults. `Copyable Message`, `Message formula` and `All unique` are the couple's own formulas and are not read; the dashboard writes the message itself, in the guest's language, from `siteUrl` in `config.js`. `Reception RSVP`, `Holy Matrimony RSVP` and `RSVP` are formulas over the RSVP tab; the mirror reads the RSVP answers themselves. The per-guest "Invited to Holy Matrimony" checkbox is a dashboard-only planning mark, because the sheet has no such column.
 
-The **Guests** tab shows:
+The **Guests** tab copies the spreadsheet's table form:
 
-- the planning summary the sheet calculated in its side tables: invitations, people, likely not, definitely not, possible (people minus definite refusals) and minus likely not, per side and in total, plus the 250-person venue plan against confirmed attendees;
-- every guest with their code, seats, language, side, Holy Matrimony flag, "already sent" flag, RSVP answer and note, paged fifty at a time, searchable by name, code or side, and filterable by coming / not coming / waiting;
-- **Copy link** and **Copy message** per guest (English or Indonesian, matching the guest's language);
-- **Add a guest** (the Worker generates a 10-character code unless the couple types one), **Edit**, **Revoke / Restore** and **Remove**.
+- **Ringkasan Kategori Tamu**: per side and total, invitations, people invited, likely not coming, definitely not coming, total possible (people minus definite refusals) and minus likely not coming;
+- **Ringkasan RSVP**: per side and total, RSVP invitations, attending guests, RSVP / Total, RSVP / Shared, Hadir / Max (RSVP) and Hadir / Expected (RSVP; expected seats are the invitation's Max minus its Likely Not and Definitely Not estimates, over the invitations that answered), followed by the RSVP Reception and Holy Matrimony event totals and the 250-person venue note;
+- a roster table with the sheet's columns — Name (with a Waiting / Coming / Not coming / Revoked badge), Max, Tamu, Likely Not, Definitely Not, Lang, Share, Rec, Holy Mat, Code and Invitation link — paged fifty at a time, searchable by name, code or side, and filterable by coming / not coming / waiting;
+- a **Share** checkbox in each row (saved when D1 owns the list), and per guest **Copy link**, **Copy message** (English or Indonesian, matching the guest's language), **Edit**, **Revoke / Restore** and **Remove**;
+- **Add a guest** (the Worker generates a 10-character code unless the couple types one).
 
 A code is permanent once created: the link, the guest's photos and the RSVP all hang off its hash, so the edit form does not offer to change it. Removing a guest deletes their invitation, details and RSVP; photos they already added to the album stay, because the album is the couple's memory, not the invitation's.
 
