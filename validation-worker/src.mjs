@@ -409,28 +409,44 @@ async function readGuestList(env,{offset,limit,search,status}) {
 // the definite refusals, then the couple's own likely-not estimate, exactly the
 // way the sheet's columns did.
 async function readGuestSummary(env) {
+  // The two summary tables the couple already read in the spreadsheet: the
+  // planning table by side, and the RSVP rates per side. "Expected" is the
+  // sheet's manual estimate (seats minus likely-not and definitely-not) taken
+  // over the invitations that have answered, so it uses those same estimates.
   const categories=await env.DB.prepare(`SELECT CASE WHEN trim(d.category)='' THEN '-' ELSE trim(d.category) END AS category,
       count(*) AS invitations,sum(g.max_guests) AS people,
-      sum(d.likely_not) AS likelyNot,sum(d.definitely_not) AS definitelyNot
+      sum(d.likely_not) AS likelyNot,sum(d.definitely_not) AS definitelyNot,
+      coalesce(sum(CASE WHEN d.shared=1 THEN 1 ELSE 0 END),0) AS shared,
+      coalesce(sum(CASE WHEN r.code_hash IS NOT NULL THEN 1 ELSE 0 END),0) AS responses,
+      coalesce(sum(CASE WHEN r.attendance='attending' THEN r.guests ELSE 0 END),0) AS attending,
+      coalesce(sum(CASE WHEN r.code_hash IS NOT NULL THEN g.max_guests ELSE 0 END),0) AS respondedMax,
+      coalesce(sum(CASE WHEN r.code_hash IS NOT NULL THEN max(g.max_guests-coalesce(d.likely_not,0)-coalesce(d.definitely_not,0),0) ELSE 0 END),0) AS respondedExpected
     FROM guests g LEFT JOIN guest_details d ON d.code_hash=g.code_hash
+    LEFT JOIN rsvp_responses r ON r.code_hash=g.code_hash
     WHERE g.revoked=0 GROUP BY 1 ORDER BY 1 COLLATE NOCASE`).all();
   const rows=(categories.results||[]).map(row=>{
     const people=Number(row.people)||0, definitely=Number(row.definitelyNot)||0, likely=Number(row.likelyNot)||0;
     const possible=Math.max(people-definitely,0);
     return {category:row.category,invitations:Number(row.invitations)||0,people,likelyNot:likely,definitelyNot:definitely,
-      possible,minusLikely:Math.max(possible-likely,0)};
+      possible,minusLikely:Math.max(possible-likely,0),
+      shared:Number(row.shared)||0,responses:Number(row.responses)||0,attending:Number(row.attending)||0,
+      respondedMax:Number(row.respondedMax)||0,respondedExpected:Number(row.respondedExpected)||0};
   });
   const total=rows.reduce((acc,row)=>({
     invitations:acc.invitations+row.invitations,people:acc.people+row.people,
     likelyNot:acc.likelyNot+row.likelyNot,definitelyNot:acc.definitelyNot+row.definitelyNot,
-    possible:acc.possible+row.possible,minusLikely:acc.minusLikely+row.minusLikely
-  }),{invitations:0,people:0,likelyNot:0,definitelyNot:0,possible:0,minusLikely:0});
+    possible:acc.possible+row.possible,minusLikely:acc.minusLikely+row.minusLikely,
+    shared:acc.shared+row.shared,responses:acc.responses+row.responses,attending:acc.attending+row.attending,
+    respondedMax:acc.respondedMax+row.respondedMax,respondedExpected:acc.respondedExpected+row.respondedExpected
+  }),{invitations:0,people:0,likelyNot:0,definitelyNot:0,possible:0,minusLikely:0,
+    shared:0,responses:0,attending:0,respondedMax:0,respondedExpected:0});
   const rsvp=await env.DB.prepare(`SELECT count(*) AS responses,
-      coalesce(sum(CASE WHEN attendance='attending' THEN guests ELSE 0 END),0) AS attending,
-      coalesce(sum(CASE WHEN attendance='attending' AND events IN ('both','reception') THEN guests ELSE 0 END),0) AS reception,
-      coalesce(sum(CASE WHEN attendance='attending' AND events IN ('both','holy-matrimony') THEN guests ELSE 0 END),0) AS holyMat,
-      coalesce(sum(CASE WHEN attendance='not-attending' THEN 1 ELSE 0 END),0) AS declined
-    FROM rsvp_responses`).first();
+      coalesce(sum(CASE WHEN r.attendance='attending' THEN r.guests ELSE 0 END),0) AS attending,
+      coalesce(sum(CASE WHEN r.attendance='attending' AND r.events IN ('both','reception') THEN r.guests ELSE 0 END),0) AS reception,
+      coalesce(sum(CASE WHEN r.attendance='attending' AND r.events IN ('both','holy-matrimony') THEN r.guests ELSE 0 END),0) AS holyMat,
+      coalesce(sum(CASE WHEN r.attendance='not-attending' THEN 1 ELSE 0 END),0) AS declined
+    FROM rsvp_responses r JOIN guests g ON g.code_hash=r.code_hash
+    WHERE g.revoked=0`).first();
   return {categories:rows,total,
     rsvp:{responses:Number(rsvp?.responses)||0,attending:Number(rsvp?.attending)||0,
       reception:Number(rsvp?.reception)||0,holyMat:Number(rsvp?.holyMat)||0,declined:Number(rsvp?.declined)||0,

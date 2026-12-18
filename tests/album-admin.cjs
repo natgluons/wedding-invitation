@@ -123,7 +123,7 @@ assert.match(worker, /mirrorWishesStatements/, 'the sheet guestbook is mirrored 
 assert.match(page, /id="guestsTab"[^>]*aria-controls="guestsPanel"/);
 assert.match(page, /id="guestsPanel"/);
 assert.match(page, /id="guestForm"/);
-for (const id of ['guestName', 'guestSeats', 'guestCategory', 'guestLang', 'guestLikely', 'guestDefinite', 'guestHolyMat', 'guestShared', 'guestSummary', 'guestSearch', 'guestStatus', 'takeOverGuestsButton', 'handBackGuestsButton']) {
+for (const id of ['guestName', 'guestSeats', 'guestCategory', 'guestLang', 'guestLikely', 'guestDefinite', 'guestHolyMat', 'guestShared', 'guestSummary', 'guestCategoryTable', 'guestRsvpTable', 'guestRsvpEvents', 'guestRoster', 'guestRosterWrap', 'guestSearch', 'guestStatus', 'takeOverGuestsButton', 'handBackGuestsButton']) {
   assert.match(page, new RegExp(`id="${id}"`), `the guest tab has ${id}`);
 }
 assert.match(page, /\/guests\/admin\/save/);
@@ -131,6 +131,20 @@ assert.match(page, /\/guests\/admin\/remove/);
 assert.match(page, /\/guests\/admin\/source/);
 assert.match(page, /Copy link/);
 assert.match(page, /Copy message/);
+// The Guests tab copies the spreadsheet's table form: the roster table beside
+// the two summary tables the couple already used.
+for (const label of ['Ringkasan Kategori Tamu', 'Ringkasan RSVP', 'Kategori Tamu', 'Jumlah Undangan',
+  'Jumlah Orang yang Diundang', 'Mungkin Tidak Datang', 'Konfirmasi Tidak Datang',
+  'Total yang Mungkin Datang', 'Minus Mungkin Tidak Datang', 'Undangan RSVP', 'Orang RSVP Hadir',
+  'RSVP / Total', 'RSVP / Shared', 'Hadir / Max (RSVP)', 'Hadir / Expected (RSVP)',
+  'Likely Not', 'Definitely Not', 'Holy Mat', 'Invitation link']) {
+  assert.match(page, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')), `the guests UI keeps the label ${label}`);
+}
+assert.match(page, /function guestRow\(guest, editable\)/, 'each guest is a table row');
+assert.match(page, /toggleGuestShared/, 'the Share column is editable from the table');
+assert.match(page, /RSVP Reception:/, 'the RSVP table keeps the event totals');
+assert.match(worker, /respondedExpected/, 'the summary computes the sheet\'s Expected RSVP rate');
+assert.match(worker, /respondedMax/, 'the summary computes the sheet\'s Max RSVP rate');
 assert.match(page, /config\.siteUrl/, 'links are built from the public invitation address');
 assert.match(worker, /path==='\/guests\/admin'/);
 assert.match(worker, /path==='\/rsvp' && request\.method==='POST'/, 'the RSVP write moves to the Worker');

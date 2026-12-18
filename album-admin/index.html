@@ -216,35 +216,38 @@
     .wish-admin-actions { display: flex; gap: 6px; justify-content: flex-end; }
     .wish-admin-actions button { padding: 6px 12px; font-size: .78rem; }
     #wishesMore { display: block; margin: 18px auto 0; }
-    .guest-summary { display: grid; gap: 14px; margin: 0 0 22px; }
-    .guest-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(148px, 1fr)); gap: 10px; }
-    .guest-tile { padding: 14px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; text-align: center; }
-    .guest-tile strong { display: block; font-family: var(--font-display); font-size: 1.7rem; line-height: 1.15; }
-    .guest-tile span { color: var(--muted); font-size: .7rem; letter-spacing: .07em; text-transform: uppercase; }
-    .guest-tile.is-warn strong { color: var(--red); }
+    .guest-summary { display: grid; gap: 18px; margin: 0 0 22px; }
+    .guest-summary-section { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .guest-summary h3 { margin: 0 0 10px; font-family: var(--font-display); font-size: 1.18rem; font-weight: 500; }
     .guest-table-wrap { overflow-x: auto; }
-    .guest-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
-    .guest-table th, .guest-table td { padding: 7px 9px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    .guest-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .guest-table th, .guest-table td { padding: 6px 8px; border: 1px solid var(--line); text-align: right; white-space: nowrap; }
+    .guest-table thead th { background: var(--paper-deep); color: var(--ink); font-size: .74rem; font-weight: 700; letter-spacing: .01em; line-height: 1.3; text-align: center; white-space: normal; vertical-align: bottom; }
     .guest-table th:first-child, .guest-table td:first-child { text-align: left; }
-    .guest-table th { color: var(--muted); font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; }
-    .guest-table tfoot td { font-weight: 700; border-bottom: 0; }
-    .guest-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 14px; }
-    .guest-filters input, .guest-filters select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-transform: none; }
-    .guest-filters input { flex: 1 1 220px; max-width: 340px; }
-    .guest-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-    .guest-card { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; text-align: left; }
-    .guest-card.is-revoked { opacity: .58; }
-    .guest-identity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; }
-    .guest-name { font-family: var(--font-display); font-size: 1.12rem; font-weight: 600; }
-    .guest-badge { padding: 1px 8px; border-radius: 999px; background: var(--paper-deep); color: var(--red-dark); font-size: .68rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+    .guest-table tfoot td { font-weight: 700; background: rgba(243, 232, 214, .45); border-bottom: 0; }
+    .guest-table tbody tr:hover td { background: rgba(243, 232, 214, .25); }
+    .guest-summary-table tbody td:not(:first-child), .guest-summary-table tfoot td:not(:first-child) { text-align: center; }
+    .guest-roster th, .guest-roster td { text-align: left; vertical-align: middle; }
+    .guest-roster thead th { text-align: left; }
+    .guest-roster tr.is-revoked td { opacity: .55; }
+    .guest-roster .guest-name-cell { min-width: 170px; max-width: 250px; white-space: normal; }
+    .guest-name { font-family: var(--font-display); font-size: 1.02rem; font-weight: 600; }
+    .guest-name-cell .guest-badge { display: block; width: fit-content; margin: 3px 0 0; }
+    .guest-badge { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--paper-deep); color: var(--red-dark); font-family: var(--font-body); font-size: .64rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
     .guest-badge.is-attending { background: #e8efdc; color: #44552f; }
     .guest-badge.is-declined { background: #f4dedd; color: var(--red-dark); }
     .guest-badge.is-revoked { background: #efe3e2; color: var(--red-dark); }
     .guest-badge.is-quiet { background: transparent; color: var(--muted); }
-    .guest-meta, .guest-rsvp { margin: 0; color: var(--muted); font-size: .8rem; line-height: 1.5; overflow-wrap: anywhere; }
-    .guest-rsvp { white-space: pre-wrap; }
-    .guest-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-    .guest-actions button { padding: 6px 12px; font-size: .78rem; }
+    .guest-check { text-align: center !important; }
+    .guest-check input { width: 18px; height: 18px; min-height: 0; padding: 0; margin: 0; accent-color: var(--red); cursor: pointer; }
+    .guest-check input:disabled { cursor: default; }
+    .guest-row-actions { white-space: normal !important; }
+    .guest-rsvp-events { margin: 12px 0 0; font-size: .82rem; font-weight: 700; }
+    .guest-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 14px; }
+    .guest-filters input, .guest-filters select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-transform: none; }
+    .guest-filters input { flex: 1 1 220px; max-width: 340px; }
+    .guest-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+    .guest-actions button { padding: 4px 9px; font-size: .72rem; white-space: nowrap; }
     .wishlist-form select { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
     .wishlist-form label.check { display: flex; align-items: center; gap: 8px; justify-content: flex-start; text-align: left; }
     .wishlist-form label.check input { width: auto; min-height: 0; }
@@ -384,15 +387,40 @@
         </div>
 
         <div class="guest-summary" id="guestSummary" hidden>
-          <div class="guest-tiles" id="guestTiles"></div>
-          <div class="guest-table-wrap">
-            <table class="guest-table" id="guestSummaryTable">
-              <thead>
-                <tr><th>Side</th><th>Invitations</th><th>People</th><th>Likely not</th><th>Definitely not</th><th>Possible</th><th>Minus likely not</th></tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </div>
+          <section class="guest-summary-section">
+            <h3>Ringkasan Kategori Tamu</h3>
+            <div class="guest-table-wrap">
+              <table class="guest-table guest-summary-table" id="guestCategoryTable">
+                <thead>
+                  <tr>
+                    <th>Kategori Tamu</th><th>Jumlah Undangan</th><th>Jumlah Orang yang Diundang</th>
+                    <th>Mungkin Tidak Datang</th><th>Konfirmasi Tidak Datang</th>
+                    <th>Total yang Mungkin Datang</th><th>Minus Mungkin Tidak Datang</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+          </section>
+          <section class="guest-summary-section">
+            <h3>Ringkasan RSVP</h3>
+            <div class="guest-table-wrap">
+              <table class="guest-table guest-summary-table" id="guestRsvpTable">
+                <thead>
+                  <tr>
+                    <th>Kategori Tamu</th><th>Undangan RSVP</th><th>Orang RSVP Hadir</th>
+                    <th>RSVP / Total</th><th>RSVP / Shared</th>
+                    <th>Hadir / Max (RSVP)</th><th>Hadir / Expected (RSVP)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+                <tfoot></tfoot>
+              </table>
+            </div>
+            <p class="guest-rsvp-events" id="guestRsvpEvents"></p>
+            <p class="hint">Expected = Max guests - Likely Not Attending - Definitely Not attending (estimasi manual sebelum RSVP). RSVP / Shared hanya untuk undangan yang sudah dibagikan.</p>
+          </section>
           <p class="hint" id="guestCapacityNote"></p>
         </div>
 
@@ -452,7 +480,17 @@
           </select>
         </div>
         <p id="guestsEmpty" class="empty" hidden>No guests yet.</p>
-        <ul id="guestList" class="guest-list"></ul>
+        <div class="guest-table-wrap" id="guestRosterWrap">
+          <table class="guest-table guest-roster" id="guestRoster">
+            <thead>
+              <tr>
+                <th>Name</th><th>Max</th><th>Tamu</th><th>Likely Not</th><th>Definitely Not</th>
+                <th>Lang</th><th>Share</th><th>Rec</th><th>Holy Mat</th><th>Code</th><th>Invitation link</th>
+              </tr>
+            </thead>
+            <tbody id="guestList"></tbody>
+          </table>
+        </div>
         <button id="guestsMore" type="button" class="ghost" hidden>Show more guests</button>
       </div>
     </section>
@@ -553,9 +591,11 @@
       const takeOverGuestsButton = document.getElementById('takeOverGuestsButton');
       const handBackGuestsButton = document.getElementById('handBackGuestsButton');
       const guestSummary = document.getElementById('guestSummary');
-      const guestTiles = document.getElementById('guestTiles');
-      const guestSummaryTable = document.getElementById('guestSummaryTable');
+      const guestCategoryTable = document.getElementById('guestCategoryTable');
+      const guestRsvpTable = document.getElementById('guestRsvpTable');
+      const guestRsvpEvents = document.getElementById('guestRsvpEvents');
       const guestCapacityNote = document.getElementById('guestCapacityNote');
+      const guestRosterWrap = document.getElementById('guestRosterWrap');
       const guestCategories = document.getElementById('guestCategories');
       const guestSaveButton = document.getElementById('guestSaveButton');
       const guestCancelButton = document.getElementById('guestCancelButton');
@@ -1291,89 +1331,144 @@ Richard & Natasha`;
         }
         guestSummary.hidden = false;
         const { total, rsvp, categories } = summary;
-        // The sheet's own planning tiles, with the venue plan next to them.
-        const tiles = [
-          ['Invitations', total.invitations, false],
-          ['People invited', total.people, false],
-          ['Possible', total.possible, false],
-          ['Minus likely not', total.minusLikely, false],
-          ['Coming now', rsvp.attending, rsvp.attending > GUEST_CAPACITY],
-          ['Reception', rsvp.reception, false],
-          ['Holy Matrimony', rsvp.holyMat, false],
-          ['Waiting to answer', rsvp.awaiting, false]
-        ];
-        guestTiles.replaceChildren(...tiles.map(([label, value, warn]) => {
-          const tile = document.createElement('div');
-          tile.className = 'guest-tile' + (warn ? ' is-warn' : '');
-          const number = document.createElement('strong');
-          number.textContent = String(value);
-          const caption = document.createElement('span');
-          caption.textContent = label;
-          tile.append(number, caption);
-          return tile;
-        }));
-        guestSummaryTable.tBodies[0].replaceChildren(...(categories || []).map(row => {
+        const percent = (part, whole) => whole > 0 ? `${(part / whole * 100).toFixed(1)}%` : '—';
+        const categoryLabel = value => !value || value === '-' ? '—' : value;
+        const tableRow = values => {
           const tr = document.createElement('tr');
-          for (const value of [row.category, row.invitations, row.people, row.likelyNot, row.definitelyNot, row.possible, row.minusLikely]) {
-            const cell = document.createElement('td');
-            cell.textContent = String(value);
-            tr.append(cell);
+          for (const value of values) {
+            const td = document.createElement('td');
+            td.textContent = String(value);
+            tr.append(td);
           }
           return tr;
-        }));
+        };
+        const rows = categories || [];
+        guestCategoryTable.tBodies[0].replaceChildren(...rows.map(row => tableRow([
+          categoryLabel(row.category), row.invitations, row.people, row.likelyNot,
+          row.definitelyNot, row.possible, row.minusLikely
+        ])));
+        guestCategoryTable.tFoot.replaceChildren(tableRow([
+          'Total', total.invitations, total.people, total.likelyNot,
+          total.definitelyNot, total.possible, total.minusLikely
+        ]));
+        guestRsvpTable.tBodies[0].replaceChildren(...rows.map(row => tableRow([
+          categoryLabel(row.category), row.responses, row.attending,
+          percent(row.responses, row.invitations),
+          percent(row.responses, row.shared),
+          percent(row.attending, row.respondedMax),
+          percent(row.attending, row.respondedExpected)
+        ])));
+        guestRsvpTable.tFoot.replaceChildren(tableRow([
+          'Total', total.responses, total.attending,
+          percent(total.responses, total.invitations),
+          percent(total.responses, total.shared),
+          percent(total.attending, total.respondedMax),
+          percent(total.attending, total.respondedExpected)
+        ]));
+        guestRsvpEvents.textContent = `RSVP Reception: ${rsvp.reception} · RSVP Holy Matrimony: ${rsvp.holyMat}`;
         guestCapacityNote.textContent = rsvp.attending > GUEST_CAPACITY
           ? `${rsvp.attending} guests have confirmed, over the ${GUEST_CAPACITY}-person plan.`
           : `${rsvp.attending} of the ${GUEST_CAPACITY}-person plan confirmed so far.`;
       }
 
-      function guestCard(guest, editable) {
-        const card = document.createElement('li');
-        card.className = 'guest-card' + (guest.revoked ? ' is-revoked' : '');
-        card.dataset.hash = guest.codeHash;
+      function eventParty(guest, event) {
+        if (!guest.rsvp) return '—';
+        if (guest.rsvp.attendance !== 'attending') return '0';
+        return guest.rsvp.events === 'both' || guest.rsvp.events === event
+          ? String(guest.rsvp.guests) : '0';
+      }
 
-        const identity = document.createElement('div');
-        identity.className = 'guest-identity';
-        const badge = (text, kind = '') => {
-          const span = document.createElement('span');
-          span.className = 'guest-badge' + (kind ? ' is-' + kind : '');
-          span.textContent = text;
-          identity.append(span);
+      async function toggleGuestShared(guest, shared, checkbox) {
+        try {
+          setStatus('Saving the guest…');
+          await api('/guests/admin/save', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              codeHash: guest.codeHash, name: guest.name, maxGuests: guest.maxGuests,
+              category: guest.category, lang: guest.lang, likelyNot: guest.likelyNot,
+              definitelyNot: guest.definitelyNot, holyMat: guest.holyMat,
+              shared, revoked: guest.revoked
+            })
+          });
+          await refreshGuests();
+          setStatus('Guest saved.', 'ok');
+        } catch (error) {
+          checkbox.checked = !shared;
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      function guestRow(guest, editable) {
+        const row = document.createElement('tr');
+        row.dataset.hash = guest.codeHash;
+        if (guest.revoked) row.className = 'is-revoked';
+
+        const cell = (text, className = '') => {
+          const td = document.createElement('td');
+          td.textContent = text;
+          if (className) td.className = className;
+          return td;
         };
+
+        const nameCell = document.createElement('td');
+        nameCell.className = 'guest-name-cell';
         const name = document.createElement('strong');
         name.className = 'guest-name';
         name.textContent = guest.name;
-        identity.append(name);
-        if (guest.category) badge(guest.category);
-        badge(guest.lang === 'id' ? 'ID' : 'EN', 'quiet');
-        if (guest.holyMat) badge('Holy Mat', 'quiet');
-        if (guest.shared) badge('Sent', 'quiet');
-        if (guest.revoked) badge('Revoked', 'revoked');
-        else if (guest.rsvp) {
-          badge(guest.rsvp.attendance === 'attending' ? `Coming · ${guest.rsvp.guests}` : 'Not coming',
-            guest.rsvp.attendance === 'attending' ? 'attending' : 'declined');
-        } else badge('Waiting', 'quiet');
-
-        const meta = document.createElement('p');
-        meta.className = 'guest-meta';
-        meta.textContent = [
-          guest.code ? `Code ${guest.code}` : 'No code yet',
-          `${guest.maxGuests} seat${guest.maxGuests === 1 ? '' : 's'}`,
-          guest.likelyNot ? `${guest.likelyNot} likely not` : '',
-          guest.definitelyNot ? `${guest.definitelyNot} definitely not` : ''
-        ].filter(Boolean).join(' · ');
-        card.append(identity, meta);
-
+        nameCell.append(name);
+        const badge = document.createElement('span');
+        badge.className = 'guest-badge';
+        if (guest.revoked) {
+          badge.classList.add('is-revoked');
+          badge.textContent = 'Revoked';
+        } else if (guest.rsvp) {
+          const attending = guest.rsvp.attendance === 'attending';
+          badge.classList.add(attending ? 'is-attending' : 'is-declined');
+          badge.textContent = attending ? `Coming · ${guest.rsvp.guests}` : 'Not coming';
+        } else {
+          badge.classList.add('is-quiet');
+          badge.textContent = 'Waiting';
+        }
         if (guest.rsvp) {
-          const answer = document.createElement('p');
-          answer.className = 'guest-rsvp';
           const detail = guest.rsvp.attendance === 'attending'
             ? `${guest.rsvp.guests} guest${guest.rsvp.guests === 1 ? '' : 's'} · ${EVENT_LABELS[guest.rsvp.events] || guest.rsvp.events}`
             : 'Not attending';
-          answer.textContent = `${detail} · answered ${formatTime(guest.rsvp.submittedAt)}`
-            + (guest.rsvp.message ? `\n“${guest.rsvp.message}”` : '');
-          card.append(answer);
+          badge.title = `${detail} · answered ${formatTime(guest.rsvp.submittedAt)}`
+            + (guest.rsvp.message ? ` — “${guest.rsvp.message}”` : '');
         }
+        nameCell.append(badge);
+        row.append(nameCell);
 
+        row.append(
+          cell(String(guest.maxGuests)),
+          cell(guest.category || '—'),
+          cell(String(guest.likelyNot || 0)),
+          cell(String(guest.definitelyNot || 0)),
+          cell(String(guest.lang || 'en').toUpperCase())
+        );
+
+        const shareCell = document.createElement('td');
+        shareCell.className = 'guest-check';
+        const share = document.createElement('input');
+        share.type = 'checkbox';
+        share.checked = Boolean(guest.shared);
+        share.disabled = !editable;
+        share.setAttribute('aria-label', `Invitation already sent to ${guest.name}`);
+        if (editable) share.addEventListener('change', () => toggleGuestShared(guest, share.checked, share));
+        shareCell.append(share);
+        row.append(shareCell);
+
+        row.append(cell(eventParty(guest, 'reception')), cell(eventParty(guest, 'holy-matrimony')));
+
+        const codeCell = document.createElement('td');
+        const code = document.createElement('code');
+        code.textContent = guest.code || 'No code';
+        codeCell.append(code);
+        row.append(codeCell);
+
+        const actionsCell = document.createElement('td');
+        actionsCell.className = 'guest-row-actions';
         const actions = document.createElement('div');
         actions.className = 'guest-actions';
         // Copying works even while the sheet owns the list: the codes are
@@ -1412,8 +1507,9 @@ Richard & Natasha`;
           remove.addEventListener('click', () => removeGuest(guest));
           actions.append(edit, revoke, remove);
         }
-        card.append(actions);
-        return card;
+        actionsCell.append(actions);
+        row.append(actionsCell);
+        return row;
       }
 
       function renderGuests(data, append) {
@@ -1430,9 +1526,10 @@ Richard & Natasha`;
         const items = data.guests || [];
         guests = append ? guests.concat(items) : items;
         if (!append) guestList.replaceChildren();
-        for (const guest of items) guestList.append(guestCard(guest, edge));
+        for (const guest of items) guestList.append(guestRow(guest, edge));
         guestsEmpty.hidden = guests.length > 0;
         guestsEmpty.textContent = edge ? 'No guest matches this filter.' : 'No guests copied here yet. Let one sheet sync run, then take the list over.';
+        guestRosterWrap.hidden = guests.length === 0;
         guestsMore.hidden = guests.length >= guestsTotal;
         guestsMore.textContent = `Show more guests (${Math.max(guestsTotal - guests.length, 0)} left)`;
         guestCount.textContent = guestsTotal
@@ -1468,6 +1565,7 @@ Richard & Natasha`;
           takeOverGuestsButton.hidden = true;
           handBackGuestsButton.hidden = true;
           guestList.replaceChildren();
+          guestRosterWrap.hidden = true;
           guestCount.textContent = '';
           guestsEmpty.hidden = true;
           guestsMore.hidden = true;

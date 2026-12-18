@@ -98,7 +98,17 @@ assert.equal(listed.code,CODE);
 assert.equal(listed.category,'Nat');
 assert.equal(listed.rsvp.attendance,'attending');
 assert.equal(listed.rsvp.guests,2);
-assert.deepEqual(list.body.summary.total,{invitations:2,people:5,likelyNot:1,definitelyNot:0,possible:5,minusLikely:4});
+assert.deepEqual(list.body.summary.total,{invitations:2,people:5,likelyNot:1,definitelyNot:0,possible:5,minusLikely:4,
+  shared:1,responses:1,attending:2,respondedMax:2,respondedExpected:2});
+const natInitial=list.body.summary.categories.find(row=>row.category==='Nat');
+const richardInitial=list.body.summary.categories.find(row=>row.category==='Richard');
+assert.equal(natInitial.responses,1,'a side counts the invitations that answered');
+assert.equal(natInitial.attending,2);
+assert.equal(natInitial.shared,1);
+assert.equal(natInitial.respondedMax,2);
+assert.equal(natInitial.respondedExpected,2,'expected seats come from the answered invitation');
+assert.equal(richardInitial.responses,0);
+assert.equal(richardInitial.attending,0);
 assert.equal(list.body.summary.rsvp.attending,2);
 assert.equal(list.body.summary.rsvp.reception,2);
 assert.equal(list.body.summary.rsvp.holyMat,2);
@@ -208,6 +218,15 @@ assert.equal(summary.body.summary.total.people,5);
 assert.equal(summary.body.summary.rsvp.responses,1);
 assert.equal(summary.body.summary.rsvp.declined,1);
 assert.equal(summary.body.summary.rsvp.awaiting,1,'the guest who never answered is still counted as waiting');
+const natDeclined=summary.body.summary.categories.find(row=>row.category==='Nat');
+assert.equal(natDeclined.responses,1);
+assert.equal(natDeclined.attending,0,'a decline adds no attending guests');
+assert.equal(natDeclined.respondedMax,2,'but the answered invitation still counts in its rates');
+assert.equal(natDeclined.respondedExpected,2);
+assert.equal(summary.body.summary.total.responses,1);
+assert.equal(summary.body.summary.total.attending,0);
+assert.equal(summary.body.summary.total.respondedMax,2);
+assert.equal(summary.body.summary.total.respondedExpected,2);
 
 // 8. A sync after the takeover must not put the sheet's rows back, not even a
 // renamed guest or a deleted answer.
