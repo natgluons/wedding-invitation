@@ -205,6 +205,12 @@ assert.equal(sqlite.prepare('SELECT code FROM guest_details WHERE code_hash=?').
 const revoked=await json(await call('/guests/admin/save',{codeHash:newHash,name:'Brand New',maxGuests:2,revoked:true},{auth:adminShell}));
 assert.equal(revoked.status,200);
 assert.equal((await call('/invite?code='+newCode)).status,403);
+const activeRoster=await json(await call('/guests/admin?limit=10',undefined,{auth:adminShell}));
+assert.equal(activeRoster.body.total,2,'a revoked row stays out of the default roster');
+assert.equal(activeRoster.body.guests.some(guest=>guest.revoked),false);
+const revokedRoster=await json(await call('/guests/admin?limit=10&status=revoked',undefined,{auth:adminShell}));
+assert.equal(revokedRoster.body.total,1,'the Revoked filter still reaches it');
+assert.equal(revokedRoster.body.guests[0].codeHash,newHash);
 const removedGuest=await json(await call('/guests/admin/remove',{codeHash:newHash},{auth:adminShell}));
 assert.equal(removedGuest.status,200);
 assert.equal(sqlite.prepare('SELECT count(*) AS n FROM guest_details WHERE code_hash=?').get(newHash).n,0);

@@ -227,6 +227,8 @@
     .guest-table tfoot td { font-weight: 700; background: rgba(243, 232, 214, .45); border-bottom: 0; }
     .guest-table tbody tr:hover td { background: rgba(243, 232, 214, .25); }
     .guest-summary-table tbody td:not(:first-child), .guest-summary-table tfoot td:not(:first-child) { text-align: center; }
+    .guest-summary-table tr.is-over td { background: #fbeceb; }
+    .guest-summary-table tr.is-over td:last-child { color: var(--red-dark); font-weight: 700; }
     .guest-roster th, .guest-roster td { text-align: left; vertical-align: middle; }
     .guest-roster thead th { text-align: left; }
     .guest-roster tr.is-revoked td { opacity: .55; }
@@ -243,6 +245,7 @@
     .guest-check input:disabled { cursor: default; }
     .guest-row-actions { white-space: normal !important; }
     .guest-rsvp-events { margin: 12px 0 0; font-size: .82rem; font-weight: 700; }
+    .guest-rsvp-over { margin: 8px 0 0; color: var(--red-dark); font-size: .82rem; font-weight: 700; }
     .guest-filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 0 0 14px; }
     .guest-filters input, .guest-filters select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-transform: none; }
     .guest-filters input { flex: 1 1 220px; max-width: 340px; }
@@ -419,7 +422,8 @@
               </table>
             </div>
             <p class="guest-rsvp-events" id="guestRsvpEvents"></p>
-            <p class="hint">Expected = Max guests - Likely Not Attending - Definitely Not attending (estimasi manual sebelum RSVP). RSVP / Shared hanya untuk undangan yang sudah dibagikan.</p>
+            <p class="guest-rsvp-over" id="guestRsvpOver" hidden></p>
+            <p class="hint">Expected = Max guests - Likely Not Attending - Definitely Not attending (estimasi manual sebelum RSVP). RSVP / Shared hanya untuk undangan yang sudah dibagikan. A highlighted row has more guests confirmed than that estimate.</p>
           </section>
           <p class="hint" id="guestCapacityNote"></p>
         </div>
@@ -477,6 +481,7 @@
             <option value="attending">Coming</option>
             <option value="declined">Not coming</option>
             <option value="waiting">Waiting to answer</option>
+            <option value="revoked">Revoked</option>
           </select>
         </div>
         <p id="guestsEmpty" class="empty" hidden>No guests yet.</p>
@@ -594,6 +599,7 @@
       const guestCategoryTable = document.getElementById('guestCategoryTable');
       const guestRsvpTable = document.getElementById('guestRsvpTable');
       const guestRsvpEvents = document.getElementById('guestRsvpEvents');
+      const guestRsvpOver = document.getElementById('guestRsvpOver');
       const guestCapacityNote = document.getElementById('guestCapacityNote');
       const guestRosterWrap = document.getElementById('guestRosterWrap');
       const guestCategories = document.getElementById('guestCategories');
@@ -1333,8 +1339,9 @@ Richard & Natasha`;
         const { total, rsvp, categories } = summary;
         const percent = (part, whole) => whole > 0 ? `${(part / whole * 100).toFixed(1)}%` : '—';
         const categoryLabel = value => !value || value === '-' ? '—' : value;
-        const tableRow = values => {
+        const tableRow = (values, over = false) => {
           const tr = document.createElement('tr');
+          if (over) tr.className = 'is-over';
           for (const value of values) {
             const td = document.createElement('td');
             td.textContent = String(value);
@@ -1342,6 +1349,7 @@ Richard & Natasha`;
           }
           return tr;
         };
+        const isOver = row => row.respondedExpected > 0 && row.attending > row.respondedExpected;
         const rows = categories || [];
         guestCategoryTable.tBodies[0].replaceChildren(...rows.map(row => tableRow([
           categoryLabel(row.category), row.invitations, row.people, row.likelyNot,
@@ -1357,14 +1365,19 @@ Richard & Natasha`;
           percent(row.responses, row.shared),
           percent(row.attending, row.respondedMax),
           percent(row.attending, row.respondedExpected)
-        ])));
+        ], isOver(row))));
         guestRsvpTable.tFoot.replaceChildren(tableRow([
           'Total', total.responses, total.attending,
           percent(total.responses, total.invitations),
           percent(total.responses, total.shared),
           percent(total.attending, total.respondedMax),
           percent(total.attending, total.respondedExpected)
-        ]));
+        ], isOver(total)));
+        const over = rows.filter(isOver).map(row => categoryLabel(row.category));
+        guestRsvpOver.hidden = over.length === 0;
+        guestRsvpOver.textContent = over.length
+          ? `Over expected: ${over.join(', ')}.`
+          : '';
         guestRsvpEvents.textContent = `RSVP Reception: ${rsvp.reception} · RSVP Holy Matrimony: ${rsvp.holyMat}`;
         guestCapacityNote.textContent = rsvp.attending > GUEST_CAPACITY
           ? `${rsvp.attending} guests have confirmed, over the ${GUEST_CAPACITY}-person plan.`

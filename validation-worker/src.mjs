@@ -383,9 +383,16 @@ async function readGuestList(env,{offset,limit,search,status}) {
   // coming, who said no, and who still owes an answer.
   const clauses=['(g.name LIKE ? OR d.code LIKE ? OR d.category LIKE ?)'];
   const args=[term,term,term];
-  if(status==='attending') clauses.push("r.attendance='attending'");
-  else if(status==='declined') clauses.push("r.attendance='not-attending'");
-  else if(status==='waiting') clauses.push('r.code_hash IS NULL');
+  // Revoked rows are hidden from the default roster: the sheet's code formula
+  // fills blank rows with a code but no name, and those arrive as "Invalid
+  // invitation". They stay reachable through the Revoked filter.
+  if(status==='revoked') clauses.push('g.revoked=1');
+  else {
+    clauses.push('g.revoked=0');
+    if(status==='attending') clauses.push("r.attendance='attending'");
+    else if(status==='declined') clauses.push("r.attendance='not-attending'");
+    else if(status==='waiting') clauses.push('r.code_hash IS NULL');
+  }
   const where=clauses.join(' AND ');
   const total=Number((await env.DB.prepare(`SELECT count(*) AS n FROM guests g LEFT JOIN guest_details d ON d.code_hash=g.code_hash LEFT JOIN rsvp_responses r ON r.code_hash=g.code_hash WHERE ${where}`).bind(...args).first())?.n)||0;
   const rows=await env.DB.prepare(`SELECT g.code_hash AS codeHash,g.name,g.max_guests AS maxGuests,g.revoked,

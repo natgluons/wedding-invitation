@@ -123,7 +123,7 @@ assert.match(worker, /mirrorWishesStatements/, 'the sheet guestbook is mirrored 
 assert.match(page, /id="guestsTab"[^>]*aria-controls="guestsPanel"/);
 assert.match(page, /id="guestsPanel"/);
 assert.match(page, /id="guestForm"/);
-for (const id of ['guestName', 'guestSeats', 'guestCategory', 'guestLang', 'guestLikely', 'guestDefinite', 'guestHolyMat', 'guestShared', 'guestSummary', 'guestCategoryTable', 'guestRsvpTable', 'guestRsvpEvents', 'guestRoster', 'guestRosterWrap', 'guestSearch', 'guestStatus', 'takeOverGuestsButton', 'handBackGuestsButton']) {
+for (const id of ['guestName', 'guestSeats', 'guestCategory', 'guestLang', 'guestLikely', 'guestDefinite', 'guestHolyMat', 'guestShared', 'guestSummary', 'guestCategoryTable', 'guestRsvpTable', 'guestRsvpEvents', 'guestRsvpOver', 'guestRoster', 'guestRosterWrap', 'guestSearch', 'guestStatus', 'takeOverGuestsButton', 'handBackGuestsButton']) {
   assert.match(page, new RegExp(`id="${id}"`), `the guest tab has ${id}`);
 }
 assert.match(page, /\/guests\/admin\/save/);
@@ -143,8 +143,12 @@ for (const label of ['Ringkasan Kategori Tamu', 'Ringkasan RSVP', 'Kategori Tamu
 assert.match(page, /function guestRow\(guest, editable\)/, 'each guest is a table row');
 assert.match(page, /toggleGuestShared/, 'the Share column is editable from the table');
 assert.match(page, /RSVP Reception:/, 'the RSVP table keeps the event totals');
+assert.match(page, /is-over/, 'a side over its expected count is highlighted');
+assert.match(page, /Over expected:/, 'the table names the sides that are over expected');
+assert.match(page, /<option value="revoked">Revoked<\/option>/, 'revoked rows stay reachable through their own filter');
 assert.match(worker, /respondedExpected/, 'the summary computes the sheet\'s Expected RSVP rate');
 assert.match(worker, /respondedMax/, 'the summary computes the sheet\'s Max RSVP rate');
+assert.match(worker, /g\.revoked=0/, 'the default roster hides revoked rows');
 assert.match(page, /config\.siteUrl/, 'links are built from the public invitation address');
 assert.match(worker, /path==='\/guests\/admin'/);
 assert.match(worker, /path==='\/rsvp' && request\.method==='POST'/, 'the RSVP write moves to the Worker');
