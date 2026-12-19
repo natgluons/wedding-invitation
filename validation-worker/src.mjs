@@ -397,7 +397,7 @@ async function readGuestList(env,{offset,limit,search,status}) {
   const total=Number((await env.DB.prepare(`SELECT count(*) AS n FROM guests g LEFT JOIN guest_details d ON d.code_hash=g.code_hash LEFT JOIN rsvp_responses r ON r.code_hash=g.code_hash WHERE ${where}`).bind(...args).first())?.n)||0;
   const rows=await env.DB.prepare(`SELECT g.code_hash AS codeHash,g.name,g.max_guests AS maxGuests,g.revoked,
       d.code,d.category,d.lang,d.likely_not AS likelyNot,d.definitely_not AS definitelyNot,
-      d.holy_mat AS holyMat,d.shared,
+      d.shared,
       r.attendance,r.guests AS rsvpGuests,r.events AS rsvpEvents,r.submitted_at AS rsvpAt
     FROM guests g LEFT JOIN guest_details d ON d.code_hash=g.code_hash
     LEFT JOIN rsvp_responses r ON r.code_hash=g.code_hash
@@ -407,7 +407,7 @@ async function readGuestList(env,{offset,limit,search,status}) {
     codeHash:row.codeHash,name:row.name,maxGuests:row.maxGuests,revoked:Boolean(row.revoked),
     code:row.code||'',category:row.category||'',lang:row.lang||'en',
     likelyNot:row.likelyNot||0,definitelyNot:row.definitelyNot||0,
-    holyMat:Boolean(row.holyMat),shared:Boolean(row.shared),
+    shared:Boolean(row.shared),
     rsvp:row.attendance?{attendance:row.attendance,guests:row.rsvpGuests,events:row.rsvpEvents,submittedAt:new Date(row.rsvpAt).toISOString()}:null
   }))};
 }
@@ -502,17 +502,17 @@ function mirrorGuestStatements(env,guests,rsvp,version) {
         OR guests.camera_exposures<>excluded.camera_exposures OR guests.revoked<>excluded.revoked)`).bind(payload,version,version),
     env.DB.prepare(`DELETE FROM guest_details WHERE ${condition}
       AND code_hash NOT IN (SELECT json_extract(value,'$.codeHash') FROM json_each(?))`).bind(version,payload),
-    env.DB.prepare(`INSERT INTO guest_details(code_hash,code,category,lang,likely_not,definitely_not,holy_mat,shared,created_at,updated_at)
+    env.DB.prepare(`INSERT INTO guest_details(code_hash,code,category,lang,likely_not,definitely_not,shared,created_at,updated_at)
       SELECT json_extract(value,'$.codeHash'),json_extract(value,'$.code'),json_extract(value,'$.category'),
         json_extract(value,'$.lang'),json_extract(value,'$.likelyNot'),json_extract(value,'$.definitelyNot'),
-        json_extract(value,'$.holyMat'),json_extract(value,'$.shared'),?,?
+        json_extract(value,'$.shared'),?,?
       FROM json_each(?) WHERE ${condition}
       ON CONFLICT(code_hash) DO UPDATE SET code=excluded.code,category=excluded.category,lang=excluded.lang,
-        likely_not=excluded.likely_not,definitely_not=excluded.definitely_not,holy_mat=excluded.holy_mat,
+        likely_not=excluded.likely_not,definitely_not=excluded.definitely_not,
         shared=excluded.shared,updated_at=excluded.updated_at
       WHERE ${condition} AND (guest_details.code<>excluded.code OR guest_details.category<>excluded.category
         OR guest_details.lang<>excluded.lang OR guest_details.likely_not<>excluded.likely_not
-        OR guest_details.definitely_not<>excluded.definitely_not OR guest_details.holy_mat<>excluded.holy_mat
+        OR guest_details.definitely_not<>excluded.definitely_not
         OR guest_details.shared<>excluded.shared)`).bind(now,now,payload,version,version)
   ];
   // `null` means the spreadsheet predates the RSVP snapshot, which must leave
@@ -561,7 +561,7 @@ export function validateSnapshot(body) {
       if(!Number.isInteger(likelyNot)||likelyNot<0||likelyNot>100||!Number.isInteger(definitelyNot)||definitelyNot<0||definitelyNot>100) throw Error('Invalid guest row');
       return {codeHash:row.codeHash,name:row.name.trim(),maxGuests:row.maxGuests,cameraExposures:row.cameraExposures??0,revoked:row.revoked?1:0,
         code,category:row.category===undefined?'':String(row.category).slice(0,40),
-        lang:row.lang==='id'?'id':'en',likelyNot,definitelyNot,holyMat:row.holyMat?1:0,shared:row.shared?1:0};
+        lang:row.lang==='id'?'id':'en',likelyNot,definitelyNot,shared:row.shared?1:0};
     }),
     // Gifts are built and sanitised by Apps Script. Only their size is bounded
     // here, so a broken sheet cannot bloat the edge copy.
@@ -970,14 +970,14 @@ export default {
             ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,
               camera_exposures=excluded.camera_exposures,revoked=excluded.revoked`)
             .bind(hash,name,maxGuests,exposures,revoked),
-          env.DB.prepare(`INSERT INTO guest_details(code_hash,code,category,lang,likely_not,definitely_not,holy_mat,shared,created_at,updated_at)
-            VALUES(?,?,?,?,?,?,?,?,?,?)
+          env.DB.prepare(`INSERT INTO guest_details(code_hash,code,category,lang,likely_not,definitely_not,shared,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?)
             ON CONFLICT(code_hash) DO UPDATE SET code=excluded.code,category=excluded.category,lang=excluded.lang,
-              likely_not=excluded.likely_not,definitely_not=excluded.definitely_not,holy_mat=excluded.holy_mat,
+              likely_not=excluded.likely_not,definitely_not=excluded.definitely_not,
               shared=excluded.shared,updated_at=excluded.updated_at`)
             .bind(hash,code,guestCategory(body?.category),guestLanguage(body?.lang),
               smallCount(body?.likelyNot),smallCount(body?.definitelyNot),
-              body?.holyMat===true?1:0,body?.shared===true?1:0,now,now)
+              body?.shared===true?1:0,now,now)
         ]);
         return reply({ok:true,codeHash:hash,code,created:!existing});
       }

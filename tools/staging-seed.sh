@@ -62,8 +62,8 @@ INSERT OR REPLACE INTO guests(code_hash, name, max_guests, camera_exposures, rev
   VALUES('77d521c0d1e74b2f226df1b4a93d04c7e9216620bf0f3d00eec36fbdb614adcf', 'Staging Preview Guest', 4, 0, 0);
 -- The preview guest has no side of its own: an invented one would show up as
 -- a fake category row in the summary beside the couple's real sides.
-INSERT OR REPLACE INTO guest_details(code_hash, code, category, lang, likely_not, definitely_not, holy_mat, shared, created_at, updated_at)
-  VALUES('77d521c0d1e74b2f226df1b4a93d04c7e9216620bf0f3d00eec36fbdb614adcf', 'STGPREVIEW01', '', 'en', 0, 0, 0, 0, 0, 0);
+INSERT OR REPLACE INTO guest_details(code_hash, code, category, lang, likely_not, definitely_not, shared, created_at, updated_at)
+  VALUES('77d521c0d1e74b2f226df1b4a93d04c7e9216620bf0f3d00eec36fbdb614adcf', 'STGPREVIEW01', '', 'en', 0, 0, 0, 0, 0);
 -- Two preview answers so the dashboard summary and filters show every state:
 -- one coming, one declined, the rest waiting.
 INSERT OR REPLACE INTO rsvp_responses(code_hash, name, attendance, guests, events, message, request_id, submitted_at, updated_at)

@@ -456,10 +456,6 @@
           <label for="guestCodeInput" class="wide" id="guestCodeField">Invitation code
             <input id="guestCodeInput" name="guestCodeInput" maxlength="64" placeholder="Leave blank to generate one" autocomplete="off" />
           </label>
-          <label class="check" for="guestHolyMat">
-            <input id="guestHolyMat" name="guestHolyMat" type="checkbox" />
-            Invited to Holy Matrimony
-          </label>
           <label class="check" for="guestShared">
             <input id="guestShared" name="guestShared" type="checkbox" />
             Invitation already sent
@@ -615,7 +611,6 @@
         likely: document.getElementById('guestLikely'),
         definite: document.getElementById('guestDefinite'),
         code: document.getElementById('guestCodeInput'),
-        holyMat: document.getElementById('guestHolyMat'),
         shared: document.getElementById('guestShared')
       };
       const GUESTS_PAGE = 50;
@@ -1399,7 +1394,7 @@ Richard & Natasha`;
             body: JSON.stringify({
               codeHash: guest.codeHash, name: guest.name, maxGuests: guest.maxGuests,
               category: guest.category, lang: guest.lang, likelyNot: guest.likelyNot,
-              definitelyNot: guest.definitelyNot, holyMat: guest.holyMat,
+              definitelyNot: guest.definitelyNot,
               shared, revoked: guest.revoked
             })
           });
@@ -1510,7 +1505,7 @@ Richard & Natasha`;
           revoke.addEventListener('click', () => saveGuest({
             codeHash: guest.codeHash, name: guest.name, maxGuests: guest.maxGuests,
             category: guest.category, lang: guest.lang, likelyNot: guest.likelyNot,
-            definitelyNot: guest.definitelyNot, holyMat: guest.holyMat,
+            definitelyNot: guest.definitelyNot,
             shared: guest.shared, revoked: !guest.revoked
           }));
           const remove = document.createElement('button');
@@ -1649,7 +1644,6 @@ Richard & Natasha`;
         guestFields.lang.value = guest.lang || 'en';
         guestFields.likely.value = String(guest.likelyNot || 0);
         guestFields.definite.value = String(guest.definitelyNot || 0);
-        guestFields.holyMat.checked = Boolean(guest.holyMat);
         guestFields.shared.checked = Boolean(guest.shared);
         guestFields.code.value = guest.code || '';
         guestFields.code.readOnly = true;
@@ -1671,7 +1665,6 @@ Richard & Natasha`;
         guestFields.lang.value = 'en';
         guestFields.likely.value = '0';
         guestFields.definite.value = '0';
-        guestFields.holyMat.checked = false;
         guestFields.shared.checked = false;
         guestFields.code.value = '';
         guestFields.code.readOnly = false;
@@ -1814,7 +1807,6 @@ Richard & Natasha`;
           lang: guestFields.lang.value,
           likelyNot: Number(guestFields.likely.value),
           definitelyNot: Number(guestFields.definite.value),
-          holyMat: guestFields.holyMat.checked,
           shared: guestFields.shared.checked
         };
         if (hash) payload.codeHash = hash;

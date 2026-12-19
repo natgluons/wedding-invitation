@@ -118,7 +118,6 @@ CREATE TABLE IF NOT EXISTS guest_details (
   lang TEXT NOT NULL DEFAULT 'en',
   likely_not INTEGER NOT NULL DEFAULT 0 CHECK(likely_not BETWEEN 0 AND 100),
   definitely_not INTEGER NOT NULL DEFAULT 0 CHECK(definitely_not BETWEEN 0 AND 100),
-  holy_mat INTEGER NOT NULL DEFAULT 0 CHECK(holy_mat IN (0,1)),
   shared INTEGER NOT NULL DEFAULT 0 CHECK(shared IN (0,1)),
   created_at INTEGER NOT NULL DEFAULT 0,
   updated_at INTEGER NOT NULL DEFAULT 0

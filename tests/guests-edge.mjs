@@ -59,9 +59,9 @@ const json=async response=>({status:response.status,body:await response.json()})
 
 const guests=[
   {codeHash:hash,name:'Guest & Family',maxGuests:2,cameraExposures:24,revoked:false,
-    code:CODE,category:'Nat',lang:'en',likelyNot:0,definitelyNot:0,holyMat:true,shared:true},
+    code:CODE,category:'Nat',lang:'en',likelyNot:0,definitelyNot:0,shared:true},
   {codeHash:otherHash,name:'Other Guest',maxGuests:3,cameraExposures:0,revoked:false,
-    code:OTHER,category:'Richard',lang:'id',likelyNot:1,definitelyNot:0,holyMat:false,shared:false}
+    code:OTHER,category:'Richard',lang:'id',likelyNot:1,definitelyNot:0,shared:false}
 ];
 const answers=[
   {codeHash:hash,name:'Guest & Family',attendance:'attending',guests:2,events:'both',
@@ -84,7 +84,7 @@ assert.equal(synced.status,200);
 assert.equal(synced.body.guests,'sheet','a first sync keeps the sheet as the list owner');
 assert.equal(sqlite.prepare('SELECT count(*) AS n FROM guests').get().n,2);
 assert.equal(sqlite.prepare('SELECT code FROM guest_details WHERE code_hash=?').get(hash).code,CODE);
-assert.equal(sqlite.prepare('SELECT category,lang,holy_mat,shared FROM guest_details WHERE code_hash=?').get(otherHash).category,'Richard');
+assert.equal(sqlite.prepare('SELECT category,lang,shared FROM guest_details WHERE code_hash=?').get(otherHash).category,'Richard');
 assert.equal(sqlite.prepare('SELECT count(*) AS n FROM rsvp_responses').get().n,1,'the sheet answers are mirrored');
 
 // 2. The dashboard reads the copy, but every edit is refused while the sheet
@@ -185,7 +185,7 @@ const pending=await json(await call('/rsvp?action=receipt&code='+CODE+'&requestI
 assert.equal(pending.body.pending,true);
 
 // 6. The dashboard adds a guest, gets a usable code, then revokes and removes it.
-const added=await json(await call('/guests/admin/save',{name:'Brand New',maxGuests:4,category:'Lili',lang:'id',holyMat:true,likelyNot:1},{auth:adminShell}));
+const added=await json(await call('/guests/admin/save',{name:'Brand New',maxGuests:4,category:'Lili',lang:'id',likelyNot:1},{auth:adminShell}));
 assert.equal(added.status,200);
 assert.match(added.body.code,/^[A-Z0-9]{10}$/);
 const newCode=added.body.code, newHash=added.body.codeHash;

@@ -869,9 +869,6 @@ function validationSnapshot_() {
       lang: extra(row, lang, 8).toLowerCase() === 'id' ? 'id' : 'en',
       likelyNot: count(row, likely),
       definitelyNot: count(row, definite),
-      // The sheet has no "invited to Holy Matrimony" flag; the couple ticks it
-      // in the dashboard. `Holy Matrimony RSVP` is derived from the answers.
-      holyMat: false,
       shared: isTrue_(row[shared])});
   }
   return [...byCode.values()];

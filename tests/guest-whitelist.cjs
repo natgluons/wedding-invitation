@@ -445,6 +445,6 @@ assert.equal(realRow.lang, 'id', 'the language comes from Language');
 assert.equal(realRow.likelyNot, 1, 'likely-not comes from Likely Not Attending');
 assert.equal(realRow.definitelyNot, 2, 'definitely-not comes from Definitely Not attending');
 assert.equal(realRow.shared, true, 'already-sent comes from Shared?');
-assert.equal(realRow.holyMat, false, 'there is no invited-to-Holy-Matrimony column in the sheet');
+assert.equal('holyMat' in realRow, false, 'the unused invited-to-Holy-Matrimony flag is not mirrored');
 sheets.Guests = originalGuests;
 console.log('Guest planning columns check passed: the real Guests tab headers map to side, language, likely/definitely not and already sent.');
