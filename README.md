@@ -15,6 +15,14 @@ Local testing:
 Prod:
 `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`.
 
+Production Cloudflare deployments are automated from pushes to `main` by
+`.github/workflows/deploy-production.yml`. The workflow can also be started
+manually from the Actions tab. Configure these GitHub repository secrets
+before the first automated deployment:
+
+- `CLOUDFLARE_API_TOKEN`
+- `CLOUDFLARE_ACCOUNT_ID`
+
 (`https://wedding-natasha.richardputra.com/testing` now rediects to `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`)
 
 Dashboard:
