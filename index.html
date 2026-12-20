@@ -28,11 +28,11 @@
   <link rel="preload" as="image" href="assets/prewed-pics/web/DSC_7533.webp" fetchpriority="low" />
   <link rel="preload" as="image" href="assets/prewed-pics/web/DSC_7528.webp" fetchpriority="low" />
   <link rel="preload" as="image" href="assets/prewed-pics/web/DSC_7581.webp" fetchpriority="low" />
-  <link rel="stylesheet" href="styles.css?v=20261215-dropdown-statement-1" />
+  <link rel="stylesheet" href="styles.css?v=20261220-rsvp-changeable-1" />
   <link rel="stylesheet" href="desktop.css?v=20261215-countdown-bg-1" media="(min-width: 960px)" />
   <link rel="stylesheet" href="vowfable-outro.css?v=20261208-maker-credit-links-1" />
   <script defer src="config.js?v=20261210-staging-1"></script>
-  <script defer src="main.js?v=20261215-dress-cards-1"></script>
+  <script defer src="main.js?v=20261220-rsvp-changeable-1"></script>
   <script defer src="vowfable-outro.js?v=20261208-maker-credit-links-1"></script>
   <script defer src="camera.js?v=20261215-rsvp-required-1"></script>
 </head>
@@ -333,6 +333,10 @@
               </div>
             </div>
             <p class="rsvp-required-statement" data-i18n="rsvp.requiredStatement">An RSVP is required from every invited guest, even if you are unable to attend.</p>
+            <p class="rsvp-changeable-note">
+              <span aria-hidden="true">✦</span>
+              <span data-i18n-html="rsvp.changeableNote">Not completely sure yet? You can <strong>always update your RSVP anytime</strong> after submitting using this invitation link.</span>
+            </p>
             <div class="rsvp-required-deadline">
               <span aria-hidden="true">✦</span>
               <p data-i18n-html="rsvp.requiredDeadline">Please respond by <strong>3 January 2027</strong> so we can make the necessary arrangements for our special day.</p>
@@ -343,6 +347,7 @@
           <div class="saved-rsvp" id="savedRsvp" hidden>
             <h3 data-i18n="rsvp.savedTitle">Your saved response</h3>
             <dl id="savedRsvpDetails"></dl>
+            <p class="saved-rsvp-note" data-i18n-html="rsvp.savedEditable">Plans changed? You can <strong>always edit your response</strong> anytime using this link.</p>
             <button class="primary form-submit" type="button" id="editRsvp" data-i18n="rsvp.edit">Edit response</button>
           </div>
           <div id="rsvpFields" class="rsvp-fields">
@@ -368,7 +373,7 @@
             <option value="3" data-i18n="rsvp.count3">3 people</option>
             <option value="4" data-i18n="rsvp.count4">4 people</option>
           </select>
-          <div class="rsvp-actions"><button class="primary form-submit" type="submit" data-i18n="rIvp.submit">Submit RSVP</button><button class="text-button" type="button" id="cancelRsvpEdit" data-i18n="rsvp.cancel" hidden>Cancel</button></div>
+          <div class="rsvp-actions"><button class="primary form-submit" type="submit" data-i18n="rsvp.submit">Submit RSVP</button><button class="text-button" type="button" id="cancelRsvpEdit" data-i18n="rsvp.cancel" hidden>Cancel</button></div>
           </div>
           <div class="form-status" id="formStatus" role="status" aria-live="polite"></div>
           </form>

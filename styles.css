@@ -181,6 +181,9 @@ h2 { font:italic normal 35px/1.2 var(--font-display); margin:15px 0; color:var(-
 .rsvp-required-label { margin:0 0 4px; color:#875b30; font-size:9px; font-weight:700; letter-spacing:.24em; line-height:1.2; text-transform:uppercase; }
 .rsvp-required-heading { margin:0; color:var(--burgundy); font:700 19px/1.3 var(--serif, Georgia, serif); }
 .rsvp-required-statement { position:relative; z-index:1; margin:0; padding:0 0 19px; border-bottom:1px solid #c4a16a99; font:400 15px/1.6 var(--font-body); color:#382726; }
+.rsvp-changeable-note { position:relative; z-index:1; display:flex; align-items:flex-start; gap:10px; margin:15px 0 0; padding:12px 13px; border:1px solid #d4b07a; border-left:3px solid var(--burgundy); border-radius:4px; background:#f7ebd6; color:#382726; font:400 14px/1.55 var(--font-body); }
+.rsvp-changeable-note > span:first-child { margin-top:2px; color:var(--burgundy); font-size:10px; flex:none; }
+.rsvp-changeable-note strong { color:var(--burgundy); font-weight:700; }
 .rsvp-required-deadline { position:relative; z-index:1; display:flex; align-items:flex-start; gap:10px; margin:18px -22px 0; padding:16px 22px 18px; background:#6f1d2c; color:var(--cream); }
 .rsvp-required-deadline > span { margin-top:4px; color:#e2c28d; font-size:10px; }
 .rsvp-required-deadline p { margin:0; font:400 15px/1.6 var(--font-body); }
@@ -216,6 +219,8 @@ form { margin:42px auto 0; text-align:left; max-width:340px; }
 .saved-rsvp dl { display:grid; grid-template-columns:minmax(90px, .8fr) 1.2fr; gap:8px 12px; margin:0; font-size:13px; line-height:1.5; }
 .saved-rsvp dt { color:#6b524a; font-weight:600; }
 .saved-rsvp dd { margin:0; overflow-wrap:anywhere; }
+.saved-rsvp-note { margin:14px 0 0; padding:10px 12px; border-left:3px solid var(--burgundy); border-radius:4px; background:#f7ebd6; color:#382726; font-size:12.5px; line-height:1.55; }
+.saved-rsvp-note strong { color:var(--burgundy); font-weight:700; }
 .saved-rsvp .form-submit { margin-top:18px; }
 .rsvp-fields[hidden], .saved-rsvp[hidden], .rsvp-late-notice[hidden], .rsvp-actions [hidden] { display:none !important; }
 .form-status { font-size:12px; margin:15px 0 0; line-height:1.6; }
