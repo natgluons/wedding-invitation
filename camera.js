@@ -26,6 +26,7 @@
   let exposureLimit = 0;
   let unlimited = false;
   let used = 0;
+  let deviceToken = '';
   let confirmed = false;
   let rsvpCompleted = Boolean(document.getElementById('savedRsvp') && !document.getElementById('savedRsvp').hidden);
   let unlocked = false;
@@ -40,23 +41,46 @@
 
   function db() {
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open('vowfable-camera', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('uploads', {keyPath:'id',autoIncrement:true});
+      const request = indexedDB.open('vowfable-camera', 2);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames?.contains('uploads')) {
+          database.createObjectStore('uploads', {keyPath:'id',autoIncrement:true});
+        }
+        if (!database.objectStoreNames?.contains('meta')) {
+          database.createObjectStore('meta', {keyPath:'key'});
+        }
+      };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     return dbPromise;
   }
-  async function transact(mode, callback) {
+  async function transact(mode, callback, storeName = 'uploads') {
     const database = await db();
     return new Promise((resolve, reject) => {
-      const transaction = database.transaction('uploads', mode);
-      const store = transaction.objectStore('uploads');
+      const transaction = database.transaction(storeName, mode);
+      const store = transaction.objectStore(storeName);
       const request = callback(store);
       transaction.oncomplete = () => resolve(request?.result);
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
+  }
+  async function readDeviceToken() {
+    if (!publicMode || deviceToken) return deviceToken;
+    try {
+      const row = await transact('readonly', store => store.get?.('publicDeviceToken'), 'meta');
+      if (row?.value && typeof row.value === 'string') deviceToken = row.value;
+    } catch {}
+    return deviceToken;
+  }
+  async function saveDeviceToken(token) {
+    if (!token || typeof token !== 'string') return;
+    deviceToken = token;
+    try {
+      await transact('readwrite', store => store.put?.({key:'publicDeviceToken', value:token}), 'meta');
+    } catch {}
   }
   const allQueued = async () => (await transact('readonly', store => store.getAll())).filter(photo => photo.code === queueCode);
   const deleteQueued = id => transact('readwrite', store => store.delete(id));
@@ -64,9 +88,14 @@
   function updateUploadCount() {
     usedLabel.textContent = `${used} uploaded${pendingUploadCount ? ` · ${pendingUploadCount} waiting to upload` : ''}`;
   }
-  const photoUrl = photo => publicMode
-    ? `${endpoint}/camera/public/photo/${encodeURIComponent(photo.id)}${publicOpen ? '?open=1' : ''}`
-    : `${endpoint}/camera/photo/${encodeURIComponent(photo.id)}?code=${encodeURIComponent(code)}`;
+  const photoUrl = photo => {
+    if (!publicMode) return `${endpoint}/camera/photo/${encodeURIComponent(photo.id)}?code=${encodeURIComponent(code)}`;
+    const query = new URLSearchParams();
+    if (publicOpen) query.set('open', '1');
+    else if (deviceToken) query.set('device', deviceToken);
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return `${endpoint}/camera/public/photo/${encodeURIComponent(photo.id)}${suffix}`;
+  };
   function addImage(container, src, alt) {
     // The thumbnail reserves its square and shows a placeholder until the photo
     // arrives, so the album fills in place instead of jumping around.
@@ -86,12 +115,19 @@
     updateUploadCount();
   }
   async function state() {
-    const stateUrl = publicMode
-      ? `${endpoint}/camera/public/state${publicOpen ? '?open=1' : ''}`
-      : `${endpoint}/camera/state?code=${encodeURIComponent(code)}`;
+    if (publicMode) await readDeviceToken();
+    const stateUrl = (() => {
+      if (!publicMode) return `${endpoint}/camera/state?code=${encodeURIComponent(code)}`;
+      const query = new URLSearchParams();
+      if (publicOpen) query.set('open', '1');
+      if (deviceToken) query.set('device', deviceToken);
+      const suffix = query.toString() ? `?${query.toString()}` : '';
+      return `${endpoint}/camera/public/state${suffix}`;
+    })();
     const response = await fetch(stateUrl, {cache:'no-store'});
     const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Camera is unavailable');
-    exposureLimit = data.exposures; unlimited = Boolean(data.public); used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
+    if (publicMode && data.deviceToken && data.deviceToken !== deviceToken) await saveDeviceToken(data.deviceToken);
+    exposureLimit = data.exposures; unlimited = Boolean(data.public) && !(exposureLimit > 0); used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
     revealed = data.revealed;
     closed = data.closed ?? Date.now() >= new Date(data.closeAt).getTime();
     const releaseDate = new Date(data.unlockAt);
@@ -207,6 +243,7 @@
   }
   async function flushQueue() {
     if (flushing || !navigator.onLine || (!code && !publicMode) || !endpoint || !confirmed || !unlocked || closed) return;
+    if (publicMode && !deviceToken) return;
     flushing = true;
     let paused = false;
     try {
@@ -216,7 +253,7 @@
           ? `${endpoint}/camera/public/upload${publicOpen ? '?open=1' : ''}`
           : `${endpoint}/camera/upload`;
         const uploadHeaders = publicMode
-          ? {'Content-Type':photo.type}
+          ? {'Content-Type':photo.type,'X-Camera-Device':deviceToken}
           : {'Content-Type':photo.type,'X-Invitation-Code':code};
         const response=await fetch(uploadUrl,{method:'POST',headers:uploadHeaders,body:photo.blob});
         const result=await response.json();
