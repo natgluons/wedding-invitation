@@ -2,7 +2,7 @@ const headers = {
   'Content-Type':'application/json; charset=utf-8',
   'Cache-Control':'no-store', 'Access-Control-Allow-Origin':'*',
   'Access-Control-Allow-Methods':'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Invitation-Code, X-Image-Width, X-Image-Height, X-Image-Source',
+  'Access-Control-Allow-Headers':'Content-Type, Authorization, X-Invitation-Code, X-Camera-Device, X-Image-Width, X-Image-Height, X-Image-Source',
   'X-Content-Type-Options':'nosniff'
 };
 const reply = (body, status=200) => Response.json(body,{status,headers});
@@ -10,6 +10,38 @@ const reply = (body, status=200) => Response.json(body,{status,headers});
 // owner keeps them out of every guest's exposure count; schema.sql exempts it
 // from the quota trigger.
 const ALBUM_ADMIN_OWNER = 'album-admin';
+const DEFAULT_PUBLIC_CAMERA_LIMIT = 12;
+const DEFAULT_PUBLIC_CAMERA_GLOBAL_LIMIT = 2000;
+function publicCameraLimit(env) {
+  const n = Number(env.PUBLIC_CAMERA_LIMIT);
+  return Number.isInteger(n) && n > 0 && n <= 200 ? n : DEFAULT_PUBLIC_CAMERA_LIMIT;
+}
+function publicCameraGlobalLimit(env) {
+  const n = Number(env.PUBLIC_CAMERA_GLOBAL_LIMIT);
+  return Number.isInteger(n) && n > 0 && n <= 50000 ? n : DEFAULT_PUBLIC_CAMERA_GLOBAL_LIMIT;
+}
+function publicDeviceSecret(env) {
+  return String(env.SYNC_SECRET || env.CAMERA_ADMIN_SECRET || ADMIN_PASSWORD);
+}
+async function signPublicDevice(id, env) {
+  const sig = (await sha256(`${publicDeviceSecret(env)}|public-device|${id}`)).slice(0, 24);
+  return `${id}.${sig}`;
+}
+async function verifyPublicDevice(token, env) {
+  const raw = String(token || '').trim();
+  const match = raw.match(/^([a-f0-9-]{36})\.([a-f0-9]{24})$/);
+  if (!match) return null;
+  const expected = await signPublicDevice(match[1], env);
+  if (await sha256(raw) !== await sha256(expected)) return null;
+  const hash = (await sha256(`public-device:${match[1]}`)).slice(0, 32);
+  return {id: match[1], token: raw, hash, prefix: `public/${hash}/`};
+}
+async function mintPublicDevice(env) {
+  const id = crypto.randomUUID();
+  const token = await signPublicDevice(id, env);
+  const hash = (await sha256(`public-device:${id}`)).slice(0, 32);
+  return {id, token, hash, prefix: `public/${hash}/`};
+}
 const WEDDING_START = Date.parse('2027-01-17T19:00:00+07:00');
 // Fallbacks only: the couple sets all three times in the sheet's Settings tab
 // and every sync replaces these values.
@@ -502,35 +534,52 @@ export default {
         return new Response(object.body,{headers:{...headers,'Content-Type':photo.content_type,'Cache-Control':'private, no-store'}});
       }
       // Public camera routes for open-guest invitations (/dear-beloved-guest) and
-      // the standalone open upload/album page (/upload-photograph?open=1). Uploads
-      // land in the exact same D1 table and R2 bucket under ALBUM_ADMIN_OWNER so
-      // they appear in /album-admin and the shared Wedding Album without needing
-      // a personal invitation code or RSVP.
+      // the standalone open upload/album page (/upload-photograph?open=1). Each
+      // browser/phone receives a signed device token stored in IndexedDB and a
+      // server-enforced per-device photo roll (default 12), plus a global cap.
+      // Uploads land in the exact same D1 table and R2 bucket under
+      // ALBUM_ADMIN_OWNER with `public/<deviceHash>/<id>` keys so they work
+      // without a D1 schema migration and appear in /album-admin and the album.
       if(path==='/camera/public/state'&&request.method==='GET'){
-        const openAll=new URL(request.url).searchParams.get('open')==='1';
+        const url=new URL(request.url);
+        const openAll=url.searchParams.get('open')==='1';
+        const device=await verifyPublicDevice(url.searchParams.get('device')||request.headers.get('X-Camera-Device'),env)
+          ||await mintPublicDevice(env);
         const schedule=await cameraSchedule(env);
         const scheduleRevealed=await albumRevealed(env,schedule);
         const unlocked=openAll||Date.now()>=schedule.openAt;
         const closed=openAll?false:cameraClosed(schedule);
         const revealed=openAll||scheduleRevealed;
+        const limit=publicCameraLimit(env);
+        const globalLimit=publicCameraGlobalLimit(env);
+        const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE code_hash=? AND object_key LIKE ? AND status!='rejected'").bind(ALBUM_ADMIN_OWNER,device.prefix+'%').first())?.n||0;
+        const totalUploaded=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE status!='rejected'").first())?.n||0;
         const photos=revealed
           ?(await env.DB.prepare("SELECT id,created_at AS createdAt,status FROM camera_photos WHERE status!='rejected' ORDER BY created_at DESC").all()).results||[]
-          :[];
-        const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE status!='rejected'").first())?.n||0;
-        return reply({ok:true,public:true,openAll,confirmed:true,exposures:0,used,revealed,unlocked,closed,unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),closeAt:new Date(schedule.closeAt).toISOString(),photos});
+          :(await env.DB.prepare("SELECT id,created_at AS createdAt,status FROM camera_photos WHERE code_hash=? AND object_key LIKE ? AND status!='rejected' ORDER BY created_at DESC").bind(ALBUM_ADMIN_OWNER,device.prefix+'%').all()).results||[];
+        return reply({ok:true,public:true,openAll,deviceToken:device.token,confirmed:true,exposures:limit,used,totalUploaded,globalLimit,revealed,unlocked,closed:closed||totalUploaded>=globalLimit,unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),closeAt:new Date(schedule.closeAt).toISOString(),photos});
       }
       if(path==='/camera/public/upload'&&request.method==='POST'){
-        const openAll=new URL(request.url).searchParams.get('open')==='1';
+        const url=new URL(request.url);
+        const openAll=url.searchParams.get('open')==='1';
+        const device=await verifyPublicDevice(request.headers.get('X-Camera-Device')||url.searchParams.get('device'),env);
+        if(!device)return reply({ok:false,error:'Reload the page to start your camera roll'},400);
         const schedule=await cameraSchedule(env);
         if(!openAll){
           if(Date.now()<schedule.openAt)return reply({ok:false,error:'The wedding camera opens 30 minutes before the celebration'},423);
           if(cameraClosed(schedule))return reply({ok:false,error:'The wedding camera is closed'},409);
         }
+        const limit=publicCameraLimit(env);
+        const globalLimit=publicCameraGlobalLimit(env);
+        const totalUploaded=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE status!='rejected'").first())?.n||0;
+        if(totalUploaded>=globalLimit)return reply({ok:false,error:'The wedding album has reached its photo limit'},409);
+        const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE code_hash=? AND object_key LIKE ? AND status!='rejected'").bind(ALBUM_ADMIN_OWNER,device.prefix+'%').first())?.n||0;
+        if(used>=limit)return reply({ok:false,error:'No exposures remain'},409);
         const type=(request.headers.get('Content-Type')||'').split(';')[0].trim();
         if(!/^image\/(jpeg|png|webp)$/.test(type))return reply({ok:false,error:'Unsupported image type'},415);
         const data=await request.arrayBuffer();
         if(!data.byteLength||data.byteLength>12582912)return reply({ok:false,error:'Photo must be under 12 MB'},413);
-        const id=crypto.randomUUID(),key='public/'+id;
+        const id=crypto.randomUUID(),key=device.prefix+id;
         try{await env.PHOTOS.put(key,data,{httpMetadata:{contentType:type}});}
         catch{return reply({ok:false,error:'Could not store the photo'},503);}
         try{
@@ -540,19 +589,23 @@ export default {
           if(String(error).includes('exposure quota exhausted'))return reply({ok:false,error:'Run the updated schema.sql before using album uploads'},503);
           throw error;
         }
-        const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE status!='rejected'").first())?.n||1;
-        return reply({ok:true,id,used});
+        return reply({ok:true,id,used:used+1,remaining:Math.max(0,limit-used-1)});
       }
       if(path.startsWith('/camera/public/photo/')&&request.method==='GET'){
         const id=path.slice('/camera/public/photo/'.length);
         if(!/^[a-f0-9-]{36}$/.test(id))return reply({ok:false,error:'Not found'},404);
-        const openAll=new URL(request.url).searchParams.get('open')==='1';
-        if(!openAll){
-          const schedule=await cameraSchedule(env);
-          if(!await albumRevealed(env,schedule))return reply({ok:false,error:'Not found'},404);
-        }
+        const url=new URL(request.url);
+        const openAll=url.searchParams.get('open')==='1';
         const photo=await env.DB.prepare("SELECT object_key,content_type FROM camera_photos WHERE id=? AND status!='rejected'").bind(id).first();
         if(!photo)return reply({ok:false,error:'Not found'},404);
+        if(!openAll){
+          const schedule=await cameraSchedule(env);
+          const revealed=await albumRevealed(env,schedule);
+          if(!revealed){
+            const device=await verifyPublicDevice(url.searchParams.get('device')||request.headers.get('X-Camera-Device'),env);
+            if(!device||!String(photo.object_key||'').startsWith(device.prefix))return reply({ok:false,error:'Not found'},404);
+          }
+        }
         const object=await env.PHOTOS.get(photo.object_key);if(!object)return reply({ok:false,error:'Not found'},404);
         return new Response(object.body,{headers:{...headers,'Content-Type':photo.content_type,'Cache-Control':'private, no-store'}});
       }
