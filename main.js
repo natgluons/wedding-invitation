@@ -1,14 +1,15 @@
 (() => {
   const config = window.WEDDING_CONFIG || {};
-  let invitationReady = !String(config.rsvpEndpoint || '').trim();
+  const params = new URLSearchParams(window.location.search);
+  const inviteCode = params.get('code') || '';
+  const openGuestMode = !inviteCode && params.get('guest') === 'beloved';
+  let invitationReady = openGuestMode || !String(config.rsvpEndpoint || '').trim();
   let invitationChecking = !invitationReady;
   let invitationStatusKey = '';
   let invitationRetry = false;
   const MAX_SEATS = 4;
-  const inviteCode = new URLSearchParams(window.location.search).get('code') || '';
   const LANG_KEY = 'richard-natasha-lang';
   const seenWishes = new Set();
-  const params = new URLSearchParams(window.location.search);
   // The feed is paged in the browser. Every guest gets a fresh order on each
   // page load, and that order stays put while they move between pages.
   const WISHES_PER_PAGE = 5;
@@ -1133,7 +1134,8 @@
   function renderGuestCopy() {
     document.getElementById('guestNameDisplay').textContent = guestNameInput.value || '- ';
     document.getElementById('wishNameDisplay').textContent = guestNameInput.value || '- ';
-    if (!personalization.invitedName) {
+    const displayName = personalization.invitedName || (openGuestMode ? (currentLang === 'id' ? 'Tamu Undangan' : 'Beloved Guest') : '');
+    if (!displayName) {
       coverGuest.hidden = true;
       guestSeatNote.hidden = true;
       letterFor.textContent = t('cover.letterForYou');
@@ -1142,10 +1144,10 @@
 
     coverGuest.hidden = false;
     coverGuest.textContent = format(t('dynamic.guestGreeting'), {
-      name: personalization.invitedName,
+      name: displayName,
       label: ''
     });
-    letterFor.textContent = format(t('dynamic.letterFor'), {name: personalization.invitedName});
+    letterFor.textContent = format(t('dynamic.letterFor'), {name: displayName});
     guestSeatNote.hidden = true;
   }
 
@@ -1472,7 +1474,61 @@
 
   document.getElementById('retryInvitation').addEventListener('click', loadInvitation);
 
+  async function loadPublicGuestContent() {
+    const base = String(config.cameraEndpoint || '').trim();
+    if (!base) return;
+    const wishes = [];
+    let offset = 0;
+    let first = true;
+    while (true) {
+      const url = new URL('/public-content', base);
+      url.searchParams.set('limit', String(WISHES_PAGE));
+      url.searchParams.set('offset', String(offset));
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
+        if (!response.ok) break;
+        const data = await response.json();
+        if (!data || !data.ok) break;
+        if (first) {
+          first = false;
+          if (Array.isArray(data.gifts)) { giftData = data.gifts; renderGifts(); }
+          wishesSource = data.wishesSource === 'edge' ? 'edge' : 'sheet';
+        }
+        if (wishesSource !== 'edge') break;
+        if (Array.isArray(data.wishes)) wishes.push(...data.wishes);
+        if (!data.hasMore || !Array.isArray(data.wishes) || data.wishes.length === 0) break;
+        offset += data.wishes.length;
+      } catch { break; }
+      finally { window.clearTimeout(timer); }
+    }
+    if (wishesSource === 'edge') {
+      wishesRequest += 1;
+      renderWishes(wishes);
+    }
+  }
+
   async function loadInvitation() {
+    if (openGuestMode) {
+      invitationReady = true;
+      invitationChecking = false;
+      invitationDetailsReady = false;
+      setInvitationGate('');
+      const rsvpSection = document.getElementById('rsvp');
+      if (rsvpSection) rsvpSection.hidden = true;
+      document.querySelectorAll('.head-nav a[href="#rsvp"]').forEach(link => { link.hidden = true; });
+      const wishlistBox = document.querySelector('.gift-wishlist');
+      if (wishlistBox) wishlistBox.hidden = true;
+      rsvpFields.inert = true;
+      submitButton.disabled = true;
+      wishFields.inert = true;
+      wishForm.hidden = true;
+      renderGuestCopy();
+      finishOpening();
+      loadPublicGuestContent();
+      return;
+    }
     if (!backendEndpoint()) { renderInvitationGate(); return; }
     invitationReady = false;
     invitationChecking = true;
@@ -1726,6 +1782,7 @@
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (openGuestMode) return;
     if (backendEndpoint() && (!verifiedGuest || !invitationDetailsReady)) {
       setStatus(formStatus, t('dynamic.inviteInvalid'), 'error'); return;
     }
