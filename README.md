@@ -35,7 +35,7 @@ Standalone open camera & album page (for anyone, album open immediately):
 - Local: <http://localhost:8000/upload-photograph>
 - Prod: <https://wedding-natasha.richardputra.com/upload-photograph>
 
-Shows only the **Through Your Eyes** camera + Wedding Album section and the **Thank You** closing footer. Connects to the existing Worker backend (`/camera/public/state?open=1`, `/camera/public/upload?open=1`, `/camera/public/photo/:id?open=1`) so anyone can upload photos into the same shared R2/D1 album (visible in `/album-admin`) and open the Wedding Album immediately. After updating `validation-worker/src.mjs`, deploy the Worker with `npx wrangler deploy --config validation-worker/wrangler.jsonc` (no `schema.sql` migration is needed).
+Shows only the **Through Your Eyes** camera + Wedding Album section and the **Thank You** closing footer. Connects to the existing Worker backend (`/camera/public/state?open=1`, `/camera/public/upload?open=1`, `/camera/public/photo/:id?open=1`) so anyone can upload photos into the same shared R2/D1 album (visible in `/album-admin`) and open the Wedding Album immediately. Both public routes assign each browser a server-signed device token (stored in IndexedDB) enforced server-side at **12 photos per device** (configurable via `PUBLIC_CAMERA_LIMIT`) plus a **2,000-photo global cap** (`PUBLIC_CAMERA_GLOBAL_LIMIT`). After updating `validation-worker/src.mjs`, deploy the Worker with `npx wrangler deploy --config validation-worker/wrangler.jsonc` (no `schema.sql` migration is needed).
 
 Dashboard:
 `http://localhost:8000/album-admin`
