@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#F7F1E6" />
+  <meta name="description" content="Through Your Eyes · Share and view photos from the wedding of Richard &amp; Natasha." />
+  <base href="/" />
+  <title>Through Your Eyes · Richard &amp; Natasha</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/svg/favicon.svg?v=emblem-5" />
+  <link rel="stylesheet" href="/styles.css?v=20261220-rsvp-changeable-1" />
+  <link rel="stylesheet" href="/desktop.css?v=20261215-countdown-bg-1" media="(min-width: 960px)" />
+  <script defer src="/config.js?v=20261210-staging-1"></script>
+  <script defer src="/camera.js?v=20261220-open-camera-1"></script>
+</head>
+<body data-camera-mode="open">
+  <div class="site-shell">
+    <main>
+      <section class="camera-section" id="wedding-camera" aria-labelledby="camera-title">
+        <div class="camera-shell">
+          <h2 id="camera-title">Through Your Eyes</h2>
+          <p class="camera-intro">Help us remember the moments we might miss.</p>
+          <p class="camera-credit"><img src="/assets/svg/vowfable-icon.svg" alt="" width="22" height="22" loading="lazy" /><span>by Vowfable</span></p>
+          <div class="camera-visual"><img class="camera-device" src="/assets/images/vintage-wedding-camera.webp?v=2" alt="Illustrated vintage wedding camera" width="900" height="492" /></div>
+          <div class="camera-roll-card" id="cameraRollCard" hidden>
+            <svg aria-hidden="true" viewBox="0 0 24 24"><use href="/assets/svg/camera-icons.svg#images"/></svg><strong id="cameraExposureCount">Checking your film roll…</strong><span id="cameraUploadCount" class="camera-upload-count"></span>
+          </div>
+          <a id="cameraRsvpLink" class="camera-rsvp-link" href="#wedding-camera" hidden><svg aria-hidden="true" viewBox="0 0 24 24"><use href="/assets/svg/camera-icons.svg#calendar-check"/></svg> RSVP to Access</a>
+          <div class="camera-lock-card" id="cameraLockCard" hidden>
+            <svg class="camera-calendar-icon" aria-hidden="true" viewBox="0 0 24 24"><use href="/assets/svg/camera-icons.svg#calendar-check"/></svg>
+            <div><strong id="cameraLockTitle"></strong><span id="cameraLockNote"></span></div>
+          </div>
+          <div class="camera-actions" id="cameraActions" hidden>
+            <button id="cameraTakePhoto" class="camera-primary" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><use href="/assets/svg/camera-icons.svg#camera"/></svg> Take a Photo</button>
+            <input id="cameraInput" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden />
+            <button id="cameraChoosePhoto" class="camera-secondary" type="button" disabled><svg aria-hidden="true" viewBox="0 0 24 24"><use href="/assets/svg/camera-icons.svg#images"/></svg> Choose Photo</button>
+            <input id="cameraFileInput" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+          </div>
+          <p id="cameraActionNote" class="camera-action-note" role="note" hidden>
+            <strong id="cameraActionTitle"></strong>
+            <span id="cameraActionDescription"></span>
+            <span id="cameraActionAvailability"></span>
+          </p>
+          <p id="cameraStatus" class="camera-status" role="status" aria-live="polite" hidden></p>
+          <div id="cameraQueue" class="camera-queue" aria-live="polite"></div>
+          <dialog id="cameraCapture" class="camera-capture" aria-labelledby="cameraCaptureTitle">
+            <h3 id="cameraCaptureTitle" class="camera-capture-title">Take a photo</h3>
+            <video id="cameraPreview" playsinline autoplay muted></video>
+            <p id="cameraCaptureStatus" class="camera-capture-status" role="status" aria-live="polite"></p>
+            <div class="camera-capture-actions">
+              <button id="cameraShutter" class="camera-primary" type="button">Capture</button>
+              <button id="cameraSwitch" class="camera-secondary" type="button">Switch camera</button>
+              <button id="cameraCancel" class="camera-secondary" type="button">Cancel</button>
+            </div>
+          </dialog>
+          <section class="camera-gallery" id="cameraAlbum" aria-labelledby="camera-gallery-title">
+            <span id="wedding-album" class="camera-album-anchor" aria-hidden="true"></span>
+            <img class="camera-album-divider" src="/assets/svg/cloud-divider.svg" alt="" />
+            <h3 id="camera-gallery-title"><svg aria-hidden="true" viewBox="0 0 24 24"><use href="/assets/svg/camera-icons.svg#book-image"/></svg> Wedding Album</h3>
+            <p id="cameraGalleryStatus">Available during the celebration.</p>
+            <div id="cameraGallery" class="camera-preview"></div>
+            <p class="album-empty" id="cameraAlbumEmpty" hidden>No photos yet. The album fills as your guests add theirs.</p>
+            <button id="cameraOpenAlbum" class="camera-secondary album-open" type="button" disabled>Open the album</button>
+          </section>
+          <dialog id="cameraAlbumDialog" class="camera-album-dialog" aria-labelledby="cameraAlbumTitle">
+            <form method="dialog"><button class="camera-album-close" aria-label="Close the album">×</button></form>
+            <h3 id="cameraAlbumTitle">Wedding Album</h3>
+            <p id="cameraAlbumDialogStatus" class="camera-album-dialog-status"></p>
+            <div id="cameraAlbumGrid" class="camera-grid"></div>
+            <p class="album-empty" id="cameraAlbumDialogEmpty" hidden>No photos yet. The album fills as your guests add theirs.</p>
+          </dialog>
+        </div>
+        <div class="camera-section-divider" aria-hidden="true"><span class="seal-mark"></span></div>
+      </section>
+
+      <footer class="closing closing-photo">
+        <img class="closing-portrait" src="/assets/prewed-pics/web/DSC_7581.webp" alt="The couple in red outfits before a traditional pavilion" loading="lazy" decoding="async" />
+        <span class="closing-blossom" aria-hidden="true"></span>
+        <div class="closing-copy">
+          <div class="closing-seal seal-mark" aria-hidden="true"></div>
+          <h2>Thank You</h2>
+          <p>For being part of this beautiful chapter of our lives.</p>
+          <div class="footer-names">Richard &amp; Natasha</div>
+          <p class="footer-date">17 · 01 · 2027 · JAKARTA</p>
+          <img class="divider-img" src="/assets/svg/cloud-divider.svg" alt="" />
+        </div>
+      </footer>
+    </main>
+  </div>
+</body>
+</html>
