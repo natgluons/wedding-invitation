@@ -501,6 +501,81 @@ export default {
         const object=await env.PHOTOS.get(photo.object_key);if(!object)return reply({ok:false,error:'Not found'},404);
         return new Response(object.body,{headers:{...headers,'Content-Type':photo.content_type,'Cache-Control':'private, no-store'}});
       }
+      // Public camera routes for open-guest invitations (/dear-beloved-guest) and
+      // the standalone open upload/album page (/upload-photograph?open=1). Uploads
+      // land in the exact same D1 table and R2 bucket under ALBUM_ADMIN_OWNER so
+      // they appear in /album-admin and the shared Wedding Album without needing
+      // a personal invitation code or RSVP.
+      if(path==='/camera/public/state'&&request.method==='GET'){
+        const openAll=new URL(request.url).searchParams.get('open')==='1';
+        const schedule=await cameraSchedule(env);
+        const scheduleRevealed=await albumRevealed(env,schedule);
+        const unlocked=openAll||Date.now()>=schedule.openAt;
+        const closed=openAll?false:cameraClosed(schedule);
+        const revealed=openAll||scheduleRevealed;
+        const photos=revealed
+          ?(await env.DB.prepare("SELECT id,created_at AS createdAt,status FROM camera_photos WHERE status!='rejected' ORDER BY created_at DESC").all()).results||[]
+          :[];
+        const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE status!='rejected'").first())?.n||0;
+        return reply({ok:true,public:true,openAll,confirmed:true,exposures:0,used,revealed,unlocked,closed,unlockAt:new Date(schedule.openAt).toISOString(),revealAt:new Date(schedule.revealAt).toISOString(),closeAt:new Date(schedule.closeAt).toISOString(),photos});
+      }
+      if(path==='/camera/public/upload'&&request.method==='POST'){
+        const openAll=new URL(request.url).searchParams.get('open')==='1';
+        const schedule=await cameraSchedule(env);
+        if(!openAll){
+          if(Date.now()<schedule.openAt)return reply({ok:false,error:'The wedding camera opens 30 minutes before the celebration'},423);
+          if(cameraClosed(schedule))return reply({ok:false,error:'The wedding camera is closed'},409);
+        }
+        const type=(request.headers.get('Content-Type')||'').split(';')[0].trim();
+        if(!/^image\/(jpeg|png|webp)$/.test(type))return reply({ok:false,error:'Unsupported image type'},415);
+        const data=await request.arrayBuffer();
+        if(!data.byteLength||data.byteLength>12582912)return reply({ok:false,error:'Photo must be under 12 MB'},413);
+        const id=crypto.randomUUID(),key='public/'+id;
+        try{await env.PHOTOS.put(key,data,{httpMetadata:{contentType:type}});}
+        catch{return reply({ok:false,error:'Could not store the photo'},503);}
+        try{
+          await env.DB.prepare("INSERT INTO camera_photos(id,code_hash,object_key,content_type,byte_size,created_at,status) VALUES(?,?,?,?,?,?,'approved')").bind(id,ALBUM_ADMIN_OWNER,key,type,data.byteLength,Date.now()).run();
+        }catch(error){
+          await env.PHOTOS.delete(key);
+          if(String(error).includes('exposure quota exhausted'))return reply({ok:false,error:'Run the updated schema.sql before using album uploads'},503);
+          throw error;
+        }
+        const used=(await env.DB.prepare("SELECT count(*) AS n FROM camera_photos WHERE status!='rejected'").first())?.n||1;
+        return reply({ok:true,id,used});
+      }
+      if(path.startsWith('/camera/public/photo/')&&request.method==='GET'){
+        const id=path.slice('/camera/public/photo/'.length);
+        if(!/^[a-f0-9-]{36}$/.test(id))return reply({ok:false,error:'Not found'},404);
+        const openAll=new URL(request.url).searchParams.get('open')==='1';
+        if(!openAll){
+          const schedule=await cameraSchedule(env);
+          if(!await albumRevealed(env,schedule))return reply({ok:false,error:'Not found'},404);
+        }
+        const photo=await env.DB.prepare("SELECT object_key,content_type FROM camera_photos WHERE id=? AND status!='rejected'").bind(id).first();
+        if(!photo)return reply({ok:false,error:'Not found'},404);
+        const object=await env.PHOTOS.get(photo.object_key);if(!object)return reply({ok:false,error:'Not found'},404);
+        return new Response(object.body,{headers:{...headers,'Content-Type':photo.content_type,'Cache-Control':'private, no-store'}});
+      }
+      // Non-private gift transfer details and public wishes feed for open guest
+      // invitations (/dear-beloved-guest) that have no personal RSVP code.
+      if(path==='/public-content'&&request.method==='GET'){
+        const url=new URL(request.url);
+        let gifts=[];
+        try{
+          const row=await env.DB.prepare('SELECT gifts FROM content WHERE id=1').first();
+          if(row?.gifts){const parsed=JSON.parse(row.gifts);if(Array.isArray(parsed))gifts=parsed;}
+        }catch{}
+        const wishesOwner=await wishesSource(env);
+        let wishesData={wishes:[],total:0,hasMore:false};
+        if(wishesOwner==='edge'){
+          try{
+            const limit=wishPageSize(url.searchParams.get('limit'));
+            const offset=Math.max(Math.floor(Number(url.searchParams.get('offset'))||0),0);
+            wishesData=await readWishesPage(env,limit,offset);
+          }catch{}
+        }
+        return reply({ok:true,gifts,wishesSource:wishesOwner,...wishesData});
+      }
       if(path==='/sync' && request.method==='POST') {
         if(!await authorized(request,env.SYNC_SECRET)) return reply({ok:false,error:'Unauthorized'},401);
         const text=await request.text();
