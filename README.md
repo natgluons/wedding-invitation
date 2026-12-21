@@ -25,6 +25,18 @@ before the first automated deployment:
 
 (`https://wedding-natasha.richardputra.com/testing` now rediects to `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`)
 
+Open guest invitation (no RSVP, camera enabled without RSVP):
+- Local: <http://localhost:8000/dear-beloved-guest>
+- Prod: <https://wedding-natasha.richardputra.com/dear-beloved-guest>
+
+Redirects to `/?guest=beloved` (`Dear Beloved Guest` / `Kepada Tamu Undangan`). Hides the RSVP section and wish form, loads public gift transfer details and the public Words of Love feed from the Worker (`/public-content`), and connects the **Through Your Eyes** camera to the existing Worker backend (`/camera/public/*`) without requiring an RSVP (following the configured camera open/reveal/close schedule).
+
+Standalone open camera & album page (for anyone, album open immediately):
+- Local: <http://localhost:8000/upload-photograph>
+- Prod: <https://wedding-natasha.richardputra.com/upload-photograph>
+
+Shows only the **Through Your Eyes** camera + Wedding Album section and the **Thank You** closing footer. Connects to the existing Worker backend (`/camera/public/state?open=1`, `/camera/public/upload?open=1`, `/camera/public/photo/:id?open=1`) so anyone can upload photos into the same shared R2/D1 album (visible in `/album-admin`) and open the Wedding Album immediately. After updating `validation-worker/src.mjs`, deploy the Worker with `npx wrangler deploy --config validation-worker/wrangler.jsonc` (no `schema.sql` migration is needed).
+
 Dashboard:
 `http://localhost:8000/album-admin`
 `https://wedding-natasha.richardputra.com/album-admin`
