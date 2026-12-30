@@ -316,7 +316,10 @@
     .rh-badge.pending { background: var(--paper-deep); color: var(--muted); }
     .rh-badge.update { background: rgba(157, 65, 70, .12); color: var(--red-dark); text-transform: uppercase; font-size: .66rem; }
     .rh-badge.create { background: rgba(95, 115, 69, .12); color: #42542c; text-transform: uppercase; font-size: .66rem; }
-    .rh-subfilters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+    .rh-subfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 14px 2px; padding-left: 10px; border-left: 2px solid var(--line); }
+    .rh-subfilter { border: 1px solid rgba(216, 197, 166, .85); border-radius: 8px; padding: 4px 11px; background: rgba(255, 253, 248, .7); color: var(--muted); font-size: .75rem; font-weight: 600; }
+    .rh-subfilter:hover { background: var(--paper-deep); color: var(--ink); }
+    .rh-subfilter[aria-pressed="true"] { border-color: var(--muted); background: var(--paper-deep); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(123, 106, 88, .18); }
     .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 0; }
     .pager button { padding: 7px 15px; font-size: .8rem; }
     .pager button:disabled { opacity: .4; cursor: default; }
@@ -2054,7 +2057,7 @@
         rhSubFilters.replaceChildren(...defs.map(d => {
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'gb-filter';
+          b.className = 'rh-subfilter';
           b.textContent = d.label;
           b.setAttribute('aria-pressed', String(rhSubFilter === d.id));
           b.addEventListener('click', () => { rhSubFilter = d.id; rhPage = 1; renderRsvpHistory(); });
