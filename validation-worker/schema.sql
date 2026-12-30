@@ -177,3 +177,9 @@ UPDATE camera_photos SET status='approved' WHERE status='pending';
 CREATE TRIGGER camera_exposure_quota BEFORE INSERT ON camera_photos
 WHEN NEW.code_hash!='album-admin' AND (NEW.status!='approved' OR (SELECT count(*) FROM camera_photos WHERE code_hash=NEW.code_hash AND status!='rejected') >= COALESCE((SELECT camera_exposures FROM guests WHERE code_hash=NEW.code_hash),0))
 BEGIN SELECT RAISE(ABORT,'exposure quota exhausted'); END;
+-- Dashboard preferences (e.g. customizable WhatsApp invitation message template).
+CREATE TABLE IF NOT EXISTS dashboard_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL DEFAULT '',
+  updated_at INTEGER NOT NULL
+);

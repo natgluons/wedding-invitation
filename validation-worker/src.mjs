@@ -1359,6 +1359,26 @@ export default {
           return reply({ok:true,imported:count});
         } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
       }
+      if(path==='/guestbook/admin/template' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        try {
+          const row=await env.DB.prepare("SELECT value FROM dashboard_settings WHERE key='whatsapp_invite_template'").first();
+          return reply({ok:true,template:row?.value||''});
+        } catch { return reply({ok:true,template:''}); }
+      }
+      if(path==='/guestbook/admin/template' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        if(!body || typeof body.template!=='string') return reply({ok:false,error:'Template must be a string'},400);
+        const template=body.template.replace(/\r\n/g,'\n').slice(0,4000);
+        const now=Date.now();
+        try {
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS dashboard_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT "", updated_at INTEGER NOT NULL)').run();
+          await env.DB.prepare(`INSERT INTO dashboard_settings(key,value,updated_at) VALUES('whatsapp_invite_template',?,?)
+            ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`).bind(template,now).run();
+          return reply({ok:true,template});
+        } catch { return reply({ok:false,error:'Could not save template'},500); }
+      }
       // Private RSVP History (dashboard): read full history mirrored from the
       // Sheet, bulk-import CSV snapshots, and record/update RSVPs to both D1
       // and Google Sheets (`RSVP History` + `RSVP` tabs).
@@ -1429,6 +1449,26 @@ export default {
           }
           return reply({ok:true,imported:count});
         } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      if(path==='/guestbook/admin/template' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        try {
+          const row=await env.DB.prepare("SELECT value FROM dashboard_settings WHERE key='whatsapp_invite_template'").first();
+          return reply({ok:true,template:row?.value||''});
+        } catch { return reply({ok:true,template:''}); }
+      }
+      if(path==='/guestbook/admin/template' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        if(!body || typeof body.template!=='string') return reply({ok:false,error:'Template must be a string'},400);
+        const template=body.template.replace(/\r\n/g,'\n').slice(0,4000);
+        const now=Date.now();
+        try {
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS dashboard_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT "", updated_at INTEGER NOT NULL)').run();
+          await env.DB.prepare(`INSERT INTO dashboard_settings(key,value,updated_at) VALUES('whatsapp_invite_template',?,?)
+            ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`).bind(template,now).run();
+          return reply({ok:true,template});
+        } catch { return reply({ok:false,error:'Could not save template'},500); }
       }
       if(path==='/wishlist/admin/reorder' && request.method==='POST') {
         if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
