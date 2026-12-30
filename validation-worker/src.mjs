@@ -787,7 +787,12 @@ export default {
             wishesData=await readWishesPage(env,limit,offset);
           }catch{}
         }
-        return reply({ok:true,gifts,wishesSource:wishesOwner,...wishesData});
+        let features=null;
+        try{
+          const fRow=await env.DB.prepare("SELECT value FROM dashboard_settings WHERE key='dashboard_features'").first();
+          if(fRow?.value) features=JSON.parse(fRow.value);
+        }catch{}
+        return reply({ok:true,gifts,features,wishesSource:wishesOwner,...wishesData});
       }
       if(path==='/sync' && request.method==='POST') {
         if(!await authorized(request,env.SYNC_SECRET)) return reply({ok:false,error:'Unauthorized'},401);
@@ -1393,7 +1398,6 @@ export default {
         const clean={
           photos:body.features.photos!==false,
           wishes:body.features.wishes!==false,
-          guestBook:body.features.guestBook!==false,
           rsvpHistory:body.features.rsvpHistory!==false,
           wishlist:body.features.wishlist!==false
         };
@@ -1510,7 +1514,6 @@ export default {
         const clean={
           photos:body.features.photos!==false,
           wishes:body.features.wishes!==false,
-          guestBook:body.features.guestBook!==false,
           rsvpHistory:body.features.rsvpHistory!==false,
           wishlist:body.features.wishlist!==false
         };

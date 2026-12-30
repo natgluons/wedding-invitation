@@ -1475,6 +1475,17 @@
 
   document.getElementById('retryInvitation').addEventListener('click', loadInvitation);
 
+  function applyInvitationFeatures(features) {
+    if (!features || typeof features !== 'object') return;
+    const toggleSection = (selector, enabled) => {
+      for (const el of document.querySelectorAll(selector)) el.hidden = enabled === false;
+    };
+    toggleSection('#wedding-camera, a[href="#wedding-camera"]', features.photos);
+    toggleSection('#rsvp, a[href="#rsvp"]', features.rsvpHistory);
+    toggleSection('#wishes, a[href="#wishes"]', features.wishes);
+    toggleSection('#wishlistLink, a[href*="wishlist.html"]', features.wishlist);
+  }
+
   // Fetches every public wish page from the Worker's /public-content endpoint.
   // Works even without an invite code or when /invite is temporarily stale, so
   // the feed never gets stuck on the pre-takeover Google Sheet snapshot.
@@ -1502,6 +1513,7 @@
           first = false;
           source = data.wishesSource === 'edge' ? 'edge' : 'sheet';
           if (Array.isArray(data.gifts)) gifts = data.gifts;
+          if (data.features) applyInvitationFeatures(data.features);
         }
         if (source !== 'edge') return {wishes: [], source, gifts};
         if (Array.isArray(data.wishes)) wishes.push(...data.wishes);

@@ -31,8 +31,8 @@ for (const token of ['{name}', '{date}', '{time}', '{location}', '{link}', '{rsv
 }
 assert.match(page, /id="gbTplDate"[^>]*type="date"/, 'Wedding date input uses calendar date picker');
 assert.match(page, /id="gbTplDeadline"[^>]*type="date"/, 'RSVP deadline input uses calendar date picker');
-assert.match(page, /class="gb-time-wheel"[^>]*id="gbTplHolyWheel"/, 'Holy Matrimony time uses scrollable wheel');
-assert.match(page, /class="gb-time-wheel"[^>]*id="gbTplReceptionWheel"/, 'Reception time uses scrollable wheel');
+assert.match(page, /class="gb-time-popover"[^>]*id="gbTplHolyPop"/, 'Holy Matrimony time has click-to-open scrollable wheel popover');
+assert.match(page, /class="gb-time-popover"[^>]*id="gbTplReceptionPop"/, 'Reception time has click-to-open scrollable wheel popover');
 assert.match(page, /id="wishlistTab"[\s\S]{0,220}id="settingsTab"/, 'Settings tab sits on the far right of tabs');
 assert.match(page, /id="settingsPanel"/, 'Settings panel exists');
 
@@ -169,10 +169,12 @@ const defaultSettings = await (await call('/dashboard/admin/settings')).json();
 assert.equal(defaultSettings.ok, true);
 assert.equal(defaultSettings.features, null);
 const saveSettingsRes = await call('/dashboard/admin/settings', {
-  features: {photos: false, wishes: true, guestBook: true, rsvpHistory: false, wishlist: true}
+  features: {photos: false, wishes: true, rsvpHistory: false, wishlist: true}
 });
 assert.equal(saveSettingsRes.status, 200);
 const loadedSettings = await (await call('/dashboard/admin/settings')).json();
-assert.deepEqual(loadedSettings.features, {photos: false, wishes: true, guestBook: true, rsvpHistory: false, wishlist: true});
+assert.deepEqual(loadedSettings.features, {photos: false, wishes: true, rsvpHistory: false, wishlist: true});
+const publicContent = await (await call('/public-content', undefined, false)).json();
+assert.deepEqual(publicContent.features, {photos: false, wishes: true, rsvpHistory: false, wishlist: true});
 
 console.log('Guest Book checks passed: /dashboard redirect, defaults, WhatsApp links, template editor, check toggles, filters, and Worker D1 routes.');
