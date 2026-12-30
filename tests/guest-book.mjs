@@ -29,6 +29,12 @@ assert.match(page, /id="gbTemplateReset"/, 'Guest Book has template reset button
 for (const token of ['{name}', '{date}', '{time}', '{location}', '{link}', '{rsvp_deadline}']) {
   assert.match(page, new RegExp(`data-placeholder="${token.replace(/[{}]/g, '\\$&')}"`), `Template editor offers ${token} placeholder`);
 }
+assert.match(page, /id="gbTplDate"[^>]*type="date"/, 'Wedding date input uses calendar date picker');
+assert.match(page, /id="gbTplDeadline"[^>]*type="date"/, 'RSVP deadline input uses calendar date picker');
+assert.match(page, /<select id="gbTplHolyTime"/, 'Holy Matrimony time uses scrollable dropdown');
+assert.match(page, /<select id="gbTplReceptionTime"/, 'Reception time uses scrollable dropdown');
+assert.match(page, /id="wishlistTab"[\s\S]{0,220}id="settingsTab"/, 'Settings tab sits on the far right of tabs');
+assert.match(page, /id="settingsPanel"/, 'Settings panel exists');
 
 // 2. Real SQLite + schema.sql test of /guestbook/admin/* routes.
 const sqlite = new DatabaseSync(':memory:');
@@ -156,5 +162,17 @@ assert.equal(loadedTpl.template, customTpl);
 const resetTplRes = await call('/guestbook/admin/template', {template: ''});
 assert.equal(resetTplRes.status, 200);
 assert.equal((await (await call('/guestbook/admin/template')).json()).template, '');
+
+// Dashboard Settings feature toggles GET/POST persistence.
+assert.equal((await call('/dashboard/admin/settings', undefined, false)).status, 401);
+const defaultSettings = await (await call('/dashboard/admin/settings')).json();
+assert.equal(defaultSettings.ok, true);
+assert.equal(defaultSettings.features, null);
+const saveSettingsRes = await call('/dashboard/admin/settings', {
+  features: {photos: false, wishes: true, guestBook: true, rsvpHistory: false, wishlist: true}
+});
+assert.equal(saveSettingsRes.status, 200);
+const loadedSettings = await (await call('/dashboard/admin/settings')).json();
+assert.deepEqual(loadedSettings.features, {photos: false, wishes: true, guestBook: true, rsvpHistory: false, wishlist: true});
 
 console.log('Guest Book checks passed: /dashboard redirect, defaults, WhatsApp links, template editor, check toggles, filters, and Worker D1 routes.');

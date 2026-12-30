@@ -1379,6 +1379,32 @@ export default {
           return reply({ok:true,template});
         } catch { return reply({ok:false,error:'Could not save template'},500); }
       }
+      if(path==='/dashboard/admin/settings' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        try {
+          const row=await env.DB.prepare("SELECT value FROM dashboard_settings WHERE key='dashboard_features'").first();
+          return reply({ok:true,features:row?.value?JSON.parse(row.value):null});
+        } catch { return reply({ok:true,features:null}); }
+      }
+      if(path==='/dashboard/admin/settings' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        if(!body || typeof body.features!=='object' || !body.features) return reply({ok:false,error:'Invalid features payload'},400);
+        const clean={
+          photos:body.features.photos!==false,
+          wishes:body.features.wishes!==false,
+          guestBook:body.features.guestBook!==false,
+          rsvpHistory:body.features.rsvpHistory!==false,
+          wishlist:body.features.wishlist!==false
+        };
+        const now=Date.now();
+        try {
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS dashboard_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT "", updated_at INTEGER NOT NULL)').run();
+          await env.DB.prepare(`INSERT INTO dashboard_settings(key,value,updated_at) VALUES('dashboard_features',?,?)
+            ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`).bind(JSON.stringify(clean),now).run();
+          return reply({ok:true,features:clean});
+        } catch { return reply({ok:false,error:'Could not save settings'},500); }
+      }
       // Private RSVP History (dashboard): read full history mirrored from the
       // Sheet, bulk-import CSV snapshots, and record/update RSVPs to both D1
       // and Google Sheets (`RSVP History` + `RSVP` tabs).
@@ -1469,6 +1495,32 @@ export default {
             ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`).bind(template,now).run();
           return reply({ok:true,template});
         } catch { return reply({ok:false,error:'Could not save template'},500); }
+      }
+      if(path==='/dashboard/admin/settings' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        try {
+          const row=await env.DB.prepare("SELECT value FROM dashboard_settings WHERE key='dashboard_features'").first();
+          return reply({ok:true,features:row?.value?JSON.parse(row.value):null});
+        } catch { return reply({ok:true,features:null}); }
+      }
+      if(path==='/dashboard/admin/settings' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        if(!body || typeof body.features!=='object' || !body.features) return reply({ok:false,error:'Invalid features payload'},400);
+        const clean={
+          photos:body.features.photos!==false,
+          wishes:body.features.wishes!==false,
+          guestBook:body.features.guestBook!==false,
+          rsvpHistory:body.features.rsvpHistory!==false,
+          wishlist:body.features.wishlist!==false
+        };
+        const now=Date.now();
+        try {
+          await env.DB.prepare('CREATE TABLE IF NOT EXISTS dashboard_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT "", updated_at INTEGER NOT NULL)').run();
+          await env.DB.prepare(`INSERT INTO dashboard_settings(key,value,updated_at) VALUES('dashboard_features',?,?)
+            ON CONFLICT(key) DO UPDATE SET value=excluded.value, updated_at=excluded.updated_at`).bind(JSON.stringify(clean),now).run();
+          return reply({ok:true,features:clean});
+        } catch { return reply({ok:false,error:'Could not save settings'},500); }
       }
       if(path==='/wishlist/admin/reorder' && request.method==='POST') {
         if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);

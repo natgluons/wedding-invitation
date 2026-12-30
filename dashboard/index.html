@@ -281,8 +281,9 @@
     .gb-template-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 12px; align-items: stretch; }
     .gb-template-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .gb-template-fields label { display: grid; gap: 4px; font-size: .7rem; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .06em; text-transform: uppercase; }
-    .gb-template-fields input { width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: .82rem; text-align: left; }
-    .gb-template-fields input:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    .gb-template-fields input, .gb-template-fields select { width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background-color: #fff; color: var(--ink); font: inherit; font-size: .82rem; text-align: left; text-transform: none; letter-spacing: normal; }
+    .gb-template-fields select { padding-right: 30px; }
+    .gb-template-fields input:focus-visible, .gb-template-fields select:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
     .gb-template-input { width: 100%; min-height: 220px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .84rem; line-height: 1.48; resize: vertical; text-align: left; }
     .gb-template-input:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
     .gb-template-preview-wrap { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #faf5eb; }
@@ -291,6 +292,17 @@
     .gb-template-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
     .gb-template-actions button { padding: 8px 16px; font-size: .82rem; }
     .gb-template-hint { color: var(--muted); font-size: .78rem; }
+    .settings-panel-box { max-width: 620px; margin: 0 auto; text-align: left; display: grid; gap: 12px; }
+    .settings-intro { margin: 0 0 4px; color: var(--muted); font-size: .86rem; }
+    .settings-list { display: grid; gap: 10px; }
+    .settings-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 13px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; cursor: pointer; }
+    .settings-row-text { display: grid; gap: 2px; }
+    .settings-row-title { font-weight: 700; color: var(--ink); font-size: .92rem; }
+    .settings-row-desc { color: var(--muted); font-size: .78rem; }
+    .settings-switch { appearance: none; -webkit-appearance: none; position: relative; width: 44px; min-height: 24px; height: 24px; padding: 0; border-radius: 999px; border: 1px solid var(--line); background: #e5dac6; cursor: pointer; flex: none; transition: background .16s ease, border-color .16s ease; }
+    .settings-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.18); transition: transform .16s ease; }
+    .settings-switch:checked { background: var(--green); border-color: var(--green); }
+    .settings-switch:checked::after { transform: translateX(20px); }
     .rh-topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start; margin: 0 0 16px; }
     .rh-host-control { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
     .rh-host-control select { min-height: 36px; padding: 6px 34px 6px 12px; border: 1px solid var(--line); border-radius: 999px; background-color: #fffdf8; color: var(--ink); font: inherit; font-size: .84rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
@@ -413,6 +425,7 @@
         <button id="guestBookTab" type="button" class="tab" role="tab" aria-controls="guestBookPanel" aria-selected="false" data-panel="guestBookPanel">Guest Book</button>
         <button id="rsvpHistoryTab" type="button" class="tab" role="tab" aria-controls="rsvpHistoryPanel" aria-selected="false" data-panel="rsvpHistoryPanel">RSVP History</button>
         <button id="wishlistTab" type="button" class="tab" role="tab" aria-controls="wishlistPanel" aria-selected="false" data-panel="wishlistPanel">Wishlist</button>
+        <button id="settingsTab" type="button" class="tab" role="tab" aria-controls="settingsPanel" aria-selected="false" data-panel="settingsPanel">Settings</button>
       </nav>
 
       <div id="photosPanel" role="tabpanel" aria-labelledby="photosTab">
@@ -437,7 +450,7 @@
         <form class="wishlist-form" id="wishlistForm">
           <h2 id="wishlistFormTitle">Add a gift</h2>
           <input type="hidden" id="giftId" />
-          <label for="giftName">Name
+          <label for="giftName">Item name
             <input id="giftName" name="giftName" maxlength="100" required />
           </label>
           <label for="giftImage">Image URL
@@ -522,19 +535,19 @@
           <div class="gb-template-body">
             <div class="gb-template-fields">
               <label for="gbTplDate">Date
-                <input id="gbTplDate" type="text" maxlength="120" placeholder="Sunday, 17 January 2027" />
+                <input id="gbTplDate" type="date" value="2027-01-17" />
               </label>
               <label for="gbTplHolyTime">Holy Matrimony Time
-                <input id="gbTplHolyTime" type="text" maxlength="120" placeholder="13.00 WIB (Holy Matrimony)" />
+                <select id="gbTplHolyTime" aria-label="Holy Matrimony time"></select>
               </label>
               <label for="gbTplReceptionTime">Reception Time
-                <input id="gbTplReceptionTime" type="text" maxlength="120" placeholder="19.00 WIB (Reception)" />
+                <select id="gbTplReceptionTime" aria-label="Reception time"></select>
               </label>
               <label for="gbTplLocation" style="grid-column: span 2;">Location
                 <input id="gbTplLocation" type="text" maxlength="200" placeholder="Grand Mercure Jakarta Kemayoran, Magnolia Ballroom" />
               </label>
               <label for="gbTplDeadline">RSVP Deadline
-                <input id="gbTplDeadline" type="text" maxlength="120" placeholder="3 January 2027" />
+                <input id="gbTplDeadline" type="date" value="2027-01-03" />
               </label>
             </div>
             <div class="gb-placeholders" id="gbPlaceholders">
@@ -673,6 +686,49 @@
           </table>
         </div>
         <nav id="rhPager" class="pager" aria-label="RSVP History pagination" hidden></nav>
+      </div>
+
+      <div id="settingsPanel" role="tabpanel" aria-labelledby="settingsTab" hidden>
+        <div class="settings-panel-box">
+          <p class="settings-intro">Toggle dashboard sections on or off. Disabled tabs are hidden from the navigation bar.</p>
+          <div class="settings-list">
+            <label class="settings-row" for="settingPhotos">
+              <span class="settings-row-text">
+                <span class="settings-row-title">Photos</span>
+                <span class="settings-row-desc">Live camera album moderation and photo removal</span>
+              </span>
+              <input id="settingPhotos" class="settings-switch" type="checkbox" data-feature="photos" checked />
+            </label>
+            <label class="settings-row" for="settingWishes">
+              <span class="settings-row-text">
+                <span class="settings-row-title">Wishes</span>
+                <span class="settings-row-desc">Guestbook wishes feed and moderation</span>
+              </span>
+              <input id="settingWishes" class="settings-switch" type="checkbox" data-feature="wishes" checked />
+            </label>
+            <label class="settings-row" for="settingGuestBook">
+              <span class="settings-row-text">
+                <span class="settings-row-title">Guest Book</span>
+                <span class="settings-row-desc">Guest list, WhatsApp invitations, and template editor</span>
+              </span>
+              <input id="settingGuestBook" class="settings-switch" type="checkbox" data-feature="guestBook" checked />
+            </label>
+            <label class="settings-row" for="settingRsvpHistory">
+              <span class="settings-row-text">
+                <span class="settings-row-title">RSVP History</span>
+                <span class="settings-row-desc">RSVP analytics, response log, and manual recording</span>
+              </span>
+              <input id="settingRsvpHistory" class="settings-switch" type="checkbox" data-feature="rsvpHistory" checked />
+            </label>
+            <label class="settings-row" for="settingWishlist">
+              <span class="settings-row-text">
+                <span class="settings-row-title">Wishlist</span>
+                <span class="settings-row-desc">Wedding gift registry items and claim tracking</span>
+              </span>
+              <input id="settingWishlist" class="settings-switch" type="checkbox" data-feature="wishlist" checked />
+            </label>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -1523,11 +1579,11 @@
 
       const WA_TEMPLATE_STORAGE_KEY = 'wedding.dashboard.waInviteTemplate';
       const DEFAULT_WA_CONFIG = {
-        date: 'Sunday, 17 January 2027',
-        holyTime: '13.00 WIB (Holy Matrimony)',
-        receptionTime: '19.00 WIB (Reception)',
+        date: '2027-01-17',
+        holyTime: '13:00',
+        receptionTime: '19:00',
         location: 'Grand Mercure Jakarta Kemayoran, Magnolia Ballroom',
-        rsvpDeadline: '3 January 2027',
+        rsvpDeadline: '2027-01-03',
         template: `Dear {name},
 
 With love and joy, we would like to invite you to celebrate our wedding day with us.
@@ -1547,6 +1603,49 @@ It would mean so much to us to have you there as we begin this new chapter toget
 With love,
 Richard & Natasha`
       };
+
+      function populateTimeSelect(selectEl, defaultVal) {
+        const options = [];
+        for (let h = 0; h < 24; h++) {
+          for (let m = 0; m < 60; m += 15) {
+            const hh = String(h).padStart(2, '0');
+            const mm = String(m).padStart(2, '0');
+            options.push(new Option(`${hh}.${mm} WIB`, `${hh}:${mm}`));
+          }
+        }
+        selectEl.replaceChildren(...options);
+        selectEl.value = defaultVal;
+      }
+      populateTimeSelect(gbTplHolyTime, DEFAULT_WA_CONFIG.holyTime);
+      populateTimeSelect(gbTplReceptionTime, DEFAULT_WA_CONFIG.receptionTime);
+
+      function normalizeTimeValue(value, fallback) {
+        const raw = String(value || '').trim();
+        if (/^\d{2}:\d{2}$/.test(raw)) return raw;
+        const match = raw.match(/(\d{1,2})[.:](\d{2})/);
+        if (match) return `${match[1].padStart(2, '0')}:${match[2]}`;
+        return fallback;
+      }
+
+      function formatEventTime(value, eventName) {
+        const hhmm = normalizeTimeValue(value, '');
+        if (!hhmm) return String(value || '');
+        return `${hhmm.replace(':', '.')} WIB (${eventName})`;
+      }
+
+      function formatCalendarDate(value, withWeekday = true) {
+        const raw = String(value || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+        const parsed = new Date(`${raw}T00:00:00Z`);
+        if (Number.isNaN(parsed.getTime())) return raw;
+        return new Intl.DateTimeFormat('en-GB', {
+          ...(withWeekday ? {weekday: 'long'} : {}),
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+          timeZone: 'UTC'
+        }).format(parsed);
+      }
 
       function parseWhatsAppConfig(raw) {
         if (!raw || typeof raw !== 'string' || !raw.trim()) return {...DEFAULT_WA_CONFIG};
@@ -1594,19 +1693,21 @@ Richard & Natasha`
       }
 
       function renderWhatsAppTemplate(cfg, item) {
+        const holyLabel = formatEventTime(cfg.holyTime, 'Holy Matrimony');
+        const receptionLabel = formatEventTime(cfg.receptionTime, 'Reception');
         const timeLine = item.events === 'holy-matrimony'
-          ? cfg.holyTime
+          ? holyLabel
           : item.events === 'reception'
-            ? cfg.receptionTime
-            : `${cfg.holyTime} & ${cfg.receptionTime}`;
+            ? receptionLabel
+            : `${holyLabel} & ${receptionLabel}`;
         const link = buildGuestLink(item);
         const replacements = {
           '{name}': String(item.name || ''),
-          '{date}': cfg.date,
+          '{date}': formatCalendarDate(cfg.date, true),
           '{time}': timeLine,
           '{location}': cfg.location,
           '{link}': link,
-          '{rsvp_deadline}': cfg.rsvpDeadline
+          '{rsvp_deadline}': formatCalendarDate(cfg.rsvpDeadline, false)
         };
         let result = String(cfg.template || DEFAULT_WA_CONFIG.template);
         for (const [token, value] of Object.entries(replacements)) {
@@ -1625,7 +1726,7 @@ Richard & Natasha`
         gbTemplateBadge.textContent = isCustom ? 'Custom' : 'Default';
         gbTemplateBadge.classList.toggle('is-custom', isCustom);
         const sample = guestBook.find(g => !isTestEntry(g.name, g.code)) || {
-          name: 'Budi Santoso',
+          name: 'Guest',
           events: 'both',
           maxGuests: 2,
           code: 'SAMPLE1234',
@@ -1638,11 +1739,11 @@ Richard & Natasha`
       }
 
       function syncTemplateEditor() {
-        gbTplDate.value = savedWaConfig.date;
-        gbTplHolyTime.value = savedWaConfig.holyTime;
-        gbTplReceptionTime.value = savedWaConfig.receptionTime;
+        gbTplDate.value = /^\d{4}-\d{2}-\d{2}$/.test(savedWaConfig.date) ? savedWaConfig.date : DEFAULT_WA_CONFIG.date;
+        gbTplHolyTime.value = normalizeTimeValue(savedWaConfig.holyTime, DEFAULT_WA_CONFIG.holyTime);
+        gbTplReceptionTime.value = normalizeTimeValue(savedWaConfig.receptionTime, DEFAULT_WA_CONFIG.receptionTime);
         gbTplLocation.value = savedWaConfig.location;
-        gbTplDeadline.value = savedWaConfig.rsvpDeadline;
+        gbTplDeadline.value = /^\d{4}-\d{2}-\d{2}$/.test(savedWaConfig.rsvpDeadline) ? savedWaConfig.rsvpDeadline : DEFAULT_WA_CONFIG.rsvpDeadline;
         gbTemplateInput.value = savedWaConfig.template;
         updateTemplatePreview();
       }
@@ -2582,14 +2683,86 @@ Richard & Natasha`
         }
       }
 
+      const FEATURE_STORAGE_KEY = 'wedding.dashboard.features';
+      const DEFAULT_FEATURES = { photos: true, wishes: true, guestBook: true, rsvpHistory: true, wishlist: true };
+      const FEATURE_TAB_IDS = {
+        photos: 'photosTab',
+        wishes: 'wishesTab',
+        guestBook: 'guestBookTab',
+        rsvpHistory: 'rsvpHistoryTab',
+        wishlist: 'wishlistTab'
+      };
+      let featureSettings = (() => {
+        try {
+          const parsed = JSON.parse(localStorage.getItem(FEATURE_STORAGE_KEY) || 'null');
+          return parsed && typeof parsed === 'object' ? {...DEFAULT_FEATURES, ...parsed} : {...DEFAULT_FEATURES};
+        } catch { return {...DEFAULT_FEATURES}; }
+      })();
+
+      function activateTab(tab) {
+        for (const other of document.querySelectorAll('.tabs .tab')) {
+          other.setAttribute('aria-selected', String(other === tab));
+          document.getElementById(other.dataset.panel).hidden = other !== tab;
+        }
+      }
+
+      function applyFeatureSettings() {
+        for (const [key, tabId] of Object.entries(FEATURE_TAB_IDS)) {
+          const tab = document.getElementById(tabId);
+          if (tab) tab.hidden = featureSettings[key] === false;
+        }
+        for (const input of document.querySelectorAll('#settingsPanel [data-feature]')) {
+          input.checked = featureSettings[input.dataset.feature] !== false;
+        }
+        const active = document.querySelector('.tabs .tab[aria-selected="true"]');
+        if (!active || active.hidden) {
+          const fallback = Array.from(document.querySelectorAll('.tabs .tab')).find(t => !t.hidden);
+          if (fallback) activateTab(fallback);
+        }
+      }
+
+      async function loadDashboardSettings() {
+        applyFeatureSettings();
+        try {
+          const data = await api('/dashboard/admin/settings');
+          if (data.features && typeof data.features === 'object') {
+            featureSettings = {...DEFAULT_FEATURES, ...data.features};
+            try { localStorage.setItem(FEATURE_STORAGE_KEY, JSON.stringify(featureSettings)); } catch {}
+            applyFeatureSettings();
+          }
+        } catch (error) {
+          if (error.status === 401) throw error;
+        }
+      }
+
+      async function saveDashboardSettings(nextFeatures) {
+        featureSettings = {...DEFAULT_FEATURES, ...nextFeatures};
+        try { localStorage.setItem(FEATURE_STORAGE_KEY, JSON.stringify(featureSettings)); } catch {}
+        applyFeatureSettings();
+        try {
+          await api('/dashboard/admin/settings', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({features: featureSettings})
+          });
+          setStatus('Saved dashboard settings.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
       async function signIn(password) {
         authorization = basicAuth(password);
         try {
-          await refresh(true);
-          await refreshWishlist();
-          await refreshWishes();
-          await refreshGuestBook();
-          await refreshRsvpHistory();
+          await Promise.all([
+            refresh(true),
+            refreshWishlist(),
+            refreshWishes(),
+            refreshGuestBook(),
+            refreshRsvpHistory(),
+            loadDashboardSettings()
+          ]);
         } catch (error) {
           authorization = '';
           if (error.status === 401) {
@@ -2751,6 +2924,7 @@ Richard & Natasha`
       gbHostFilter.addEventListener('change', () => { gbPage = 1; renderGuestBook(); });
       for (const field of [gbTemplateInput, gbTplDate, gbTplHolyTime, gbTplReceptionTime, gbTplLocation, gbTplDeadline]) {
         field.addEventListener('input', updateTemplatePreview);
+        field.addEventListener('change', updateTemplatePreview);
       }
       gbTemplateSave.addEventListener('click', () => saveWhatsAppTemplate(draftWhatsAppConfig()));
       gbTemplateReset.addEventListener('click', () => saveWhatsAppTemplate(null));
@@ -2765,11 +2939,11 @@ Richard & Natasha`
         updateTemplatePreview();
       });
       for (const tab of document.querySelectorAll('.tabs .tab')) {
-        tab.addEventListener('click', () => {
-          for (const other of document.querySelectorAll('.tabs .tab')) {
-            other.setAttribute('aria-selected', String(other === tab));
-            document.getElementById(other.dataset.panel).hidden = other !== tab;
-          }
+        tab.addEventListener('click', () => activateTab(tab));
+      }
+      for (const input of document.querySelectorAll('#settingsPanel [data-feature]')) {
+        input.addEventListener('change', () => {
+          saveDashboardSettings({...featureSettings, [input.dataset.feature]: input.checked});
         });
       }
       wishesPrev.addEventListener('click', () => refreshWishes(wishesPage - 1).catch(() => {}));
