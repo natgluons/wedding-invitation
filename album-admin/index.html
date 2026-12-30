@@ -110,7 +110,7 @@
     code { padding: 1px 5px; border-radius: 5px; background: var(--paper-deep); font-size: .92em; }
     .panel { padding: 24px; }
     .toolbar { display: flex; flex-wrap: wrap; flex-direction: column; gap: 14px; align-items: center; justify-content: center; margin-bottom: 22px; text-align: center; }
-    .state { margin: 0; color: var(--muted); font-size: .88rem; text-align: center; }
+    .state { margin: 12px 0 0; color: var(--muted); font-size: .88rem; text-align: center; }
     .toolbar-actions { display: flex; justify-content: center; gap: 8px; }
     .dropzone {
       display: grid;
@@ -367,7 +367,6 @@
 
     <section class="panel" id="dashboard" hidden>
       <div class="toolbar">
-        <p id="albumState" class="state"></p>
         <div class="toolbar-actions">
           <button id="refreshButton" type="button" class="ghost">Refresh</button>
           <button id="signOutButton" type="button" class="ghost">Sign out</button>
@@ -387,6 +386,7 @@
           <span class="dropzone-title">Add photos</span>
           <span class="dropzone-note">JPEG, PNG or WebP · up to 12 MB each.</span>
         </label>
+        <p id="albumState" class="state"></p>
         <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
         <ul id="uploadQueue" class="upload-queue" aria-live="polite"></ul>
 
