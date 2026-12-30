@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Richard &amp; Natasha · Wedding Invitation</title>
+  <meta http-equiv="refresh" content="0;url=/?guest=beloved" />
+  <script>
+    (function () {
+      var incoming = new URLSearchParams(window.location.search);
+      var target = new URL('/', window.location.origin);
+      target.searchParams.set('guest', 'beloved');
+      if (incoming.get('lang')) target.searchParams.set('lang', incoming.get('lang'));
+      target.hash = window.location.hash;
+      window.location.replace(target.pathname + target.search + target.hash);
+    })();
+  </script>
+</head>
+<body>
+  <p><a href="/?guest=beloved">Open the invitation</a></p>
+</body>
+</html>

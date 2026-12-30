@@ -1,7 +1,12 @@
 (() => {
   const config = window.WEDDING_CONFIG || {};
   const endpoint = String(config.cameraEndpoint || '').replace(/\/$/, '');
-  const code = new URLSearchParams(location.search).get('code') || '';
+  const params = new URLSearchParams(location.search);
+  const code = params.get('code') || '';
+  const bodyMode = document.body?.dataset?.cameraMode || '';
+  const publicOpen = bodyMode === 'open';
+  const publicMode = publicOpen || bodyMode === 'public' || (!code && params.get('guest') === 'beloved');
+  const queueCode = publicOpen ? '__public_open__' : (publicMode ? '__public__' : code);
   const status = document.getElementById('cameraStatus');
   const counter = document.getElementById('cameraExposureCount');
   const usedLabel = document.getElementById('cameraUploadCount');
@@ -19,7 +24,9 @@
   const preview = document.getElementById('cameraPreview');
   const captureStatus = document.getElementById('cameraCaptureStatus');
   let exposureLimit = 0;
+  let unlimited = false;
   let used = 0;
+  let deviceToken = '';
   let confirmed = false;
   let rsvpCompleted = Boolean(document.getElementById('savedRsvp') && !document.getElementById('savedRsvp').hidden);
   let unlocked = false;
@@ -34,31 +41,61 @@
 
   function db() {
     if (!dbPromise) dbPromise = new Promise((resolve, reject) => {
-      const request = indexedDB.open('vowfable-camera', 1);
-      request.onupgradeneeded = () => request.result.createObjectStore('uploads', {keyPath:'id',autoIncrement:true});
+      const request = indexedDB.open('vowfable-camera', 2);
+      request.onupgradeneeded = () => {
+        const database = request.result;
+        if (!database.objectStoreNames?.contains('uploads')) {
+          database.createObjectStore('uploads', {keyPath:'id',autoIncrement:true});
+        }
+        if (!database.objectStoreNames?.contains('meta')) {
+          database.createObjectStore('meta', {keyPath:'key'});
+        }
+      };
       request.onsuccess = () => resolve(request.result);
       request.onerror = () => reject(request.error);
     });
     return dbPromise;
   }
-  async function transact(mode, callback) {
+  async function transact(mode, callback, storeName = 'uploads') {
     const database = await db();
     return new Promise((resolve, reject) => {
-      const transaction = database.transaction('uploads', mode);
-      const store = transaction.objectStore('uploads');
+      const transaction = database.transaction(storeName, mode);
+      const store = transaction.objectStore(storeName);
       const request = callback(store);
       transaction.oncomplete = () => resolve(request?.result);
       transaction.onerror = () => reject(transaction.error);
       transaction.onabort = () => reject(transaction.error);
     });
   }
-  const allQueued = async () => (await transact('readonly', store => store.getAll())).filter(photo => photo.code === code);
+  async function readDeviceToken() {
+    if (!publicMode || deviceToken) return deviceToken;
+    try {
+      const row = await transact('readonly', store => store.get?.('publicDeviceToken'), 'meta');
+      if (row?.value && typeof row.value === 'string') deviceToken = row.value;
+    } catch {}
+    return deviceToken;
+  }
+  async function saveDeviceToken(token) {
+    if (!token || typeof token !== 'string') return;
+    deviceToken = token;
+    try {
+      await transact('readwrite', store => store.put?.({key:'publicDeviceToken', value:token}), 'meta');
+    } catch {}
+  }
+  const allQueued = async () => (await transact('readonly', store => store.getAll())).filter(photo => photo.code === queueCode);
   const deleteQueued = id => transact('readwrite', store => store.delete(id));
   const setStatus = text => { status.textContent = text; status.hidden = false; };
   function updateUploadCount() {
     usedLabel.textContent = `${used} uploaded${pendingUploadCount ? ` · ${pendingUploadCount} waiting to upload` : ''}`;
   }
-  const photoUrl = photo => `${endpoint}/camera/photo/${encodeURIComponent(photo.id)}?code=${encodeURIComponent(code)}`;
+  const photoUrl = photo => {
+    if (!publicMode) return `${endpoint}/camera/photo/${encodeURIComponent(photo.id)}?code=${encodeURIComponent(code)}`;
+    const query = new URLSearchParams();
+    if (publicOpen) query.set('open', '1');
+    else if (deviceToken) query.set('device', deviceToken);
+    const suffix = query.toString() ? `?${query.toString()}` : '';
+    return `${endpoint}/camera/public/photo/${encodeURIComponent(photo.id)}${suffix}`;
+  };
   function addImage(container, src, alt) {
     // The thumbnail reserves its square and shows a placeholder until the photo
     // arrives, so the album fills in place instead of jumping around.
@@ -78,9 +115,19 @@
     updateUploadCount();
   }
   async function state() {
-    const response = await fetch(`${endpoint}/camera/state?code=${encodeURIComponent(code)}`, {cache:'no-store'});
+    if (publicMode) await readDeviceToken();
+    const stateUrl = (() => {
+      if (!publicMode) return `${endpoint}/camera/state?code=${encodeURIComponent(code)}`;
+      const query = new URLSearchParams();
+      if (publicOpen) query.set('open', '1');
+      if (deviceToken) query.set('device', deviceToken);
+      const suffix = query.toString() ? `?${query.toString()}` : '';
+      return `${endpoint}/camera/public/state${suffix}`;
+    })();
+    const response = await fetch(stateUrl, {cache:'no-store'});
     const data = await response.json(); if (!response.ok || !data.ok) throw new Error(data.error || 'Camera is unavailable');
-    exposureLimit = data.exposures; used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
+    if (publicMode && data.deviceToken && data.deviceToken !== deviceToken) await saveDeviceToken(data.deviceToken);
+    exposureLimit = data.exposures; unlimited = Boolean(data.public) && !(exposureLimit > 0); used = data.used; confirmed = data.confirmed ?? exposureLimit > 0; unlocked = data.unlocked;
     revealed = data.revealed;
     closed = data.closed ?? Date.now() >= new Date(data.closeAt).getTime();
     const releaseDate = new Date(data.unlockAt);
@@ -92,7 +139,7 @@
     const revealLabel = revealDate ? `${formatDate(revealDate)} at ${formatTime(revealDate)}` : '';
     const closeDate = data.closeAt ? new Date(data.closeAt) : null;
     const closeLabel = closeDate ? `${formatDate(closeDate)} at ${formatTime(closeDate)}` : '';
-    const full = confirmed && used >= exposureLimit;
+    const full = !unlimited && confirmed && used >= exposureLimit;
     const needsRsvp = !confirmed && !rsvpCompleted;
     document.getElementById('cameraLockCard').hidden = confirmed && unlocked;
     document.getElementById('cameraRsvpLink').hidden = true;
@@ -110,20 +157,20 @@
     const actionAvailability = document.getElementById('cameraActionAvailability');
     actionTitle.textContent = needsRsvp ? 'RSVP to Unlock' : '';
     actionDescription.textContent = needsRsvp
-      ? 'Confirm your attendance to unlock our wedding camera and share your favorite moments with us.'
+      ? 'An RSVP is required from every invited guest, whether you are able to attend or not. Please confirm your response to unlock our wedding camera and share your favorite moments with us.'
       : confirmed && !unlocked ? `These controls cannot be used until ${releaseLabel} WIB.` : '';
     actionAvailability.textContent = needsRsvp
       ? `Available ${formatLongDate(releaseDate)} · ${formatTime(releaseDate)} WIB`
       : '';
     actionNote.hidden = closed || rsvpCompleted || (confirmed && (unlocked || full));
-    counter.textContent = !confirmed ? '' : !unlocked ? '' : closed ? 'Camera closed' : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
-    counter.hidden = !confirmed;
+    counter.textContent = !confirmed ? '' : !unlocked ? '' : closed ? 'Camera closed' : unlimited ? '' : `${Math.max(0, exposureLimit-used)} / ${exposureLimit} photos left`;
+    counter.hidden = !confirmed || (unlimited && !closed);
     updateUploadCount();
     document.querySelectorAll('.camera-actions input, .camera-actions button').forEach(input => { input.disabled = !confirmed || !unlocked || closed || full; });
     fileInputs.forEach(input => { input.disabled = !confirmed || !unlocked || closed || full; });
     if (!confirmed || !unlocked || closed || full) stopStream();
     gallery.replaceChildren();
-    if (!confirmed) setStatus('RSVP “attending” to receive 12 photos per confirmed guest.');
+    if (!confirmed) setStatus('RSVP “attending” to receive 12 photos per confirmed guest. An RSVP is required from every invited guest, even if you are unable to attend.');
     else if (closed) setStatus(revealed ? 'The camera is closed. Enjoy the wedding album.' : `The camera is closed. The album opens ${revealLabel} WIB.`);
     else if (!unlocked) setStatus(`Your film roll is ready. It opens ${releaseLabel} WIB.`);
     else if (revealed) setStatus(`The album is live. Keep adding your moments until the camera closes ${closeLabel} WIB.`);
@@ -187,21 +234,28 @@
   async function queueFile(file) {
     if (!file) return;
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024) { setStatus('Choose a JPEG, PNG or WebP photo under 12 MB.'); return; }
-    if (!confirmed) { setStatus('RSVP “attending” to unlock your film roll.'); return; }
+    if (!confirmed) { setStatus('Your RSVP is required. Please confirm your response to unlock your film roll.'); return; }
     if (!unlocked) { setStatus('Your film roll is ready. It opens before the celebration.'); return; }
     if (closed) { setStatus('The camera is closed.'); return; }
-    if (used + (await allQueued()).length >= exposureLimit) { setStatus('Your film roll is full.'); return; }
-    await transact('readwrite', store => store.add({code,blob:file,type:file.type,createdAt:Date.now()}));
+    if (!unlimited && used + (await allQueued()).length >= exposureLimit) { setStatus('Your film roll is full.'); return; }
+    await transact('readwrite', store => store.add({code:queueCode,blob:file,type:file.type,createdAt:Date.now()}));
     await drawQueue(); setStatus('Photo saved on this device. Uploading when there is a connection…'); await flushQueue();
   }
   async function flushQueue() {
-    if (flushing || !navigator.onLine || !code || !endpoint || !confirmed || !unlocked || closed) return;
+    if (flushing || !navigator.onLine || (!code && !publicMode) || !endpoint || !confirmed || !unlocked || closed) return;
+    if (publicMode && !deviceToken) return;
     flushing = true;
     let paused = false;
     try {
     for (const photo of await allQueued()) {
       try {
-        const response=await fetch(`${endpoint}/camera/upload`,{method:'POST',headers:{'Content-Type':photo.type,'X-Invitation-Code':code},body:photo.blob});
+        const uploadUrl = publicMode
+          ? `${endpoint}/camera/public/upload${publicOpen ? '?open=1' : ''}`
+          : `${endpoint}/camera/upload`;
+        const uploadHeaders = publicMode
+          ? {'Content-Type':photo.type,'X-Camera-Device':deviceToken}
+          : {'Content-Type':photo.type,'X-Invitation-Code':code};
+        const response=await fetch(uploadUrl,{method:'POST',headers:uploadHeaders,body:photo.blob});
         const result=await response.json();
         if (!response.ok) throw Error(result.error||'Upload failed');
         await deleteQueued(photo.id); used=result.used;
@@ -227,7 +281,7 @@
     captureDialog.showModal();
   }
   async function openCamera() {
-    if (!confirmed || !unlocked || closed || used >= exposureLimit) return;
+    if (!confirmed || !unlocked || closed || (!unlimited && used >= exposureLimit)) return;
     // Desktop browsers and older phones get the file picker instead. The
     // in-page camera needs a secure page and getUserMedia.
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia || typeof captureDialog?.showModal !== 'function') {
@@ -281,7 +335,7 @@
   document.querySelectorAll('#cameraInput,#cameraFileInput').forEach(input=>input.addEventListener('click',event=>{if(input.disabled)event.preventDefault();}));
   for (const input of fileInputs) input.addEventListener('change',()=>{for(const file of input.files)queueFile(file);input.value='';});
   addEventListener('online',flushQueue);
-  if (!/^[a-zA-Z0-9]{8,64}$/.test(code)) {
+  if (!publicMode && !/^[a-zA-Z0-9]{8,64}$/.test(code)) {
     counter.textContent='Open this camera from your personal invitation link.';
     document.getElementById('cameraRsvpLink').hidden = true;
     document.getElementById('cameraLockCard').hidden = false;

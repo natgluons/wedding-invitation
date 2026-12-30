@@ -1,15 +1,20 @@
 (() => {
   const config = window.WEDDING_CONFIG || {};
-  let invitationReady = !String(config.rsvpEndpoint || '').trim();
+  const params = new URLSearchParams(window.location.search);
+  const inviteCode = params.get('code') || '';
+  const openGuestMode = !inviteCode && params.get('guest') === 'beloved';
+  let invitationReady = openGuestMode || !String(config.rsvpEndpoint || '').trim();
   let invitationChecking = !invitationReady;
   let invitationStatusKey = '';
   let invitationRetry = false;
   const MAX_SEATS = 4;
-  const inviteCode = new URLSearchParams(window.location.search).get('code') || '';
   const LANG_KEY = 'richard-natasha-lang';
   const seenWishes = new Set();
-  const params = new URLSearchParams(window.location.search);
+  // The feed is paged in the browser. Every guest gets a fresh order on each
+  // page load, and that order stays put while they move between pages.
+  const WISHES_PER_PAGE = 5;
   let latestWishes = [];
+  let wishPage = 0;
 
   const translations = {
     en: {
@@ -19,6 +24,7 @@
       "head.navAria": "Invitation sections",
       "nav.couple": "Couple",
       "nav.details": "Details",
+      "nav.dressCode": "Dress Code",
       "nav.story": "Story",
       "nav.album": "Album",
       "nav.rsvp": "RSVP",
@@ -62,6 +68,9 @@
       "details.calendarClose": "Close",
       "details.calendarChoose": "Choose your calendar app.",
       "details.calendarTitle": "Richard & Natasha -  {event}",
+      "dress.intro": "A NOTE ON ATTIRE",
+      "dress.title": "Dress Code",
+      "dress.theme": "Kindly avoid all-blue and all-white outfits.",
       "countdown.aria": "Countdown to the wedding",
       "countdown.intro": "COUNTING DOWN TO FOREVER",
       "countdown.title": "We can’t wait",
@@ -102,8 +111,12 @@
       "gallery.showMore": "Show more photos",
       "gallery.showLess": "Show fewer photos",
       "rsvp.intro": "WE SAVED YOU A SEAT",
-      "rsvp.title": "Will You Join Us?",
-      "rsvp.body": 'Your presence would mean the world to us.<br /><span class="rsvp-deadline">Kindly respond by 3 January 2027.</span>',
+      "rsvp.title": "Kindly Respond",
+      "rsvp.body": "Your presence would mean the world to us.",
+      "rsvp.requiredLabel": "A note for every guest",
+      "rsvp.requiredHeading": "Please RSVP even if you’re not attending",
+      "rsvp.changeableNote": "You can <strong>always change your RSVP</strong> anytime after submitting.",
+      "rsvp.requiredDeadline": "Please respond by <strong>3 January 2027</strong>.",
       "rsvp.lateNotice": "If you are replying within two weeks of the wedding, or need to change your plans later, please contact us directly.",
       "rsvp.attendance": "Attendance",
       "rsvp.attendYes": "✓ I will attend",
@@ -187,14 +200,17 @@
       "wishes.update": "Save changes",
       "wishes.editHint": "One wish per invitation. You can come back and edit yours anytime.",
       "wishes.empty": "No wishes yet. Be the first to leave one.",
-      "wishes.more": "Show more wishes ({count} left)",
+      "wishes.previous": "Previous",
+      "wishes.next": "Next",
+      "wishes.page": "Page {page} of {pages}",
+      "wishes.paginationAria": "Wishes pages",
       "footer.title": "Thank You",
       "footer.text": "For being part of this beautiful chapter of our lives.",
       "dynamic.savedStatus": "You responded on {date}. Submit again if you need to update your answer.",
       "dynamic.copied": "Copied!",
       "dynamic.copyFailed": "Couldn’t copy",
       "dynamic.sendingRsvp": "Sending your RSVP…",
-      "dynamic.rsvpSuccess": "Thank you, your RSVP has been received. We can’t wait to celebrate with you!",
+      "dynamic.rsvpSuccess": "Thank you, your RSVP has been received. You can always come back to this link to update your response anytime!",
       "dynamic.rsvpPreview": "Preview only: RSVP was not sent or saved. Add your Google Apps Script URL to config.js to start receiving responses.",
       "dynamic.rsvpError": "We couldn’t send your RSVP automatically. Please try again.",
       "dynamic.whatsapp": "Message us on WhatsApp instead →",
@@ -229,6 +245,7 @@
       "head.navAria": "Bagian undangan",
       "nav.couple": "Pasangan",
       "nav.details": "Detail",
+      "nav.dressCode": "Dress Code",
       "nav.story": "Kisah",
       "nav.album": "Album",
       "nav.rsvp": "RSVP",
@@ -272,6 +289,9 @@
       "details.calendarClose": "Tutup",
       "details.calendarChoose": "Pilih aplikasi kalender Anda.",
       "details.calendarTitle": "Richard & Natasha -  {event}",
+      "dress.intro": "PANDUAN BUSANA",
+      "dress.title": "Dress Code",
+      "dress.theme": "Mohon hindari pakaian berwarna putih atau biru.",
       "countdown.aria": "Hitung mundur menuju pernikahan",
       "countdown.intro": "MENGHITUNG HARI MENUJU SELAMANYA",
       "countdown.title": "Kami sangat menantikan hari bahagia ini",
@@ -312,8 +332,12 @@
       "gallery.showMore": "Lihat foto lainnya",
       "gallery.showLess": "Tampilkan lebih sedikit",
       "rsvp.intro": "KAMI MENYIAPKAN TEMPAT UNTUK ANDA",
-      "rsvp.title": "Maukah Anda Bergabung?",
-      "rsvp.body": 'Kehadiran Anda sangat berarti bagi kami.<br /><span class="rsvp-deadline">Mohon konfirmasi kehadiran sebelum 3 Januari 2027.</span>',
+      "rsvp.title": "Mohon Konfirmasi Kehadiran",
+      "rsvp.body": "Kehadiran Anda sangat berarti bagi kami.",
+      "rsvp.requiredLabel": "Catatan untuk setiap tamu",
+      "rsvp.requiredHeading": "Mohon tetap RSVP meski berhalangan hadir",
+      "rsvp.changeableNote": "Anda <strong>selalu dapat mengubah RSVP</strong> kapan saja setelah mengirim.",
+      "rsvp.requiredDeadline": "Mohon konfirmasi sebelum <strong>3 Januari 2027</strong>.",
       "rsvp.lateNotice": "Jika Anda mengonfirmasi dalam 14 hari menjelang pernikahan, atau perlu mengubah rencana setelahnya, silakan hubungi kami langsung.",
       "rsvp.attendance": "Kehadiran",
       "rsvp.attendYes": "✓ Saya akan hadir",
@@ -397,14 +421,17 @@
       "wishes.update": "Simpan perubahan",
       "wishes.editHint": "Satu ucapan untuk setiap undangan. Anda bisa kembali untuk mengubahnya kapan saja.",
       "wishes.empty": "Belum ada ucapan. Anda bisa menjadi yang pertama.",
-      "wishes.more": "Tampilkan ucapan lainnya ({count} tersisa)",
+      "wishes.previous": "Sebelumnya",
+      "wishes.next": "Berikutnya",
+      "wishes.page": "Halaman {page} dari {pages}",
+      "wishes.paginationAria": "Halaman ucapan",
       "footer.title": "Terima Kasih",
       "footer.text": "Terima kasih telah menjadi bagian dari kisah indah kami.",
       "dynamic.savedStatus": "Jawaban Anda tersimpan pada {date}. Kirim ulang formulir jika ingin mengubahnya.",
       "dynamic.copied": "Tersalin!",
       "dynamic.copyFailed": "Gagal menyalin",
       "dynamic.sendingRsvp": "Mengirim konfirmasi kehadiran…",
-      "dynamic.rsvpSuccess": "Terima kasih, konfirmasi kehadiran Anda sudah kami terima. Kami sangat menantikan hari istimewa ini bersama Anda!",
+      "dynamic.rsvpSuccess": "Terima kasih, konfirmasi kehadiran Anda sudah kami terima. Anda selalu dapat kembali ke tautan ini untuk mengubah jawaban Anda kapan saja!",
       "dynamic.rsvpPreview": "Mode pratinjau: RSVP tidak dikirim atau disimpan. Tambahkan URL Google Apps Script Anda di config.js untuk mulai menerima respons.",
       "dynamic.rsvpError": "Kami tidak dapat mengirim RSVP Anda secara otomatis. Silakan coba lagi.",
       "dynamic.whatsapp": "Hubungi kami lewat WhatsApp →",
@@ -500,7 +527,7 @@
     renderOwnWish();
     renderGifts();
     if (submitButton) submitButton.textContent = t(editingSavedResponse ? 'rsvp.saveChanges' : 'rsvp.submit');
-    if (latestWishes.length) renderWishes(latestWishes);
+    renderWishes();
     if (music) updateMusicButton(!music.paused);
   }
 
@@ -970,7 +997,10 @@
   const wishStatus = document.getElementById('wishStatus');
   const wishList = document.getElementById('wishList');
   const wishesEmpty = document.getElementById('wishesEmpty');
-  const wishesMore = document.getElementById('wishesMore');
+  const wishesPagination = document.getElementById('wishesPagination');
+  const wishPrev = document.getElementById('wishPrev');
+  const wishNext = document.getElementById('wishNext');
+  const wishPageIndicator = document.getElementById('wishPageIndicator');
   const wishSubmit = wishForm.querySelector('button[type=submit]');
   const wishFields = document.getElementById('wishFields');
   const savedWishBox = document.getElementById('savedWish');
@@ -1107,7 +1137,8 @@
   function renderGuestCopy() {
     document.getElementById('guestNameDisplay').textContent = guestNameInput.value || '- ';
     document.getElementById('wishNameDisplay').textContent = guestNameInput.value || '- ';
-    if (!personalization.invitedName) {
+    const displayName = personalization.invitedName || (openGuestMode ? (currentLang === 'id' ? 'Tamu Undangan' : 'Beloved Guest') : '');
+    if (!displayName) {
       coverGuest.hidden = true;
       guestSeatNote.hidden = true;
       letterFor.textContent = t('cover.letterForYou');
@@ -1116,10 +1147,10 @@
 
     coverGuest.hidden = false;
     coverGuest.textContent = format(t('dynamic.guestGreeting'), {
-      name: personalization.invitedName,
+      name: displayName,
       label: ''
     });
-    letterFor.textContent = format(t('dynamic.letterFor'), {name: personalization.invitedName});
+    letterFor.textContent = format(t('dynamic.letterFor'), {name: displayName});
     guestSeatNote.hidden = true;
   }
 
@@ -1446,7 +1477,61 @@
 
   document.getElementById('retryInvitation').addEventListener('click', loadInvitation);
 
+  async function loadPublicGuestContent() {
+    const base = String(config.cameraEndpoint || '').trim();
+    if (!base) return;
+    const wishes = [];
+    let offset = 0;
+    let first = true;
+    while (true) {
+      const url = new URL('/public-content', base);
+      url.searchParams.set('limit', String(WISHES_PAGE));
+      url.searchParams.set('offset', String(offset));
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
+        if (!response.ok) break;
+        const data = await response.json();
+        if (!data || !data.ok) break;
+        if (first) {
+          first = false;
+          if (Array.isArray(data.gifts)) { giftData = data.gifts; renderGifts(); }
+          wishesSource = data.wishesSource === 'edge' ? 'edge' : 'sheet';
+        }
+        if (wishesSource !== 'edge') break;
+        if (Array.isArray(data.wishes)) wishes.push(...data.wishes);
+        if (!data.hasMore || !Array.isArray(data.wishes) || data.wishes.length === 0) break;
+        offset += data.wishes.length;
+      } catch { break; }
+      finally { window.clearTimeout(timer); }
+    }
+    if (wishesSource === 'edge') {
+      wishesRequest += 1;
+      renderWishes(wishes);
+    }
+  }
+
   async function loadInvitation() {
+    if (openGuestMode) {
+      invitationReady = true;
+      invitationChecking = false;
+      invitationDetailsReady = false;
+      setInvitationGate('');
+      const rsvpSection = document.getElementById('rsvp');
+      if (rsvpSection) rsvpSection.hidden = true;
+      document.querySelectorAll('.head-nav a[href="#rsvp"]').forEach(link => { link.hidden = true; });
+      const wishlistBox = document.querySelector('.gift-wishlist');
+      if (wishlistBox) wishlistBox.hidden = true;
+      rsvpFields.inert = true;
+      submitButton.disabled = true;
+      wishFields.inert = true;
+      wishForm.hidden = true;
+      renderGuestCopy();
+      finishOpening();
+      loadPublicGuestContent();
+      return;
+    }
     if (!backendEndpoint()) { renderInvitationGate(); return; }
     invitationReady = false;
     invitationChecking = true;
@@ -1737,6 +1822,7 @@
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (openGuestMode) return;
     if (backendEndpoint() && (!verifiedGuest || !invitationDetailsReady)) {
       setStatus(formStatus, t('dynamic.inviteInvalid'), 'error'); return;
     }
@@ -1824,16 +1910,39 @@
     });
   }
 
+  // An unbiased Fisher-Yates shuffle. Called once whenever a fresh feed
+  // arrives, so each wish has an equal chance of appearing on the first page.
+  function shuffleWishes(wishes) {
+    const order = wishes.slice();
+    for (let index = order.length - 1; index > 0; index -= 1) {
+      const swap = Math.floor(Math.random() * (index + 1));
+      const held = order[index];
+      order[index] = order[swap];
+      order[swap] = held;
+    }
+    return order;
+  }
+
+  // Passing a feed stores a fresh randomized order and returns to page one.
+  // Calling without one repaints the current page, which is what a language
+  // switch or a page navigation does. The order never changes mid-visit.
   function renderWishes(wishes) {
-    latestWishes = wishes;
-    const visible = wishes
-      .filter(wish => wish && String(wish.message || '').trim() && String(wish.name || '').trim())
-      .sort((a, b) => new Date(b.submittedAt || 0) - new Date(a.submittedAt || 0));
+    if (wishes !== undefined) {
+      latestWishes = shuffleWishes(wishes.filter(wish =>
+        wish && String(wish.message || '').trim() && String(wish.name || '').trim()
+      ));
+      wishPage = 0;
+    }
+
+    const pages = Math.max(1, Math.ceil(latestWishes.length / WISHES_PER_PAGE));
+    if (wishPage >= pages) wishPage = pages - 1;
+    const start = wishPage * WISHES_PER_PAGE;
+    const current = latestWishes.slice(start, start + WISHES_PER_PAGE);
 
     wishList.textContent = '';
-    wishesEmpty.hidden = visible.length > 0;
+    wishesEmpty.hidden = current.length > 0;
 
-    for (const wish of visible) {
+    for (const wish of current) {
       const item = document.createElement('li');
       item.className = 'wish-item';
 
@@ -1855,43 +1964,46 @@
       item.append(text, meta);
       wishList.append(item);
     }
-    updateWishesMore();
-  }
 
-  // The button says how much is left, and disappears once the feed is whole.
-  function updateWishesMore() {
-    if (!wishesMore) return;
-    const remaining = Math.max(wishesTotal - visibleCount(latestWishes), 0);
-    wishesMore.hidden = !wishesHasMore || remaining <= 0;
-    wishesMore.disabled = false;
-    wishesMore.textContent = format(t('wishes.more'), {count: remaining});
-  }
-
-  // `latestWishes` can hold blank rows (an empty name or message is filtered in
-  // the list), so count what is actually rendered rather than the array length.
-  function visibleCount(wishes) {
-    return wishes.filter(wish => wish && String(wish.message || '').trim() && String(wish.name || '').trim()).length;
+    if (wishesPagination) wishesPagination.hidden = latestWishes.length <= WISHES_PER_PAGE;
+    if (wishPrev) wishPrev.disabled = wishPage === 0;
+    if (wishNext) wishNext.disabled = wishPage >= pages - 1;
+    if (wishPageIndicator) {
+      wishPageIndicator.textContent = format(t('wishes.page'), {page: wishPage + 1, pages});
+    }
   }
 
   // The guestbook feed: the sheet while it owns the wishes, D1 afterwards.
-  // Both modes page in the browser; only the edge asks the server for a page.
+  // Only the edge asks the server for a page. The feed we get is shuffled once
+  // and then paged in the browser, so the order stays put as guests navigate.
   async function fetchEdgeWishes(offset = 0) {
     const base = String(config.cameraEndpoint || '').trim();
     if (!base) return {wishes: [], total: 0, hasMore: false};
-    const url = new URL('/wishes', base);
-    url.searchParams.set('code', inviteCode);
-    url.searchParams.set('limit', String(WISHES_PAGE));
-    url.searchParams.set('offset', String(offset));
-    const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 8000);
-    try {
-      const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
-      if (!response.ok) return {wishes: [], total: 0, hasMore: false};
-      const data = await response.json();
-      if (!data || !Array.isArray(data.wishes)) return {wishes: [], total: 0, hasMore: false};
-      return {wishes: data.wishes, total: Number(data.total) || data.wishes.length, hasMore: Boolean(data.hasMore)};
-    } catch { return {wishes: [], total: 0, hasMore: false}; }
-    finally { window.clearTimeout(timer); }
+    const wishes = [];
+    let total = 0;
+    let nextOffset = offset;
+
+    while (true) {
+      const url = new URL('/wishes', base);
+      url.searchParams.set('code', inviteCode);
+      url.searchParams.set('limit', String(WISHES_PAGE));
+      url.searchParams.set('offset', String(nextOffset));
+      const controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 8000);
+      try {
+        const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
+        if (!response.ok) return {wishes: [], total: 0, hasMore: false};
+        const data = await response.json();
+        if (!data || !Array.isArray(data.wishes)) return {wishes: [], total: 0, hasMore: false};
+        wishes.push(...data.wishes);
+        total = Number(data.total) || wishes.length;
+        if (!data.hasMore || data.wishes.length === 0) break;
+        nextOffset += data.wishes.length;
+      } catch { return {wishes: [], total: 0, hasMore: false}; }
+      finally { window.clearTimeout(timer); }
+    }
+
+    return {wishes, total, hasMore: false};
   }
 
   // After the takeover a wish is one JSON POST to the Worker. Before it, the
@@ -1911,53 +2023,36 @@
     } catch { return {ok: false, reason: 'network'}; }
   }
 
-  // The server sends the first page with each write, so the feed can be redrawn
-  // without a second request.
+  // A successful write carries the moderated feed, so redraw it without a
+  // second request.
   function applyWishes(page) {
     wishesRequest += 1;
-    wishesAll = page.wishes.slice();
-    wishesTotal = Number.isFinite(page.total) ? page.total : page.wishes.length;
-    wishesHasMore = Boolean(page.hasMore);
-    renderWishes(wishesAll);
+    renderWishes(Array.isArray(page.wishes) ? page.wishes : []);
   }
+
+  function changeWishPage(step) {
+    const pages = Math.max(1, Math.ceil(latestWishes.length / WISHES_PER_PAGE));
+    const next = wishPage + step;
+    if (next < 0 || next >= pages) return;
+    wishPage = next;
+    renderWishes();
+  }
+
+  wishPrev?.addEventListener('click', () => changeWishPage(-1));
+  wishNext?.addEventListener('click', () => changeWishPage(1));
 
   async function loadWishes() {
     const request = ++wishesRequest;
     if (wishesSource === 'edge') {
       const page = await fetchEdgeWishes(0);
       if (request !== wishesRequest) return;
-      wishesAll = page.wishes;
-      wishesTotal = page.total;
-      wishesHasMore = page.hasMore;
-      renderWishes(wishesAll);
+      renderWishes(page.wishes);
       return;
     }
-    // Apps Script still answers with the whole feed, so page it here.
+    // Apps Script answers with the whole feed, so shuffle and page it here.
     const all = backendEndpoint() ? await fetchWishes() : [];
     if (request !== wishesRequest) return;
-    wishesAll = all;
-    wishesTotal = all.length;
-    const first = all.slice(0, WISHES_PAGE);
-    wishesHasMore = all.length > first.length;
-    renderWishes(first);
-  }
-
-  async function showMoreWishes() {
-    if (!wishesHasMore) return;
-    wishesMore.disabled = true;
-    if (wishesSource === 'edge') {
-      const request = ++wishesRequest;
-      const page = await fetchEdgeWishes(wishesAll.length);
-      if (request !== wishesRequest) return;
-      wishesAll = wishesAll.concat(page.wishes);
-      wishesTotal = page.total;
-      wishesHasMore = page.hasMore;
-      renderWishes(wishesAll);
-      return;
-    }
-    const next = wishesAll.slice(latestWishes.length, latestWishes.length + WISHES_PAGE);
-    wishesHasMore = latestWishes.length + next.length < wishesAll.length;
-    renderWishes(latestWishes.concat(next));
+    renderWishes(all);
   }
 
   function renderOwnWish() {
@@ -1984,8 +2079,6 @@
     document.getElementById('editWish').focus();
   });
 
-  if (wishesMore) wishesMore.addEventListener('click', () => showMoreWishes());
-
   wishForm.addEventListener('submit', async (event) => {
     event.preventDefault();
     if (!wishForm.reportValidity()) return;
@@ -2007,19 +2100,12 @@
       ownWish = result.wish || {...wish, submittedAt: new Date().toISOString()};
       editingWish = false;
       renderOwnWish();
-      // A successful response includes the moderated feed; no second request.
-      if (Array.isArray(result.wishes)) {
-        if (wishesSource === 'edge') {
-          applyWishes({wishes: result.wishes, total: result.total, hasMore: result.hasMore});
-        } else {
-          // Apps Script answers with the whole feed, so page it here.
-          wishesAll = result.wishes;
-          wishesTotal = wishesAll.length;
-          const first = wishesAll.slice(0, WISHES_PAGE);
-          wishesHasMore = wishesAll.length > first.length;
-          wishesRequest += 1;
-          renderWishes(first);
-        }
+      // The edge response contains only one server page. Re-fetch every page so
+      // browser pagination can show the complete feed.
+      if (wishesSource === 'edge') {
+        await loadWishes();
+      } else if (Array.isArray(result.wishes)) {
+        applyWishes({wishes: result.wishes, total: result.total, hasMore: result.hasMore});
       }
       setStatus(wishStatus, t('dynamic.wishSuccess'), 'success');
       return;
@@ -2125,9 +2211,9 @@
   }
 
   // Every visit gets its own gallery arrangement. The carousel and the "show
-  // more" grid share one order in the markup, so use a single shuffled index
-  // list for both and keep them in sync. This runs before the slide references
-  // are captured below.
+  // more" grid hold the same photos in the markup, but they should not read in
+  // the same order, so each gets its own unbiased shuffle. This runs before the
+  // slide references are captured below.
   (function shuffleGallery() {
     const track = document.querySelector('.archive-carousel');
     const grid = document.querySelector('.archive-grid');
@@ -2135,13 +2221,27 @@
     const carouselItems = [...track.children];
     const gridItems = [...grid.children];
     const count = Math.min(carouselItems.length, gridItems.length);
-    const order = Array.from({length: count}, (_, index) => index);
-    for (let index = count - 1; index > 0; index -= 1) {
-      const swap = Math.floor(Math.random() * (index + 1));
-      [order[index], order[swap]] = [order[swap], order[index]];
+    const shuffledOrder = () => {
+      const order = Array.from({length: count}, (_, index) => index);
+      for (let index = count - 1; index > 0; index -= 1) {
+        const swap = Math.floor(Math.random() * (index + 1));
+        [order[index], order[swap]] = [order[swap], order[index]];
+      }
+      return order;
+    };
+    const carouselOrder = shuffledOrder();
+    const gridOrder = shuffledOrder();
+    // The opening three photos must never be the same three in the same order.
+    // If a pair of shuffles does collide there, trade one grid photo for the
+    // next one in line so the two leading sets part company.
+    const leadingPhotos = order => order.slice(0, 3).slice().sort((a, b) => a - b).join(',');
+    if (count > 1 && leadingPhotos(gridOrder) === leadingPhotos(carouselOrder)) {
+      const lead = count > 3 ? 2 : 0;
+      const next = count > 3 ? 3 : 1;
+      [gridOrder[lead], gridOrder[next]] = [gridOrder[next], gridOrder[lead]];
     }
-    track.append(...order.map(index => carouselItems[index]));
-    grid.append(...order.map(index => gridItems[index]));
+    track.append(...carouselOrder.map(index => carouselItems[index]));
+    grid.append(...gridOrder.map(index => gridItems[index]));
   })();
 
   const carousel = document.querySelector('.archive-carousel');
