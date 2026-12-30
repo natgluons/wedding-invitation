@@ -718,6 +718,7 @@
       let rhSubFilter = 'all';
       const PAGE_SIZE = 20;
       const COMPACT_PAGE_SIZE = 10;
+      const RSVP_PAGE_SIZE = 15;
       let photosPage = 1;
       let wishlistPage = 1;
       let wishesPage = 1;
@@ -2113,9 +2114,9 @@
           const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
             rhPage = next;
             renderRsvpHistory();
-          }, COMPACT_PAGE_SIZE);
+          }, RSVP_PAGE_SIZE);
           rhPage = page;
-          rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
+          rhSummary.textContent = rows.length > RSVP_PAGE_SIZE
             ? `Showing ${start + 1}–${end} of ${rows.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed pax`
             : `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed pax`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(item => {
@@ -2154,9 +2155,9 @@
           const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
             rhPage = next;
             renderRsvpHistory();
-          }, COMPACT_PAGE_SIZE);
+          }, RSVP_PAGE_SIZE);
           rhPage = page;
-          rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
+          rhSummary.textContent = rows.length > RSVP_PAGE_SIZE
             ? `Showing ${start + 1}–${end} of ${rows.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} pax awaiting reply`
             : `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} pax awaiting reply`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(g => {
@@ -2198,9 +2199,9 @@
           const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
             rhPage = next;
             renderRsvpHistory();
-          }, COMPACT_PAGE_SIZE);
+          }, RSVP_PAGE_SIZE);
           rhPage = page;
-          rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
+          rhSummary.textContent = rows.length > RSVP_PAGE_SIZE
             ? `Showing ${start + 1}–${end} of ${rows.length} RSVP history entries`
             : `Showing ${rows.length} of ${stats.visibleHistory.length} RSVP history entries`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(h => {
