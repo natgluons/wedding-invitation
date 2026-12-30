@@ -1270,6 +1270,16 @@ export default {
               invited=excluded.invited,invited_at=excluded.invited_at,updated_at=excluded.updated_at`)
             .bind(id,name,phone,maxGuests,events,host,language,code,invited,invitedAt,createdAt,now).run();
           const saved=guestBookRow(await env.DB.prepare('SELECT id,name,phone,max_guests,events,host,language,code,invited,invited_at,created_at FROM guest_book WHERE id=?').bind(id).first());
+          // Mirror directly into D1 `guests` so new/edited invitations validate
+          // immediately without waiting for Google Sheets sync.
+          if(saved.code) {
+            try {
+              const codeHash=await sha256(saved.code);
+              await env.DB.prepare(`INSERT INTO guests(code_hash,name,max_guests,camera_exposures,revoked) VALUES(?,?,?,0,0)
+                ON CONFLICT(code_hash) DO UPDATE SET name=excluded.name,max_guests=excluded.max_guests,revoked=0`)
+                .bind(codeHash,saved.name.slice(0,100),saved.maxGuests).run();
+            } catch {}
+          }
           const sheet=await pushGuestBookToSheet(env,'save',saved);
           return reply({ok:true,item:saved,sheetSynced:sheet.synced,sheetError:sheet.synced?'':sheet.reason});
         } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
@@ -1299,6 +1309,12 @@ export default {
         try {
           const existing=await env.DB.prepare('SELECT id,name,code FROM guest_book WHERE id=?').bind(id).first();
           await env.DB.prepare('DELETE FROM guest_book WHERE id=?').bind(id).run();
+          if(existing?.code) {
+            try {
+              const codeHash=await sha256(existing.code);
+              await env.DB.prepare('UPDATE guests SET revoked=1,camera_exposures=0 WHERE code_hash=?').bind(codeHash).run();
+            } catch {}
+          }
           const sheet=existing?await pushGuestBookToSheet(env,'remove',{id:existing.id,name:existing.name,code:existing.code}):{synced:true};
           return reply({ok:true,sheetSynced:sheet.synced,sheetError:sheet.synced?'':sheet.reason});
         } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
@@ -1378,6 +1394,11 @@ export default {
             VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
             .bind(requestId,submittedAt,now,guest.code,action,guest.name,attendance,guests,eventsLabel,privateNote,guest.name,'dashboard').run();
           const saved=rsvpHistoryRow(await env.DB.prepare('SELECT request_id,submitted_at,submitted_ts,guest_code,action,name,attendance,guests,events,private_note,invited_as,page FROM rsvp_history WHERE request_id=?').bind(requestId).first());
+          try {
+            const codeHash=await sha256(guest.code);
+            await env.DB.prepare('UPDATE guests SET camera_exposures=? WHERE code_hash=?')
+              .bind(attendance==='attending'?guests*12:0,codeHash).run();
+          } catch {}
           const sheet=await pushRsvpToSheet(env,{
             code:guest.code,requestId,attendance,guests,events:eventKey,message:privateNote,page:'dashboard'
           });
