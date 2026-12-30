@@ -116,6 +116,24 @@ CREATE TABLE IF NOT EXISTS guest_book (
   updated_at INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS guest_book_order ON guest_book(created_at DESC, name);
+-- Append-only RSVP History mirrored from Google Sheets (`RSVP History` tab)
+-- and writable from the dashboard so both sides stay in sync.
+CREATE TABLE IF NOT EXISTS rsvp_history (
+  request_id TEXT PRIMARY KEY,
+  submitted_at TEXT NOT NULL,
+  submitted_ts INTEGER NOT NULL,
+  guest_code TEXT NOT NULL,
+  action TEXT NOT NULL DEFAULT 'create' CHECK(action IN ('create','update')),
+  name TEXT NOT NULL,
+  attendance TEXT NOT NULL CHECK(attendance IN ('attending','not-attending')),
+  guests INTEGER NOT NULL DEFAULT 0 CHECK(guests BETWEEN 0 AND 100),
+  events TEXT NOT NULL DEFAULT '',
+  private_note TEXT NOT NULL DEFAULT '',
+  invited_as TEXT NOT NULL DEFAULT '',
+  page TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS rsvp_history_time ON rsvp_history(submitted_ts DESC);
+CREATE INDEX IF NOT EXISTS rsvp_history_code ON rsvp_history(guest_code, submitted_ts DESC);
 CREATE TABLE IF NOT EXISTS camera_state (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),
