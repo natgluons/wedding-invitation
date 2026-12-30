@@ -10,6 +10,10 @@ assert.match(dashboardRedirect, /\/album-admin/, '/dashboard routes to the Weddi
 const page = readFileSync('album-admin/index.html', 'utf8');
 assert.match(page, /id="guestBookTab"[^>]*aria-controls="guestBookPanel"/);
 assert.match(page, /id="guestBookPanel"/);
+assert.match(page, /Name <span class="gb-required"[^>]*>\*<\/span>/, 'Name field has a required asterisk');
+assert.match(page, /for="gbPhone">WhatsApp Number/, 'Phone label is WhatsApp Number');
+assert.match(page, /Host <span class="gb-optional">\(optional\)<\/span>/, 'Host label replaced Whose guest');
+assert.match(page, /placeholder="e\.g\. Bride, Groom"/, 'Host placeholder uses Bride, Groom');
 assert.match(page, /id="gbGuests"[^>]*value="2"/, 'people invited defaults to 2');
 assert.match(page, /<option value="both" selected>Holy Matrimony &amp; Reception<\/option>/, 'events defaults to both Holy Matrimony & Reception');
 assert.match(page, /data-gb-filter="all"/);
