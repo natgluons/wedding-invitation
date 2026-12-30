@@ -2034,8 +2034,8 @@
 
         const attTotal = stats.attending.length;
         const eventRows = [
-          {label: 'Reception only', parties: stats.receptionOnlyParties, pax: stats.receptionOnlyPax, color: '#4f6d8a'},
-          {label: 'Holy Matrimony + Reception', parties: stats.bothParties, pax: stats.bothPax, color: '#5f7345'},
+          {label: 'Reception only', parties: stats.receptionOnlyParties, pax: stats.receptionOnlyPax, color: '#5f7345'},
+          {label: 'Holy Matrimony + Reception', parties: stats.bothParties, pax: stats.bothPax, color: '#4f6d8a'},
           {label: 'Holy Matrimony only', parties: stats.holyOnlyParties, pax: stats.holyOnlyPax, color: '#b08952'}
         ];
         rhEventChart.replaceChildren(...eventRows.map(ev => {
