@@ -1438,8 +1438,14 @@
         return digits ? `https://wa.me/${digits}?text=${text}` : `https://wa.me/?text=${text}`;
       }
 
+      const isTestEntry = (name, code) => {
+        const cleanName = String(name || '').trim().toLowerCase();
+        const cleanCode = String(code || '').trim().toUpperCase();
+        return cleanName === 'testing' || (cleanName === 'test' && !cleanCode) || cleanCode === 'HDUQCDH404';
+      };
+
       function syncGuestBookHosts() {
-        const hosts = Array.from(new Set(guestBook.map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
+        const hosts = Array.from(new Set(guestBook.filter(g => !isTestEntry(g.name, g.code)).map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
         gbHostList.replaceChildren(...hosts.map(host => {
           const opt = document.createElement('option');
           opt.value = host;
@@ -1601,8 +1607,9 @@
       }
 
       function renderGuestBook() {
-        const total = guestBook.length;
-        const invitedCount = guestBook.filter(g => g.invited).length;
+        const visible = guestBook.filter(g => !isTestEntry(g.name, g.code));
+        const total = visible.length;
+        const invitedCount = visible.filter(g => g.invited).length;
         const notInvitedCount = total - invitedCount;
         for (const btn of gbFilterButtons) {
           const kind = btn.dataset.gbFilter;
@@ -1613,7 +1620,7 @@
         }
         const query = gbSearch.value.trim().toLowerCase();
         const hostFilter = gbHostFilter.value;
-        const filtered = guestBook.filter(item => {
+        const filtered = visible.filter(item => {
           if (gbFilter === 'invited' && !item.invited) return false;
           if (gbFilter === 'not-invited' && item.invited) return false;
           if (hostFilter && (item.host || '') !== hostFilter) return false;
@@ -1624,7 +1631,7 @@
           return true;
         });
         const totalPeople = filtered.reduce((sum, item) => sum + (Number(item.maxGuests) || 2), 0);
-        gbSummary.textContent = `Showing ${filtered.length} of ${total} guests · ${totalPeople} people invited`;
+        gbSummary.textContent = `Showing ${filtered.length} of ${total} invitation${total === 1 ? '' : 's'} · ${totalPeople} people invited`;
         gbTableBody.replaceChildren(...filtered.map(guestBookRowElement));
         gbEmpty.hidden = filtered.length > 0;
         gbTableWrap.hidden = filtered.length === 0;
@@ -1642,8 +1649,6 @@
         return el;
       };
       const pct = (part, total) => total > 0 ? ((part / total) * 100).toFixed(1) + '%' : '0.0%';
-      const isTestEntry = (name, code) =>
-        String(name || '').trim().toLowerCase() === 'testing' || String(code || '').trim().toUpperCase() === 'HDUQCDH404';
 
       function normalizeEventKey(label) {
         const low = String(label || '').toLowerCase();
