@@ -19,7 +19,7 @@
   const translations = {
     en: {
       "meta.title": "Richard & Natasha · A Wedding Invitation",
-      "meta.description": "The wedding of Richard Putra and Kristy Natasha Yohanes, Sunday, 17 January 2027, Jakarta.",
+      "meta.description": "The wedding of Richard and Natasha, Sunday, 17 January 2027, Jakarta.",
       "head.brand": "A LETTER TO YOU",
       "head.navAria": "Invitation sections",
       "nav.couple": "Couple",
@@ -240,7 +240,7 @@
     },
     id: {
       "meta.title": "Richard & Natasha · Undangan Pernikahan",
-      "meta.description": "Pernikahan Richard Putra dan Kristy Natasha Yohanes, Minggu, 17 Januari 2027, Jakarta.",
+      "meta.description": "Pernikahan Richard dan Natasha, Minggu, 17 Januari 2027, Jakarta.",
       "head.brand": "SEBUAH SURAT UNTUKMU",
       "head.navAria": "Bagian undangan",
       "nav.couple": "Pasangan",
