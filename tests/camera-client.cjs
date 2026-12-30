@@ -4,7 +4,7 @@ const html = fs.readFileSync('index.html','utf8');
 const script = fs.readFileSync('camera.js','utf8');
 const worker = fs.readFileSync('validation-worker/src.mjs','utf8');
 const schema = fs.readFileSync('validation-worker/schema.sql','utf8');
-const admin = fs.readFileSync('album-admin/index.html','utf8');
+const admin = fs.readFileSync('dashboard/index.html','utf8');
 assert.match(html,/id="wedding-camera"/);
 assert.doesNotMatch(html,/Couple’s camera controls|cameraAdminSecret/);
 assert.match(html,/capture="environment"/);

@@ -1,0 +1,2559 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow" />
+  <base href="/" />
+  <title>Wedding Dashboard</title>
+  <link rel="icon" href="/assets/svg/favicon.svg" type="image/svg+xml" />
+  <style>
+    @font-face {
+      font-family: "Cormorant Garamond";
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/assets/fonts/cormorant-garamond-regular.ttf") format("truetype");
+    }
+    @font-face {
+      font-family: "Cormorant Garamond";
+      font-style: italic;
+      font-weight: 400;
+      font-display: swap;
+      src: url("/assets/fonts/cormorant-garamond-italic.ttf") format("truetype");
+    }
+    :root {
+      --ink: #3c2b2a;
+      --muted: #7b6a58;
+      --paper: #eee9df;
+      --paper-deep: #f3e8d6;
+      --line: #d8c5a6;
+      --red: #9d4146;
+      --red-dark: #792a32;
+      --green: #5f7345;
+      --shadow: 0 18px 50px rgba(75, 51, 29, .12);
+      --font-display: "Cormorant Garamond", Georgia, "Times New Roman", serif;
+      --font-body: Georgia, "Times New Roman", serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: var(--font-body);
+      line-height: 1.55;
+    }
+    .shell { width: min(1140px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0 72px; }
+    .masthead { max-width: 720px; margin: 0 auto 30px; text-align: center; }
+    .eyebrow {
+      margin: 0 0 8px;
+      color: var(--red);
+      font-size: .72rem;
+      font-weight: 700;
+      letter-spacing: .2em;
+      text-transform: uppercase;
+    }
+    h1, h2 {
+      font-family: var(--font-display);
+      font-weight: 500;
+      letter-spacing: .01em;
+    }
+    h1 { margin: 0 0 8px; font-size: clamp(2.1rem, 5vw, 3.4rem); line-height: 1.05; }
+    h2 { margin: 0; font-size: 1.25rem; }
+    .lede { max-width: 58ch; margin: 0 auto; color: var(--muted); text-align: center; }
+    .card, .panel {
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      background: #f7f1e6;
+      box-shadow: var(--shadow);
+    }
+    .card { max-width: 440px; margin: 0 auto; padding: 26px; text-align: center; }
+    form { display: grid; gap: 16px; margin-top: 18px; }
+    label { display: grid; gap: 7px; color: var(--muted); font-size: .82rem; font-weight: 700; letter-spacing: .04em; text-align: center; text-transform: uppercase; }
+    input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 13px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #fffdf8;
+      color: var(--ink);
+      font: inherit;
+      letter-spacing: normal;
+      text-align: center;
+      text-transform: none;
+    }
+    input:focus-visible, button:focus-visible, .dropzone:focus-within { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    button {
+      border: 0;
+      border-radius: 999px;
+      padding: 11px 18px;
+      background: var(--red);
+      color: #fff9f0;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .16s ease, transform .16s ease;
+    }
+    button:hover { background: var(--red-dark); }
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .55; cursor: wait; }
+    button.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+    button.ghost:hover { background: var(--paper-deep); }
+    button.remove { border: 1px solid rgba(121, 42, 50, .4); background: #fff8f4; color: var(--red-dark); }
+    button.remove:hover { background: #fbeceb; }
+    .hint { margin: 14px 0 0; color: var(--muted); font-size: .82rem; }
+    /* `hidden` has to beat the grid display of the forms and panels. */
+    [hidden] { display: none !important; }
+    code { padding: 1px 5px; border-radius: 5px; background: var(--paper-deep); font-size: .92em; }
+    .panel { padding: 24px; }
+    .toolbar { display: flex; flex-wrap: wrap; flex-direction: column; gap: 14px; align-items: center; justify-content: center; margin-bottom: 22px; text-align: center; }
+    .state { margin: 12px 0 0; color: var(--muted); font-size: .88rem; text-align: center; }
+    .toolbar-actions { display: flex; justify-content: center; gap: 8px; }
+    .dropzone {
+      display: grid;
+      place-items: center;
+      gap: 8px;
+      padding: 28px 18px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fffdf8;
+      color: var(--ink);
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .16s ease, background .16s ease;
+    }
+    .dropzone:hover, .dropzone.is-drag { border-color: var(--red); background: #fff8f4; }
+    .dropzone.is-busy { opacity: .62; pointer-events: none; }
+    .dropzone-title { font-family: var(--font-display); font-size: 1.25rem; font-weight: 500; letter-spacing: .01em; }
+    .dropzone-note { color: var(--muted); font-size: .82rem; }
+    .upload-queue { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; font-size: .82rem; }
+    .upload-queue li { padding: 7px 10px; border-radius: 8px; background: var(--paper); color: var(--muted); }
+    .upload-queue li[data-kind="done"] { color: var(--green); }
+    .upload-queue li[data-kind="error"] { color: var(--red); }
+    .list-head { display: flex; flex-direction: column; gap: 4px; align-items: center; justify-content: center; margin: 30px 0 14px; text-align: center; }
+    .count { margin: 0; color: var(--muted); font-size: .85rem; text-align: center; }
+    .empty { margin: 0; padding: 30px; border: 1px dashed var(--line); border-radius: 14px; color: var(--muted); text-align: center; }
+    .photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 220px)); justify-content: center; gap: 16px; margin: 0; padding: 0; list-style: none; }
+    .photo-card { overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: #f7f1e6; }
+    .photo-frame { position: relative; aspect-ratio: 1; background: var(--paper-deep); }
+    .photo-frame::after {
+      content: "Loading";
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      color: var(--muted);
+      font-size: .78rem;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+    .photo-frame img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s ease; }
+    .photo-card.is-loaded .photo-frame::after { content: none; }
+    .photo-card.is-loaded .photo-frame img { opacity: 1; }
+    .photo-card.is-failed .photo-frame::after { content: "No preview"; }
+    .photo-meta { margin: 0; padding: 10px 12px 0; color: var(--muted); font-size: .74rem; text-align: center; }
+    .photo-actions { display: flex; gap: 8px; padding: 10px 12px 12px; }
+    .photo-actions button { flex: 1; padding: 8px 10px; font-size: .78rem; }
+    .status { min-height: 1.5em; margin: 18px 0 0; color: var(--muted); font-size: .88rem; text-align: center; }
+    .status[data-kind="error"] { color: var(--red); }
+    .status[data-kind="ok"] { color: var(--green); }
+    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 24px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(243, 232, 214, .5); }
+    .tab { border-radius: 999px; padding: 9px 22px; background: transparent; color: var(--muted); font-weight: 600; }
+    .tab:hover { background: rgba(255, 253, 248, .8); color: var(--ink); }
+    .tab[aria-selected="true"] { background: var(--red); color: #fff9f0; }
+    .tab[aria-selected="true"]:hover { background: var(--red-dark); }
+    .wishlist-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .wishlist-form h2 { grid-column: 1 / -1; margin: 0; }
+    .wishlist-form label { display: grid; gap: 6px; font-size: .82rem; font-weight: 600; color: var(--muted); text-align: left; }
+    .wishlist-form label.wide { grid-column: 1 / -1; }
+    .wishlist-form input, .wishlist-form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; resize: vertical; }
+    .wishlist-form input:focus-visible, .wishlist-form textarea:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    .wishlist-form-actions { grid-column: 1 / -1; display: flex; justify-content: center; gap: 8px; }
+    .gift-grid { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .gift-card { display: grid; grid-template-columns: auto 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; }
+    .gift-card.is-hidden { opacity: .55; }
+    .gift-card.is-dragging { opacity: .45; }
+    .gift-card.is-drop-target { border-color: var(--red); box-shadow: 0 0 0 3px rgba(158, 43, 37, .12); }
+    .gift-thumb {
+      width: 64px; height: 64px; border-radius: 10px; border: 1px solid var(--line);
+      background: #f4ece0; object-fit: cover; display: block;
+    }
+    .gift-thumb--plain {
+      display: grid; place-items: center; font-family: var(--font-display);
+      font-size: 1.1rem; color: var(--muted);
+    }
+    .gift-copy { margin: 0; color: var(--muted); font-size: .74rem; }
+    .gift-copy.is-stored { color: var(--green); }
+    .gift-handle {
+      width: 26px; height: 40px; border-radius: 8px; cursor: grab;
+      background-image: radial-gradient(circle, var(--line) 1.6px, transparent 1.7px);
+      background-size: 8px 8px; background-position: 5px 6px; background-repeat: repeat-y;
+    }
+    .gift-handle:active { cursor: grabbing; }
+    .gift-handle:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    .gift-body { display: grid; gap: 3px; text-align: left; }
+    .gift-name { font-family: var(--font-display); font-size: 1.1rem; font-weight: 600; }
+    .gift-meta, .gift-claim { margin: 0; color: var(--muted); font-size: .8rem; }
+    .gift-claim.is-taken { color: var(--green); }
+    .gift-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; align-items: center; }
+    .gift-actions button { padding: 7px 12px; font-size: .78rem; }
+    .gift-actions button.move { padding: 7px 10px; font-size: .9rem; line-height: 1; }
+    .gift-actions button.move:disabled { opacity: .3; cursor: default; }
+    .gift-actions button.move:disabled:hover { background: transparent; }
+    .gift-actions button[data-action="release"]:disabled { opacity: .4; cursor: not-allowed; }
+    .wish-admin-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+    .wish-admin-card { display: grid; gap: 8px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: #fffdf8; text-align: left; }
+    .wish-admin-card.is-hidden { opacity: .6; }
+    .wish-admin-text { margin: 0; font-family: var(--font-display); font-size: 1.08rem; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .wish-admin-meta { margin: 0; color: var(--muted); font-size: .8rem; }
+    .wish-admin-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--paper-deep); color: var(--red-dark); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+    .wish-admin-actions { display: flex; gap: 6px; justify-content: flex-end; }
+    .wish-admin-actions button { padding: 6px 12px; font-size: .78rem; }
+    .gb-form { display: grid; grid-template-columns: minmax(170px, 1.5fr) minmax(135px, 1.1fr) 74px minmax(175px, 1.15fr) minmax(105px, .85fr) 78px auto; gap: 10px; align-items: end; margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .gb-form label { display: grid; gap: 5px; font-size: .72rem; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .06em; text-transform: uppercase; }
+    .gb-label-text { display: inline-flex; align-items: baseline; gap: 3px; }
+    .gb-required { color: var(--red); font-weight: 700; }
+    .gb-optional { color: #aba39a; font-weight: 400; text-transform: none; letter-spacing: normal; }
+    input::placeholder, textarea::placeholder { color: #b5aea4; opacity: 1; }
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%237b6a58' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 11px 7px;
+      cursor: pointer;
+    }
+    .gb-form input, .gb-form select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background-color: #fff; color: var(--ink); font: inherit; font-size: .88rem; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
+    .gb-form select { padding-right: 34px; }
+    .gb-form input[type="number"] { text-align: center; }
+    .gb-form button[type="submit"] { min-height: 40px; padding: 8px 18px; white-space: nowrap; }
+    .gb-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 14px; }
+    .gb-filters { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .gb-filter { border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; background: #fffdf8; color: var(--muted); font-size: .8rem; font-weight: 600; }
+    .gb-filter:hover { background: var(--paper-deep); color: var(--ink); }
+    .gb-filter[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff9f0; }
+    .gb-search-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; justify-content: flex-end; min-width: 220px; }
+    .gb-search-group input, .gb-search-group select { min-height: 36px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background-color: #fffdf8; color: var(--ink); font: inherit; font-size: .82rem; text-align: left; }
+    .gb-search-group input { width: min(240px, 100%); }
+    .gb-search-group select { width: auto; padding-right: 34px; }
+    .gb-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .gb-table-note { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); background: rgba(243, 232, 214, .28); color: var(--muted); font-size: .8rem; text-align: left; }
+    .gb-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .gb-table th { padding: 10px 10px; border-bottom: 1px solid var(--line); background: rgba(243, 232, 214, .55); color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: left; white-space: nowrap; }
+    .gb-table td { padding: 8px 8px; border-bottom: 1px solid rgba(216, 197, 166, .55); vertical-align: middle; }
+    .gb-table tr:last-child td { border-bottom: 0; }
+    .gb-table tr.is-invited { background: rgba(95, 115, 69, .06); }
+    .gb-table input, .gb-table select { width: 100%; min-height: 34px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background-color: transparent; color: var(--ink); font: inherit; font-size: .84rem; text-align: left; }
+    .gb-table select { padding-right: 32px; }
+    .gb-table input:hover, .gb-table select:hover, .gb-table input:focus, .gb-table select:focus { border-color: var(--line); background-color: #fff; }
+    .gb-table input[type="number"] { width: 58px; text-align: center; }
+    .gb-cell-name { min-width: 175px; }
+    .gb-cell-phone { min-width: 132px; }
+    .gb-cell-events { min-width: 155px; }
+    .gb-cell-host { min-width: 96px; }
+    .gb-code-pill { display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 6px; background: var(--paper-deep); color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .68rem; }
+    .gb-check { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: transparent; font-size: .95rem; font-weight: 700; line-height: 1; }
+    .gb-check:hover { border-color: var(--green); background: #f2f7ec; color: rgba(95, 115, 69, .45); }
+    .gb-check[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #fff; }
+    .gb-check[aria-pressed="true"]:hover { background: #4c5e36; }
+    .gb-row-actions { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+    .gb-wa { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; background: #25854b; color: #fff; font-size: .78rem; font-weight: 700; text-decoration: none; }
+    .gb-wa:hover { background: #1e6c3d; }
+    .gb-wa svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+    .gb-row-actions button.ghost, .gb-row-actions button.remove { padding: 6px 9px; font-size: .76rem; }
+    .rh-topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start; margin: 0 0 16px; }
+    .rh-host-control { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .rh-host-control select { min-height: 36px; padding: 6px 34px 6px 12px; border: 1px solid var(--line); border-radius: 999px; background-color: #fffdf8; color: var(--ink); font: inherit; font-size: .84rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
+    .rh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
+    .rh-kpi { padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; text-align: left; }
+    .rh-kpi-label { margin: 0 0 4px; color: var(--muted); font-size: .7rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
+    .rh-kpi-value { margin: 0; font-family: var(--font-display); font-size: 2rem; font-weight: 600; line-height: 1.05; color: var(--ink); }
+    .rh-kpi-value.is-green { color: var(--green); }
+    .rh-kpi-value.is-red { color: var(--red); }
+    .rh-kpi-sub { margin: 6px 0 0; color: var(--muted); font-size: .78rem; line-height: 1.35; }
+    .rh-progress { height: 7px; margin-top: 9px; border-radius: 999px; background: var(--paper-deep); overflow: hidden; display: flex; }
+    .rh-progress-att { background: var(--green); }
+    .rh-progress-no { background: var(--red); }
+    .rh-charts { display: grid; grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.35fr); gap: 14px; margin: 0 0 18px; }
+    .rh-chart-card { padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; text-align: left; }
+    .rh-chart-card.is-wide { grid-column: 1 / -1; }
+    .rh-chart-card h3 { margin: 0 0 12px; font-family: var(--font-display); font-size: 1.12rem; font-weight: 600; color: var(--ink); }
+    .rh-donut-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; justify-content: center; }
+    .rh-donut-svg { width: 156px; height: 156px; flex: none; }
+    .rh-legend { display: grid; gap: 9px; flex: 1; min-width: 150px; margin: 0; padding: 0; list-style: none; }
+    .rh-legend li { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; font-size: .82rem; }
+    .rh-legend-label { display: inline-flex; align-items: center; gap: 7px; color: var(--ink); font-weight: 600; }
+    .rh-dot { width: 10px; height: 10px; border-radius: 50%; flex: none; display: inline-block; }
+    .rh-legend-val { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .rh-bars { display: grid; gap: 10px; }
+    .rh-bar-row { display: grid; gap: 4px; }
+    .rh-bar-head { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; }
+    .rh-bar-name { font-weight: 600; color: var(--ink); }
+    .rh-bar-meta { color: var(--muted); font-variant-numeric: tabular-nums; font-size: .76rem; }
+    .rh-bar-track { height: 10px; border-radius: 999px; background: #e8decb; overflow: hidden; display: flex; }
+    .rh-bar-seg { height: 100%; transition: width .25s ease; }
+    .rh-bar-seg.att { background: var(--green); }
+    .rh-bar-seg.no { background: var(--red); }
+    .rh-timeline-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(220px, 1fr); gap: 18px; align-items: center; }
+    .rh-timeline-svg { width: 100%; height: 170px; display: block; }
+    .rh-record { margin: 0 0 18px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; overflow: hidden; }
+    .rh-record summary { padding: 12px 16px; color: var(--ink); font-size: .86rem; font-weight: 700; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; }
+    .rh-record summary::-webkit-details-marker { display: none; }
+    .rh-record summary::after { content: "+"; font-size: 1.1rem; color: var(--red); font-weight: 700; }
+    .rh-record[open] summary::after { content: "−"; }
+    .rh-record-form { display: grid; grid-template-columns: minmax(190px, 1.6fr) minmax(135px, 1fr) 78px minmax(175px, 1.15fr) auto; gap: 10px; align-items: end; padding: 0 16px 16px; margin-top: 0; }
+    .rh-record-form label { display: grid; gap: 5px; font-size: .72rem; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .06em; text-transform: uppercase; }
+    .rh-record-form input, .rh-record-form select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background-color: #fff; color: var(--ink); font: inherit; font-size: .86rem; text-align: left; text-transform: none; letter-spacing: normal; }
+    .rh-record-form select { padding-right: 34px; }
+    .rh-record-form input[type="number"] { text-align: center; }
+    .rh-record-form button[type="submit"] { min-height: 40px; padding: 8px 16px; white-space: nowrap; }
+    .rh-badge { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .72rem; font-weight: 700; letter-spacing: .04em; white-space: nowrap; }
+    .rh-badge.attending { background: rgba(95, 115, 69, .14); color: #42542c; }
+    .rh-badge.not-attending { background: rgba(157, 65, 70, .14); color: var(--red-dark); }
+    .rh-badge.pending { background: var(--paper-deep); color: var(--muted); }
+    .rh-badge.update { background: rgba(157, 65, 70, .12); color: var(--red-dark); text-transform: uppercase; font-size: .66rem; }
+    .rh-badge.create { background: rgba(95, 115, 69, .12); color: #42542c; text-transform: uppercase; font-size: .66rem; }
+    .rh-subfilters { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -4px 0 14px 2px; padding-left: 10px; border-left: 2px solid var(--line); }
+    .rh-subfilter { border: 1px solid rgba(216, 197, 166, .85); border-radius: 8px; padding: 4px 11px; background: rgba(255, 253, 248, .7); color: var(--muted); font-size: .75rem; font-weight: 600; }
+    .rh-subfilter:hover { background: var(--paper-deep); color: var(--ink); }
+    .rh-subfilter[aria-pressed="true"] { border-color: var(--muted); background: var(--paper-deep); color: var(--ink); font-weight: 700; box-shadow: inset 0 0 0 1px rgba(123, 106, 88, .18); }
+    .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 0; }
+    .pager button { padding: 7px 15px; font-size: .8rem; }
+    .pager button:disabled { opacity: .4; cursor: default; }
+    .pager button:disabled:hover { background: transparent; }
+    .pager-info { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
+    @media (max-width: 900px) {
+      .gb-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gb-form button[type="submit"] { grid-column: 1 / -1; }
+      .rh-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rh-charts { grid-template-columns: 1fr; }
+      .rh-timeline-grid { grid-template-columns: 1fr; }
+      .rh-record-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .rh-record-form button[type="submit"] { grid-column: 1 / -1; }
+    }
+    @media (max-width: 640px) {
+      .shell { padding-top: 30px; }
+      .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+      .wishlist-form { grid-template-columns: 1fr; }
+      .gb-form { grid-template-columns: 1fr; }
+      .rh-kpis { grid-template-columns: 1fr; }
+      .rh-record-form { grid-template-columns: 1fr; }
+      .gb-search-group { justify-content: stretch; }
+      .gb-search-group input, .gb-search-group select { width: 100%; }
+      .gift-card { grid-template-columns: auto 52px minmax(0, 1fr); }
+      .gift-thumb { width: 52px; height: 52px; }
+      .gift-actions { grid-column: 1 / -1; justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="masthead">
+      <p class="eyebrow">Private · Richard &amp; Natasha</p>
+      <h1>Wedding Dashboard</h1>
+      <p class="lede">Admin dashboard for managing photos, wishes, guest book, RSVP history, and wishlist. Changes are live as soon as they are saved.</p>
+    </header>
+
+    <section class="card" id="loginCard">
+      <h2>Sign in</h2>
+      <form id="loginForm">
+        <label for="password">Password
+          <input id="password" name="password" type="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit" id="loginButton">Open dashboard</button>
+      </form>
+    </section>
+
+    <section class="panel" id="dashboard" hidden>
+      <div class="toolbar">
+        <div class="toolbar-actions">
+          <button id="refreshButton" type="button" class="ghost">Refresh</button>
+          <button id="signOutButton" type="button" class="ghost">Sign out</button>
+        </div>
+      </div>
+
+      <nav class="tabs" role="tablist" aria-label="Dashboard sections">
+        <button id="photosTab" type="button" class="tab" role="tab" aria-controls="photosPanel" aria-selected="true" data-panel="photosPanel">Photos</button>
+        <button id="wishesTab" type="button" class="tab" role="tab" aria-controls="wishesPanel" aria-selected="false" data-panel="wishesPanel">Wishes</button>
+        <button id="guestBookTab" type="button" class="tab" role="tab" aria-controls="guestBookPanel" aria-selected="false" data-panel="guestBookPanel">Guest Book</button>
+        <button id="rsvpHistoryTab" type="button" class="tab" role="tab" aria-controls="rsvpHistoryPanel" aria-selected="false" data-panel="rsvpHistoryPanel">RSVP History</button>
+        <button id="wishlistTab" type="button" class="tab" role="tab" aria-controls="wishlistPanel" aria-selected="false" data-panel="wishlistPanel">Wishlist</button>
+      </nav>
+
+      <div id="photosPanel" role="tabpanel" aria-labelledby="photosTab">
+        <label class="dropzone" id="dropzone" for="fileInput">
+          <span class="dropzone-title">Add photos</span>
+          <span class="dropzone-note">JPEG, PNG or WebP · automatically resized to 1280px for fast loading.</span>
+        </label>
+        <p id="albumState" class="state"></p>
+        <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
+        <ul id="uploadQueue" class="upload-queue" aria-live="polite"></ul>
+
+        <div class="list-head">
+          <h2>Photos</h2>
+          <p id="countLine" class="count"></p>
+        </div>
+        <p id="emptyState" class="empty" hidden>No photos in the album yet.</p>
+        <ul id="photoGrid" class="photo-grid"></ul>
+        <nav id="photosPager" class="pager" aria-label="Photos pagination" hidden></nav>
+      </div>
+
+      <div id="wishlistPanel" role="tabpanel" aria-labelledby="wishlistTab" hidden>
+        <form class="wishlist-form" id="wishlistForm">
+          <h2 id="wishlistFormTitle">Add a gift</h2>
+          <input type="hidden" id="giftId" />
+          <label for="giftName">Name
+            <input id="giftName" name="giftName" maxlength="100" required />
+          </label>
+          <label for="giftImage">Image URL
+            <input id="giftImage" name="giftImage" type="url" maxlength="1000" placeholder="https://" />
+          </label>
+          <label for="giftPrice"><span class="gb-label-text">Price or note <span class="gb-optional">(optional)</span></span>
+            <input id="giftPrice" name="giftPrice" maxlength="40" placeholder="Optional" />
+          </label>
+          <label for="giftLink"><span class="gb-label-text">Link <span class="gb-optional">(optional)</span></span>
+            <input id="giftLink" name="giftLink" type="url" maxlength="1000" placeholder="Optional" />
+          </label>
+          <label for="giftDescription" class="wide"><span class="gb-label-text">Description <span class="gb-optional">(optional)</span></span>
+            <textarea id="giftDescription" name="giftDescription" rows="2" maxlength="500" placeholder="Optional"></textarea>
+          </label>
+          <div class="wishlist-form-actions">
+            <button type="submit" id="giftSaveButton">Save gift</button>
+            <button type="button" id="giftCancelButton" class="ghost" hidden>Cancel edit</button>
+          </div>
+        </form>
+
+        <div class="list-head">
+          <h2>Gifts</h2>
+          <p id="giftCount" class="count"></p>
+          <button id="copyImagesButton" type="button" class="ghost" hidden>Copy gift pictures</button>
+        </div>
+        <p id="wishlistEmpty" class="empty" hidden>The wishlist is empty.</p>
+        <ul id="giftGrid" class="gift-grid"></ul>
+        <nav id="wishlistPager" class="pager" aria-label="Wishlist pagination" hidden></nav>
+        <p class="hint">Gifts can only be claimed using an invitation link with an invite code.</p>
+      </div>
+
+      <div id="wishesPanel" role="tabpanel" aria-labelledby="wishesTab" hidden>
+        <div class="list-head" style="margin-top:0;">
+          <h2>Wishes</h2>
+          <p id="wishesCount" class="count"></p>
+        </div>
+        <p id="wishesEmpty" class="empty" hidden>No wishes yet.</p>
+        <ul id="wishFeed" class="wish-admin-list"></ul>
+        <nav id="wishesPager" class="pager" aria-label="Wishes pagination" hidden>
+          <button id="wishesPrev" type="button" class="ghost">Previous</button>
+          <span id="wishesPageInfo" class="pager-info"></span>
+          <button id="wishesMore" type="button" class="ghost">Next page</button>
+        </nav>
+      </div>
+
+      <div id="guestBookPanel" role="tabpanel" aria-labelledby="guestBookTab" hidden>
+        <form class="gb-form" id="guestBookForm">
+          <label for="gbName"><span class="gb-label-text">Name <span class="gb-required" aria-hidden="true">*</span></span>
+            <input id="gbName" name="gbName" maxlength="120" placeholder="Guest name" required />
+          </label>
+          <label for="gbPhone">WhatsApp Number
+            <input id="gbPhone" name="gbPhone" type="tel" maxlength="32" placeholder="08... or +62..." />
+          </label>
+          <label for="gbGuests">Guests
+            <input id="gbGuests" name="gbGuests" type="number" min="1" max="100" value="2" required />
+          </label>
+          <label for="gbEvents">Invited to
+            <select id="gbEvents" name="gbEvents">
+              <option value="both" selected>Holy Matrimony &amp; Reception</option>
+              <option value="holy-matrimony">Holy Matrimony only</option>
+              <option value="reception">Reception only</option>
+            </select>
+          </label>
+          <label for="gbHost"><span class="gb-label-text">Host <span class="gb-optional">(optional)</span></span>
+            <input id="gbHost" name="gbHost" maxlength="60" list="guestBookHosts" placeholder="e.g. Bride, Groom" />
+          </label>
+          <label for="gbLang">Lang
+            <select id="gbLang" name="gbLang">
+              <option value="en" selected>EN</option>
+              <option value="id">ID</option>
+            </select>
+          </label>
+          <button type="submit" id="gbAddButton">Add guest</button>
+        </form>
+        <p class="hint" style="margin:-8px 0 14px;text-align:left;">Tip: If <strong>WhatsApp Number</strong> is left empty, clicking <strong>Send WA</strong> opens WhatsApp’s “Send to” contact list with the message pre-filled so you can simply type the guest’s name.</p>
+        <datalist id="guestBookHosts"></datalist>
+
+        <div class="gb-controls">
+          <div class="gb-filters" role="group" aria-label="Filter by invitation status">
+            <button type="button" class="gb-filter" data-gb-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="gb-filter" data-gb-filter="invited" aria-pressed="false">Invited</button>
+            <button type="button" class="gb-filter" data-gb-filter="not-invited" aria-pressed="false">Not invited</button>
+          </div>
+          <div class="gb-search-group">
+            <select id="gbHostFilter" aria-label="Filter by host">
+              <option value="">All hosts</option>
+            </select>
+            <input id="gbSearch" type="search" placeholder="Search name, WhatsApp, host…" aria-label="Search guests" />
+          </div>
+        </div>
+
+        <p id="gbSummary" class="count" style="margin-bottom:10px;"></p>
+        <p id="gbEmpty" class="empty" hidden>No guests match this filter.</p>
+        <div class="gb-table-wrap" id="gbTableWrap" hidden>
+          <p class="gb-table-note">Note: Click <strong>Send WA</strong> to open WhatsApp with the invitation message pre-filled and automatically check the guest as invited. Click the check circle anytime to toggle manually. Edits save automatically.</p>
+          <table class="gb-table">
+            <thead>
+              <tr>
+                <th title="WhatsApp invitation sent">Sent</th>
+                <th>Name</th>
+                <th>WhatsApp Number</th>
+                <th>Guests</th>
+                <th>Invited to</th>
+                <th>Host</th>
+                <th>WhatsApp</th>
+              </tr>
+            </thead>
+            <tbody id="gbTableBody"></tbody>
+          </table>
+        </div>
+        <nav id="gbPager" class="pager" aria-label="Guest Book pagination" hidden></nav>
+      </div>
+
+      <div id="rsvpHistoryPanel" role="tabpanel" aria-labelledby="rsvpHistoryTab" hidden>
+        <div class="rh-topbar">
+          <label class="rh-host-control" for="rhHostFilter">Host
+            <select id="rhHostFilter" aria-label="Filter RSVP history by host">
+              <option value="">All hosts</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="rh-kpis" id="rhKpis"></div>
+
+        <div class="rh-charts">
+          <section class="rh-chart-card" aria-labelledby="rhDonutHeading">
+            <h3 id="rhDonutHeading">RSVP Response Breakdown</h3>
+            <div class="rh-donut-wrap" id="rhDonutChart"></div>
+          </section>
+          <section class="rh-chart-card" aria-labelledby="rhHostHeading">
+            <h3 id="rhHostHeading">Responses by Host</h3>
+            <div class="rh-bars" id="rhHostChart"></div>
+          </section>
+          <section class="rh-chart-card is-wide" aria-labelledby="rhTimelineHeading">
+            <h3 id="rhTimelineHeading">RSVP Timeline &amp; Event Attendance</h3>
+            <div class="rh-timeline-grid">
+              <div id="rhTimelineChart"></div>
+              <div class="rh-bars" id="rhEventChart"></div>
+            </div>
+          </section>
+        </div>
+
+        <details class="rh-record" id="rhRecordBox">
+          <summary>Record or update an RSVP</summary>
+          <form class="rh-record-form" id="rhRecordForm">
+            <label for="rhRecGuest"><span class="gb-label-text">Guest <span class="gb-required" aria-hidden="true">*</span></span>
+              <select id="rhRecGuest" name="rhRecGuest" required></select>
+            </label>
+            <label for="rhRecAttendance">Attendance
+              <select id="rhRecAttendance" name="rhRecAttendance">
+                <option value="attending">Attending</option>
+                <option value="not-attending">Not attending</option>
+              </select>
+            </label>
+            <label for="rhRecGuests">Guests
+              <input id="rhRecGuests" name="rhRecGuests" type="number" min="0" max="100" value="1" required />
+            </label>
+            <label for="rhRecEvents">Events
+              <select id="rhRecEvents" name="rhRecEvents">
+                <option value="reception">Reception only</option>
+                <option value="both">Holy Matrimony + Reception</option>
+                <option value="holy-matrimony">Holy Matrimony only</option>
+              </select>
+            </label>
+            <button type="submit" id="rhRecSave">Save RSVP</button>
+          </form>
+        </details>
+
+        <div class="gb-controls">
+          <div class="gb-filters" role="group" aria-label="RSVP list view">
+            <button type="button" class="gb-filter" data-rh-view="responded" aria-pressed="true">RSVP'd</button>
+            <button type="button" class="gb-filter" data-rh-view="pending" aria-pressed="false">Hasn't RSVP'd</button>
+            <button type="button" class="gb-filter" data-rh-view="log" aria-pressed="false">History Log</button>
+          </div>
+          <div class="gb-search-group">
+            <input id="rhSearch" type="search" placeholder="Search guest name, code, host…" aria-label="Search RSVP list" />
+          </div>
+        </div>
+
+        <div class="rh-subfilters" id="rhSubFilters"></div>
+        <p id="rhSummary" class="count" style="margin-bottom:10px;"></p>
+        <p id="rhEmpty" class="empty" hidden>No entries match this filter.</p>
+        <div class="gb-table-wrap" id="rhTableWrap" hidden>
+          <table class="gb-table">
+            <thead id="rhTableHead"></thead>
+            <tbody id="rhTableBody"></tbody>
+          </table>
+        </div>
+        <nav id="rhPager" class="pager" aria-label="RSVP History pagination" hidden></nav>
+      </div>
+    </section>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+  </main>
+
+  <template id="photoTemplate">
+    <li class="photo-card">
+      <div class="photo-frame">
+        <img alt="" loading="lazy" decoding="async" />
+      </div>
+      <p class="photo-meta"></p>
+      <div class="photo-actions">
+        <button type="button" data-action="remove" class="remove">Remove</button>
+      </div>
+    </li>
+  </template>
+
+  <template id="giftTemplate">
+    <li class="gift-card">
+      <span class="gift-handle" draggable="true" role="button" tabindex="0" aria-label="Drag to reorder" title="Drag to reorder"></span>
+      <div class="gift-thumb gift-thumb--plain" aria-hidden="true">·</div>
+      <div class="gift-body">
+        <strong class="gift-name"></strong>
+        <p class="gift-meta"></p>
+        <p class="gift-claim"></p>
+        <p class="gift-copy"></p>
+      </div>
+      <div class="gift-actions">
+        <button type="button" data-action="copy" class="ghost" hidden>Copy picture</button>
+        <button type="button" data-action="up" class="ghost move" aria-label="Move up" title="Move up">↑</button>
+        <button type="button" data-action="down" class="ghost move" aria-label="Move down" title="Move down">↓</button>
+        <button type="button" data-action="edit" class="ghost">Edit</button>
+        <button type="button" data-action="hide" class="ghost">Hide</button>
+        <button type="button" data-action="release" class="ghost" disabled>Release</button>
+        <button type="button" data-action="remove" class="remove">Remove</button>
+      </div>
+    </li>
+  </template>
+
+  <script src="/config.js"></script>
+  <script>
+    (() => {
+      const config = window.WEDDING_CONFIG || {};
+      const endpoint = String(config.cameraEndpoint || 'https://wedding-invitation-validation.richardputra2910.workers.dev').replace(/\/$/, '');
+      const SESSION_KEY = 'weddingAlbumAdminSession';
+      // The Worker accepts this fixed user; only the password is typed here,
+      // so the dashboard needs no Cloudflare credentials or configuration.
+      const ADMIN_USER = 'admin';
+      const MAX_BYTES = 12 * 1024 * 1024;
+      const TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+      const loginCard = document.getElementById('loginCard');
+      const loginForm = document.getElementById('loginForm');
+      const loginButton = document.getElementById('loginButton');
+      const passwordInput = document.getElementById('password');
+      const dashboard = document.getElementById('dashboard');
+      const albumState = document.getElementById('albumState');
+      const refreshButton = document.getElementById('refreshButton');
+      const signOutButton = document.getElementById('signOutButton');
+      const dropzone = document.getElementById('dropzone');
+      const fileInput = document.getElementById('fileInput');
+      const uploadQueue = document.getElementById('uploadQueue');
+      const photoGrid = document.getElementById('photoGrid');
+      const emptyState = document.getElementById('emptyState');
+      const countLine = document.getElementById('countLine');
+      const statusLine = document.getElementById('status');
+      const photoTemplate = document.getElementById('photoTemplate');
+      const giftTemplate = document.getElementById('giftTemplate');
+      const giftGrid = document.getElementById('giftGrid');
+      const copyImagesButton = document.getElementById('copyImagesButton');
+      const wishlistEmpty = document.getElementById('wishlistEmpty');
+      const giftCount = document.getElementById('giftCount');
+      const wishFeed = document.getElementById('wishFeed');
+      const wishesCount = document.getElementById('wishesCount');
+      const wishesEmpty = document.getElementById('wishesEmpty');
+      const wishesPager = document.getElementById('wishesPager');
+      const wishesPrev = document.getElementById('wishesPrev');
+      const wishesPageInfo = document.getElementById('wishesPageInfo');
+      const wishesMore = document.getElementById('wishesMore');
+      const photosPager = document.getElementById('photosPager');
+      const wishlistPager = document.getElementById('wishlistPager');
+      const gbPager = document.getElementById('gbPager');
+      const rhPager = document.getElementById('rhPager');
+      const guestBookForm = document.getElementById('guestBookForm');
+      const gbName = document.getElementById('gbName');
+      const gbPhone = document.getElementById('gbPhone');
+      const gbGuests = document.getElementById('gbGuests');
+      const gbEvents = document.getElementById('gbEvents');
+      const gbHost = document.getElementById('gbHost');
+      const gbLang = document.getElementById('gbLang');
+      const gbHostList = document.getElementById('guestBookHosts');
+      const gbHostFilter = document.getElementById('gbHostFilter');
+      const gbSearch = document.getElementById('gbSearch');
+      const gbSummary = document.getElementById('gbSummary');
+      const gbEmpty = document.getElementById('gbEmpty');
+      const gbTableWrap = document.getElementById('gbTableWrap');
+      const gbTableBody = document.getElementById('gbTableBody');
+      const gbFilterButtons = Array.from(document.querySelectorAll('[data-gb-filter]'));
+      const rhKpis = document.getElementById('rhKpis');
+      const rhDonutChart = document.getElementById('rhDonutChart');
+      const rhHostChart = document.getElementById('rhHostChart');
+      const rhTimelineChart = document.getElementById('rhTimelineChart');
+      const rhEventChart = document.getElementById('rhEventChart');
+      const rhRecordBox = document.getElementById('rhRecordBox');
+      const rhRecordForm = document.getElementById('rhRecordForm');
+      const rhRecGuest = document.getElementById('rhRecGuest');
+      const rhRecAttendance = document.getElementById('rhRecAttendance');
+      const rhRecGuests = document.getElementById('rhRecGuests');
+      const rhRecEvents = document.getElementById('rhRecEvents');
+      const rhViewButtons = Array.from(document.querySelectorAll('[data-rh-view]'));
+      const rhHostFilter = document.getElementById('rhHostFilter');
+      const rhSearch = document.getElementById('rhSearch');
+      const rhSubFilters = document.getElementById('rhSubFilters');
+      const rhSummary = document.getElementById('rhSummary');
+      const rhEmpty = document.getElementById('rhEmpty');
+      const rhTableWrap = document.getElementById('rhTableWrap');
+      const rhTableHead = document.getElementById('rhTableHead');
+      const rhTableBody = document.getElementById('rhTableBody');
+      let guestBook = [];
+      let gbFilter = 'all';
+      let rsvpHistory = [];
+      let rhView = 'responded';
+      let rhSubFilter = 'all';
+      const PAGE_SIZE = 20;
+      const COMPACT_PAGE_SIZE = 10;
+      const RSVP_PAGE_SIZE = 15;
+      let photosPage = 1;
+      let wishlistPage = 1;
+      let wishesPage = 1;
+      let gbPage = 1;
+      let rhPage = 1;
+      const WISHES_PAGE = 8;
+      let wishes = [];
+      let wishesSource = 'sheet';
+      let wishesTotal = 0;
+      const wishlistForm = document.getElementById('wishlistForm');
+      const wishlistFormTitle = document.getElementById('wishlistFormTitle');
+      const giftSaveButton = document.getElementById('giftSaveButton');
+      const giftCancelButton = document.getElementById('giftCancelButton');
+      const giftFields = {
+        id: document.getElementById('giftId'),
+        name: document.getElementById('giftName'),
+        price: document.getElementById('giftPrice'),
+        link: document.getElementById('giftLink'),
+        image: document.getElementById('giftImage'),
+        description: document.getElementById('giftDescription')
+      };
+
+      let authorization = '';
+      let photos = [];
+      let gifts = [];
+      let wishlistSource = 'sheet';
+      const objectUrls = new Set();
+
+      const setStatus = (text, kind = '') => {
+        statusLine.textContent = text;
+        statusLine.dataset.kind = kind;
+      };
+      const formatTime = value => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'an unset time';
+        return new Intl.DateTimeFormat('en-GB', {
+          day: 'numeric', month: 'short', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta'
+        }).format(date) + ' WIB';
+      };
+      const basicAuth = password => {
+        const bytes = new TextEncoder().encode(`${ADMIN_USER}:${password}`);
+        let binary = '';
+        for (const byte of bytes) binary += String.fromCharCode(byte);
+        return `Basic ${btoa(binary)}`;
+      };
+      const releasePreviews = () => {
+        for (const url of objectUrls) URL.revokeObjectURL(url);
+        objectUrls.clear();
+      };
+      function renderPager(container, page, totalItems, onPage, pageSize = PAGE_SIZE) {
+        if (!totalItems) {
+          container.hidden = true;
+          container.replaceChildren();
+          return {page: 1, start: 0, end: 0, totalPages: 1};
+        }
+        const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+        const current = Math.max(1, Math.min(page, totalPages));
+        const start = (current - 1) * pageSize;
+        const end = Math.min(start + pageSize, totalItems);
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'ghost';
+        prevBtn.textContent = 'Previous';
+        prevBtn.disabled = current <= 1;
+        prevBtn.addEventListener('click', () => onPage(current - 1));
+        const info = document.createElement('span');
+        info.className = 'pager-info';
+        info.textContent = `Page ${current} of ${totalPages}`;
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'ghost';
+        nextBtn.textContent = 'Next page';
+        nextBtn.disabled = current >= totalPages;
+        nextBtn.addEventListener('click', () => onPage(current + 1));
+        container.replaceChildren(prevBtn, info, nextBtn);
+        container.hidden = false;
+        return {page: current, start, end, totalPages};
+      }
+
+      // Gift pictures are copied, not hotlinked: the guest page then loads a
+      // small WebP from our own Worker, so a shop that blocks hotlinking,
+      // rotates its CDN or sends a 4 MB original cannot slow the invitation or
+      // leave a broken frame. The Worker downloads (a browser fetch would be
+      // blocked by CORS), then the canvas here does the resize, because a
+      // Worker has no image decoder of its own.
+      const IMAGE_MAX_EDGE = 900;
+      const IMAGE_QUALITY = 0.82;
+      const ALBUM_PHOTO_MAX_EDGE = 1280;
+      const ALBUM_PHOTO_QUALITY = 0.78;
+
+      async function resizeAlbumPhoto(file) {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const longest = Math.max(bitmap.width, bitmap.height);
+          const scale = Math.min(1, ALBUM_PHOTO_MAX_EDGE / longest);
+          const width = Math.max(1, Math.round(bitmap.width * scale));
+          const height = Math.max(1, Math.round(bitmap.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const context = canvas.getContext('2d');
+          context.drawImage(bitmap, 0, 0, width, height);
+          bitmap.close?.();
+          let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', ALBUM_PHOTO_QUALITY));
+          let type = 'image/webp';
+          if (!blob) {
+            blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+            type = 'image/jpeg';
+          }
+          if (blob && (scale < 1 || blob.size < file.size)) return {blob, type};
+        } catch {}
+        return {blob: file, type: file.type};
+      }
+
+      async function shrinkImage(blob) {
+        const bitmap = await createImageBitmap(blob);
+        const scale = Math.min(1, IMAGE_MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+        const width = Math.max(1, Math.round(bitmap.width * scale));
+        const height = Math.max(1, Math.round(bitmap.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d');
+        // Product photos are mostly transparent-free, but a transparent PNG
+        // flattened onto white looks better than the default black.
+        context.fillStyle = '#ffffff';
+        context.fillRect(0, 0, width, height);
+        context.drawImage(bitmap, 0, 0, width, height);
+        bitmap.close?.();
+        const type = 'image/webp';
+        const out = await new Promise(resolve => canvas.toBlob(resolve, type, IMAGE_QUALITY));
+        // Safari before 14 cannot encode WebP; keep the resize in that case.
+        if (!out) {
+          const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', IMAGE_QUALITY));
+          return jpeg ? {blob: jpeg, width, height, type: 'image/jpeg'} : null;
+        }
+        return {blob: out, width, height, type};
+      }
+
+      async function copyGiftImage(item) {
+        const source = String(item.image || '');
+        if (!/^https?:\/\//i.test(source)) return item;
+        const response = await fetch(`${endpoint}/wishlist/admin/image-source?id=${encodeURIComponent(item.id)}`, {
+          headers: {Authorization: authorization},
+          cache: 'no-store'
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+          throw new Error((data && data.error) || `Could not download the picture (${response.status}).`);
+        }
+        const original = await response.blob();
+        let resized = null;
+        try {
+          resized = await shrinkImage(original);
+        } catch {
+          // The Worker still made a copy; it just could not be resized here.
+          resized = null;
+        }
+        if (!resized) return api(`/wishlist/admin/fetch-image`, {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({id: item.id, url: source})
+        });
+        return api(`/wishlist/admin/image?id=${encodeURIComponent(item.id)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': resized.type,
+            'X-Image-Width': String(resized.width),
+            'X-Image-Height': String(resized.height),
+            'X-Image-Source': source
+          },
+          body: resized.blob
+        });
+      }
+
+      async function api(path, options = {}) {
+        const response = await fetch(`${endpoint}${path}`, {
+          ...options,
+          headers: { Authorization: authorization, ...(options.headers || {}) },
+          cache: 'no-store'
+        });
+        const isJson = (response.headers.get('Content-Type') || '').includes('application/json');
+        const data = isJson ? await response.json().catch(() => null) : null;
+        if (!response.ok) {
+          const error = new Error((data && data.error) || `Request failed (${response.status}).`);
+          error.status = response.status;
+          throw error;
+        }
+        return data;
+      }
+
+      function signOut(message = 'Signed out.') {
+        sessionStorage.removeItem(SESSION_KEY);
+        authorization = '';
+        photos = [];
+        releasePreviews();
+        photoGrid.replaceChildren();
+        uploadQueue.replaceChildren();
+        dashboard.hidden = true;
+        loginCard.hidden = false;
+        passwordInput.value = '';
+        setStatus(message);
+        passwordInput.focus();
+      }
+
+      function photoCard(photo) {
+        const card = photoTemplate.content.firstElementChild.cloneNode(true);
+        const image = card.querySelector('img');
+        const meta = card.querySelector('.photo-meta');
+        const removeButton = card.querySelector('[data-action="remove"]');
+        meta.textContent = `${Math.round(photo.byteSize / 1024)} KB · ${formatTime(photo.createdAt)}`;
+        removeButton.addEventListener('click', () => removePhoto(photo));
+        image.alt = `Album photo from ${formatTime(photo.createdAt)}`;
+        const preview = async () => {
+          try {
+            const response = await fetch(`${endpoint}/camera/photo/${encodeURIComponent(photo.id)}`, {
+              headers: { Authorization: authorization },
+              cache: 'no-store'
+            });
+            if (!response.ok) throw new Error('Preview unavailable');
+            const url = URL.createObjectURL(await response.blob());
+            objectUrls.add(url);
+            if (!card.isConnected) { URL.revokeObjectURL(url); objectUrls.delete(url); return; }
+            image.src = url;
+            card.classList.add('is-loaded');
+          } catch {
+            card.classList.add('is-failed');
+          }
+        };
+        preview();
+        return card;
+      }
+
+      function renderPhotosPage() {
+        releasePreviews();
+        photoGrid.replaceChildren();
+        const {page, start, end} = renderPager(photosPager, photosPage, photos.length, next => {
+          photosPage = next;
+          renderPhotosPage();
+        });
+        photosPage = page;
+        photos.slice(start, end).forEach(photo => photoGrid.append(photoCard(photo)));
+        emptyState.hidden = photos.length > 0;
+        countLine.textContent = photos.length > PAGE_SIZE
+          ? `Showing ${start + 1}–${end} of ${photos.length} photos`
+          : `${photos.length} photo${photos.length === 1 ? '' : 's'}`;
+      }
+
+      function render(data) {
+        photos = data.photos || [];
+        const visibility = data.revealed
+          ? 'Album live for guests'
+          : data.override === 'closed'
+            ? 'Album hidden by an override'
+            : `Album hidden until ${formatTime(data.revealAt)}`;
+        albumState.textContent = `${visibility} · camera closes ${formatTime(data.closeAt)}`;
+        renderPhotosPage();
+      }
+
+      async function refresh(quiet = false) {
+        if (!quiet) setStatus('Loading the album…');
+        const data = await api('/camera/admin?all=1');
+        render(data);
+        if (!quiet) setStatus('');
+      }
+
+      function giftCard(item, editable, index) {
+        const card = giftTemplate.content.firstElementChild.cloneNode(true);
+        card.dataset.id = item.id;
+        card.classList.toggle('is-hidden', item.hidden);
+        card.querySelector('.gift-name').textContent = item.name;
+        const meta = [item.price, item.link ? 'Has a link' : '', item.hidden ? 'Hidden from guests' : '']
+          .filter(Boolean).join(' · ');
+        card.querySelector('.gift-meta').textContent = meta || 'No price or link';
+        const claim = card.querySelector('.gift-claim');
+        claim.textContent = item.claimed
+          ? (item.claimedBy ? `Claimed by ${item.claimedBy}` : 'Claimed')
+          : 'Not claimed yet';
+        claim.classList.toggle('is-taken', item.claimed);
+        // The row says plainly whether guests load our own copy or the shop's
+        // original link. The thumbnail only ever shows our copy: hotlinking the
+        // shop here would load the very URL we are replacing, and a dead one
+        // would flash a broken frame in the dashboard.
+        const copy = card.querySelector('.gift-copy');
+        const thumb = card.querySelector('.gift-thumb');
+        if (item.hasImage && item.imagePath) {
+          const image = document.createElement('img');
+          image.className = 'gift-thumb';
+          image.loading = 'lazy';
+          image.decoding = 'async';
+          image.alt = '';
+          image.src = `${endpoint}${item.imagePath}`;
+          image.addEventListener('error', () => image.replaceWith(thumb.cloneNode(true)), {once: true});
+          thumb.replaceWith(image);
+        }
+        copy.textContent = !item.image
+          ? 'No picture'
+          : item.hasImage
+            ? `Our copy · ${Math.max(1, Math.round((item.imageBytes || 0) / 1024))} KB`
+            : 'Still loading from the shop';
+        copy.classList.toggle('is-stored', Boolean(item.hasImage));
+        const actions = card.querySelector('.gift-actions');
+        const handle = card.querySelector('.gift-handle');
+        if (!editable) {
+          // While the sheet owns the list, these buttons would be undone by the
+          // next sync, so they are not offered at all.
+          actions.remove();
+          handle.remove();
+          return card;
+        }
+        // A gift whose copy failed, or one the sheet just imported, can be
+        // retried on its own without re-saving the whole row.
+        const copyButton = card.querySelector('[data-action="copy"]');
+        copyButton.hidden = !(item.image && /^https?:\/\//i.test(item.image) && !item.hasImage);
+        copyButton.addEventListener('click', async () => {
+          copyButton.disabled = true;
+          setStatus(`Copying the picture for ${item.name}…`);
+          try {
+            await copyGiftImage(item);
+            await refreshWishlist();
+            setStatus('Picture copied.', 'ok');
+          } catch (error) {
+            if (error.status === 401) { signOut('Your session expired. Sign in again.'); return; }
+            setStatus(error.message, 'error');
+            copyButton.disabled = false;
+          }
+        });
+        const up = card.querySelector('[data-action="up"]');
+        const down = card.querySelector('[data-action="down"]');
+        // The ends of the list stay visible but dead, so the buttons never
+        // jump around between rows.
+        up.disabled = index === 0;
+        down.disabled = index === gifts.length - 1;
+        up.addEventListener('click', () => moveGift(item.id, -1));
+        down.addEventListener('click', () => moveGift(item.id, 1));
+        handle.addEventListener('keydown', event => {
+          if (event.key === 'ArrowUp') { event.preventDefault(); moveGift(item.id, -1); }
+          if (event.key === 'ArrowDown') { event.preventDefault(); moveGift(item.id, 1); }
+        });
+        dragHandle(handle, card, item.id);
+        card.querySelector('[data-action="edit"]').addEventListener('click', () => editGift(item));
+        card.querySelector('[data-action="hide"]').textContent = item.hidden ? 'Show' : 'Hide';
+        card.querySelector('[data-action="hide"]').addEventListener('click', () => saveGift({...item, hidden: !item.hidden}));
+        const release = card.querySelector('[data-action="release"]');
+        release.disabled = !item.claimed;
+        release.addEventListener('click', () => releaseGift(item));
+        card.querySelector('[data-action="remove"]').addEventListener('click', () => removeGift(item));
+        return card;
+      }
+
+      let dragging = '';
+
+      // Dragging is a convenience on top of the arrows, never the only way to
+      // reorder: the arrows and the handle's arrow keys work everywhere.
+      function dragHandle(handle, card, id) {
+        handle.addEventListener('dragstart', event => {
+          dragging = id;
+          card.classList.add('is-dragging');
+          event.dataTransfer.effectAllowed = 'move';
+          // Firefox refuses to start a drag without data on the transfer.
+          try { event.dataTransfer.setData('text/plain', id); } catch {}
+        });
+        handle.addEventListener('dragend', () => {
+          dragging = '';
+          card.classList.remove('is-dragging');
+          for (const other of giftGrid.querySelectorAll('.is-drop-target')) other.classList.remove('is-drop-target');
+        });
+        card.addEventListener('dragover', event => {
+          if (!dragging || dragging === id) return;
+          event.preventDefault();
+          card.classList.add('is-drop-target');
+        });
+        card.addEventListener('dragleave', () => card.classList.remove('is-drop-target'));
+        card.addEventListener('drop', event => {
+          if (!dragging || dragging === id) return;
+          event.preventDefault();
+          card.classList.remove('is-drop-target');
+          const order = gifts.map(gift => gift.id).filter(candidate => candidate !== dragging);
+          const target = order.indexOf(id);
+          order.splice(event.offsetY > card.offsetHeight / 2 ? target + 1 : target, 0, dragging);
+          persistOrder(order);
+          dragging = '';
+        });
+      }
+
+      function renderWishlistPage() {
+        const edge = wishlistSource === 'edge';
+        const {page, start, end} = renderPager(wishlistPager, wishlistPage, gifts.length, next => {
+          wishlistPage = next;
+          renderWishlistPage();
+        }, COMPACT_PAGE_SIZE);
+        wishlistPage = page;
+        giftGrid.replaceChildren();
+        gifts.slice(start, end).forEach((item, localIdx) => giftGrid.append(giftCard(item, edge, start + localIdx)));
+        wishlistEmpty.hidden = gifts.length > 0;
+        const claimed = gifts.filter(item => item.claimed).length;
+        giftCount.textContent = `${gifts.length} gift${gifts.length === 1 ? '' : 's'} (${claimed} of ${gifts.length} claimed)`;
+      }
+
+      function renderWishlist(data) {
+        gifts = data.items || [];
+        wishlistSource = data.source;
+        const edge = wishlistSource === 'edge';
+        wishlistForm.hidden = !edge;
+        const pending = gifts.filter(item => item.image && /^https?:\/\//i.test(item.image) && !item.hasImage).length;
+        copyImagesButton.hidden = !edge || !pending;
+        copyImagesButton.textContent = `Copy ${pending} gift picture${pending === 1 ? '' : 's'}`;
+        renderWishlistPage();
+      }
+
+      async function refreshWishlist() {
+        try {
+          const data = await api('/wishlist/admin');
+          renderWishlist(data);
+        } catch (error) {
+          // A database that has not run the new schema cannot serve the
+          // wishlist; that must not lock the couple out of the photos.
+          if (error.status === 401) throw error;
+          wishlistSource = 'unavailable';
+          wishlistForm.hidden = true;
+          giftGrid.replaceChildren();
+          giftCount.textContent = '';
+          wishlistEmpty.hidden = true;
+        }
+      }
+
+      function editGift(item) {
+        if (wishlistSource !== 'edge') return;
+        giftFields.id.value = item.id;
+        giftFields.name.value = item.name;
+        giftFields.price.value = item.price;
+        giftFields.link.value = item.link;
+        giftFields.image.value = item.image;
+        giftFields.description.value = item.description;
+        wishlistFormTitle.textContent = 'Edit gift';
+        giftSaveButton.textContent = 'Save changes';
+        giftCancelButton.hidden = false;
+        giftFields.name.focus();
+      }
+
+      function resetGiftForm() {
+        wishlistForm.reset();
+        giftFields.id.value = '';
+        wishlistFormTitle.textContent = 'Add a gift';
+        giftSaveButton.textContent = 'Save gift';
+        giftCancelButton.hidden = true;
+      }
+
+      async function saveGift(item) {
+        const before = gifts.find(gift => gift.id === item.id);
+        try {
+          setStatus('Saving the gift…');
+          const saved = await api('/wishlist/admin/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+              id: item.id || '', name: item.name, description: item.description || '',
+              image: item.image || '', link: item.link || '', price: item.price || '',
+              hidden: item.hidden === true, sort: item.sort
+            })
+          });
+          resetGiftForm();
+          // A new picture, or a new gift with a picture, gets copied right away:
+          // the couple should never have to remember a second button. A text-only
+          // edit of an already-copied gift leaves the copy alone.
+          const image = String(item.image || '');
+          const pictureChanged = before ? String(before.image || '') !== image : Boolean(image);
+          if (image && pictureChanged && /^https?:\/\//i.test(image)) {
+            try {
+              setStatus('Copying and resizing the picture…');
+              await copyGiftImage({...item, id: saved?.id || item.id});
+            } catch (error) {
+              // The gift itself is saved; the guest page falls back to the
+              // original URL, so this is a warning rather than a failure.
+              await refreshWishlist();
+              setStatus(`Saved. The picture is still the original link: ${error.message}`, 'error');
+              return;
+            }
+          }
+          await refreshWishlist();
+          setStatus('Saved.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      // The gifts imported from the sheet still point at shop CDNs; this fills in
+      // the copies for the whole list in one pass.
+      async function copyAllGiftImages() {
+        const pending = gifts.filter(item => item.image && /^https?:\/\//i.test(item.image) && !item.hasImage);
+        if (!pending.length) {
+          setStatus('Every gift with a picture already has a copy.', 'ok');
+          return;
+        }
+        copyImagesButton.disabled = true;
+        let done = 0;
+        const failures = [];
+        for (const item of pending) {
+          done++;
+          setStatus(`Copying picture ${done} of ${pending.length}…`);
+          try {
+            await copyGiftImage(item);
+          } catch (error) {
+            failures.push(item.name);
+          }
+        }
+        copyImagesButton.disabled = false;
+        await refreshWishlist();
+        if (failures.length) {
+          setStatus(`Copied ${pending.length - failures.length} of ${pending.length}. Still linked to the shop: ${failures.join(', ')}.`, 'error');
+        } else {
+          setStatus(`Copied ${pending.length} picture${pending.length === 1 ? '' : 's'}.`, 'ok');
+        }
+      }
+
+      // The list is drawn in the order the Worker returns, so a move is
+      // optimistic: redraw first, then send the whole order. A rejected order
+      // reloads the real one instead of leaving the screen lying.
+      async function persistOrder(order) {
+        const byId = new Map(gifts.map(gift => [gift.id, gift]));
+        gifts = order.map(id => byId.get(id)).filter(Boolean);
+        renderWishlist({source: wishlistSource, items: gifts});
+        try {
+          await api('/wishlist/admin/reorder', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({order})
+          });
+          setStatus('Order saved.', 'ok');
+        } catch (error) {
+          if (error.status === 401) { signOut('Your session expired. Sign in again.'); return; }
+          setStatus(error.message, 'error');
+          await refreshWishlist();
+        }
+      }
+
+      function moveGift(id, delta) {
+        const order = gifts.map(gift => gift.id);
+        const from = order.indexOf(id);
+        const to = from + delta;
+        if (from < 0 || to < 0 || to >= order.length) return;
+        order.splice(to, 0, ...order.splice(from, 1));
+        persistOrder(order);
+      }
+
+      async function removeGift(item) {
+        if (!confirm(`Remove “${item.name}” from the wishlist?`)) return;
+        try {
+          setStatus('Removing the gift…');
+          await api('/wishlist/admin/remove', {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: item.id})
+          });
+          await refreshWishlist();
+          setStatus('Gift removed.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function releaseGift(item) {
+        if (!confirm(`Release ${item.name}? It becomes available to other guests again.`)) return;
+        try {
+          await api('/wishlist/admin/release', {
+            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({id: item.id})
+          });
+          await refreshWishlist();
+          setStatus('Claim released.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      // ---- Words of Love -------------------------------------------------
+      // One row per invitation. The list is paged because the guestbook grows
+      // over the whole engagement, and the sheet tab is history once D1 owns it.
+      function wishAdminCard(wish, edge) {
+        const card = document.createElement('li');
+        card.className = wish.hidden ? 'wish-admin-card is-hidden' : 'wish-admin-card';
+        card.dataset.id = wish.id;
+
+        const text = document.createElement('p');
+        text.className = 'wish-admin-text';
+        text.textContent = `“${wish.message}”`;
+
+        const meta = document.createElement('p');
+        meta.className = 'wish-admin-meta';
+        const when = wish.submittedAt ? new Date(wish.submittedAt) : null;
+        const stamp = when && !Number.isNaN(when.getTime())
+          ? when.toLocaleString('en-GB', {day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'})
+          : '';
+        meta.textContent = stamp ? `${wish.name} · ${stamp}` : wish.name;
+        if (wish.hidden) {
+          const badge = document.createElement('span');
+          badge.className = 'wish-admin-badge';
+          badge.textContent = 'Hidden';
+          meta.append(' ', badge);
+        }
+
+        const actions = document.createElement('div');
+        actions.className = 'wish-admin-actions';
+        const hide = document.createElement('button');
+        hide.type = 'button';
+        hide.className = 'ghost';
+        hide.textContent = wish.hidden ? 'Show' : 'Hide';
+        hide.disabled = !edge;
+        hide.title = edge ? '' : 'Take the guestbook over before moderating';
+        hide.addEventListener('click', () => moderateWish(wish, wish.hidden ? 'show' : 'hide'));
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'ghost';
+        remove.textContent = 'Remove';
+        remove.disabled = !edge;
+        remove.addEventListener('click', () => {
+          if (!window.confirm(`Remove the wish from ${wish.name}? This cannot be undone.`)) return;
+          moderateWish(wish, 'remove');
+        });
+        actions.append(hide, remove);
+
+        card.append(text, meta, actions);
+        return card;
+      }
+
+      function renderWishes(data) {
+        wishesSource = data.source;
+        wishesTotal = Number(data.total) || 0;
+        const edge = wishesSource === 'edge';
+        const items = data.items || [];
+        wishes = items;
+        wishFeed.replaceChildren();
+        for (const wish of items) wishFeed.append(wishAdminCard(wish, edge));
+        wishesEmpty.hidden = wishesTotal > 0;
+        wishesEmpty.textContent = 'No wishes yet.';
+        const totalPages = Math.max(1, Math.ceil(wishesTotal / WISHES_PAGE));
+        wishesPager.hidden = wishesTotal === 0;
+        wishesPrev.disabled = wishesPage <= 1;
+        wishesMore.disabled = wishesPage >= totalPages;
+        wishesPageInfo.textContent = `Page ${wishesPage} of ${totalPages}`;
+        const start = (wishesPage - 1) * WISHES_PAGE + 1;
+        const end = Math.min(wishesTotal, start + items.length - 1);
+        wishesCount.textContent = wishesTotal
+          ? (wishesTotal > WISHES_PAGE
+            ? `Showing ${start}–${end} of ${wishesTotal} wishes`
+            : `${wishesTotal} wish${wishesTotal === 1 ? '' : 'es'}`)
+          : '';
+      }
+
+      async function refreshWishes(targetPage = wishesPage) {
+        try {
+          wishesPage = Math.max(1, targetPage);
+          const offset = (wishesPage - 1) * WISHES_PAGE;
+          const data = await api(`/wishes/admin?offset=${offset}&limit=${WISHES_PAGE}`);
+          const totalPages = Math.max(1, Math.ceil((Number(data.total) || 0) / WISHES_PAGE));
+          if (wishesPage > totalPages) {
+            wishesPage = totalPages;
+            const retry = await api(`/wishes/admin?offset=${(wishesPage - 1) * WISHES_PAGE}&limit=${WISHES_PAGE}`);
+            renderWishes(retry);
+            return;
+          }
+          renderWishes(data);
+        } catch (error) {
+          // A database that has not run the new schema must not lock the couple
+          // out of the photos or the wishlist.
+          if (error.status === 401) throw error;
+          wishesSource = 'unavailable';
+          wishFeed.replaceChildren();
+          wishesCount.textContent = '';
+          wishesEmpty.hidden = true;
+          wishesPager.hidden = true;
+        }
+      }
+
+      async function moderateWish(wish, action) {
+        try {
+          setStatus(action === 'remove' ? 'Removing the wish…' : 'Updating the wish…');
+          await api('/wishes/admin/moderate', {
+            method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: wish.id, action})
+          });
+          await refreshWishes();
+          setStatus(action === 'remove' ? 'Wish removed.' : (action === 'hide' ? 'The wish is hidden from the feed.' : 'The wish is back in the feed.'), 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      // ---- Guest Book ----------------------------------------------------
+      // Manages the couple's invitation list, phone numbers, invited events,
+      // WhatsApp pre-filled deep links and sent checkmarks.
+      function normalizeWhatsAppPhone(phone) {
+        let digits = String(phone || '').replace(/\D/g, '');
+        if (!digits) return '';
+        if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+        return digits;
+      }
+
+      function buildGuestLink(item) {
+        const origin = 'https://wedding-natasha.richardputra.com';
+        const lang = item.language === 'id' ? 'id' : 'en';
+        if (item.code) {
+          return `${origin}/?code=${encodeURIComponent(item.code)}&lang=${lang}&name=${encodeURIComponent(item.name)}`;
+        }
+        return lang === 'id' ? `${origin}/dear-beloved-guest?lang=id` : `${origin}/dear-beloved-guest`;
+      }
+
+      function buildWhatsAppMessage(item) {
+        const timeLine = item.events === 'holy-matrimony'
+          ? '🕐 13.00 WIB (Holy Matrimony)'
+          : item.events === 'reception'
+            ? '🕖 19.00 WIB (Reception)'
+            : '🕐 13.00 WIB (Holy Matrimony) & 19.00 WIB (Reception)';
+        const link = buildGuestLink(item);
+        const rsvpParagraph = item.code
+          ? '\n\nPlease note that RSVP is mandatory by 3 January 2027 to secure your place. We can strictly only accommodate guests who have confirmed their attendance in advance, and we will unfortunately not be able to accommodate unconfirmed guests or walk-ins.'
+          : '';
+        return `Dear ${item.name},\n\nWith love and joy, we would like to invite you to celebrate our wedding day with us.\n\n🗓️ Sunday, 17 January 2027\n${timeLine}\n📍 Grand Mercure Jakarta Kemayoran, Magnolia Ballroom\n\nPlease find the event details and RSVP information through our digital invitation below:\n\n${link}${rsvpParagraph}\n\nIt would mean so much to us to have you there as we begin this new chapter together.\n\nWith love,\nRichard & Natasha`;
+      }
+
+      function buildWhatsAppUrl(item) {
+        const digits = normalizeWhatsAppPhone(item.phone);
+        const text = encodeURIComponent(buildWhatsAppMessage(item));
+        return digits
+          ? `https://api.whatsapp.com/send/?phone=${digits}&text=${text}`
+          : `https://api.whatsapp.com/send/?text=${text}`;
+      }
+
+      const isTestEntry = (name, code) => {
+        const cleanName = String(name || '').trim().toLowerCase();
+        const cleanCode = String(code || '').trim().toUpperCase();
+        return cleanName === 'testing' || (cleanName === 'test' && !cleanCode) || cleanCode === 'HDUQCDH404';
+      };
+
+      function syncGuestBookHosts() {
+        const hosts = Array.from(new Set(guestBook.filter(g => !isTestEntry(g.name, g.code)).map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
+        gbHostList.replaceChildren(...hosts.map(host => {
+          const opt = document.createElement('option');
+          opt.value = host;
+          return opt;
+        }));
+        const current = gbHostFilter.value;
+        gbHostFilter.replaceChildren(
+          new Option('All hosts', ''),
+          ...hosts.map(host => new Option(host, host)),
+          new Option('Unassigned', '__unassigned__')
+        );
+        if (current === '__unassigned__' || hosts.includes(current)) gbHostFilter.value = current;
+      }
+
+      function guestBookRowElement(item) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = item.id;
+        tr.classList.toggle('is-invited', Boolean(item.invited));
+
+        // 1. Sent / Check button
+        const tdCheck = document.createElement('td');
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = 'gb-check';
+        checkBtn.setAttribute('aria-pressed', String(Boolean(item.invited)));
+        checkBtn.setAttribute('aria-label', item.invited ? `Mark ${item.name} as not invited` : `Mark ${item.name} as invited`);
+        checkBtn.title = item.invited ? 'Invited (click to uncheck)' : 'Not invited yet (click to check)';
+        checkBtn.textContent = '✓';
+        checkBtn.addEventListener('click', () => toggleGuestInvited(item.id, !item.invited));
+        tdCheck.append(checkBtn);
+
+        // 2. Name (+ optional code pill)
+        const tdName = document.createElement('td');
+        tdName.className = 'gb-cell-name';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = item.name;
+        nameInput.maxLength = 120;
+        nameInput.setAttribute('aria-label', 'Guest name');
+        tdName.append(nameInput);
+        if (item.code) {
+          const pill = document.createElement('span');
+          pill.className = 'gb-code-pill';
+          pill.textContent = `${item.code} · ${(item.language || 'en').toUpperCase()}`;
+          tdName.append(pill);
+        }
+
+        // 3. Phone
+        const tdPhone = document.createElement('td');
+        tdPhone.className = 'gb-cell-phone';
+        const phoneInput = document.createElement('input');
+        phoneInput.type = 'tel';
+        phoneInput.value = item.phone || '';
+        phoneInput.placeholder = '08... or +62...';
+        phoneInput.maxLength = 32;
+        phoneInput.setAttribute('aria-label', `WhatsApp number for ${item.name}`);
+        tdPhone.append(phoneInput);
+
+        // 4. Guests count
+        const tdCount = document.createElement('td');
+        const countInput = document.createElement('input');
+        countInput.type = 'number';
+        countInput.min = '1';
+        countInput.max = '100';
+        countInput.value = String(item.maxGuests || 2);
+        countInput.setAttribute('aria-label', `Number of guests for ${item.name}`);
+        tdCount.append(countInput);
+
+        // 5. Invited to (events)
+        const tdEvents = document.createElement('td');
+        tdEvents.className = 'gb-cell-events';
+        const eventsSelect = document.createElement('select');
+        eventsSelect.setAttribute('aria-label', `Invited events for ${item.name}`);
+        eventsSelect.append(
+          new Option('Holy Matrimony & Reception', 'both'),
+          new Option('Holy Matrimony only', 'holy-matrimony'),
+          new Option('Reception only', 'reception')
+        );
+        eventsSelect.value = item.events || 'both';
+        tdEvents.append(eventsSelect);
+
+        // 6. Host
+        const tdHost = document.createElement('td');
+        tdHost.className = 'gb-cell-host';
+        const hostInput = document.createElement('input');
+        hostInput.type = 'text';
+        hostInput.value = item.host || '';
+        hostInput.placeholder = 'e.g. Bride, Groom';
+        hostInput.maxLength = 60;
+        hostInput.setAttribute('list', 'guestBookHosts');
+        hostInput.setAttribute('aria-label', `Host for ${item.name}`);
+        tdHost.append(hostInput);
+
+        const currentValues = () => ({
+          ...item,
+          name: nameInput.value.trim() || item.name,
+          phone: phoneInput.value.trim(),
+          maxGuests: Math.max(1, Math.min(100, Number.parseInt(countInput.value, 10) || 2)),
+          events: eventsSelect.value,
+          host: hostInput.value.trim()
+        });
+
+        const commitInline = async () => {
+          const next = currentValues();
+          if (
+            next.name === item.name &&
+            next.phone === (item.phone || '') &&
+            next.maxGuests === (item.maxGuests || 2) &&
+            next.events === (item.events || 'both') &&
+            next.host === (item.host || '')
+          ) return;
+          await saveGuestBookEntry(next, true);
+        };
+        for (const field of [nameInput, phoneInput, countInput, hostInput]) {
+          field.addEventListener('change', commitInline);
+        }
+        eventsSelect.addEventListener('change', commitInline);
+
+        // 7. Actions: WhatsApp Send + Copy + Remove
+        const tdActions = document.createElement('td');
+        const actions = document.createElement('div');
+        actions.className = 'gb-row-actions';
+
+        const waButton = document.createElement('button');
+        waButton.type = 'button';
+        waButton.className = 'gb-wa';
+        waButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.1c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-2-.1-.5-.2-1.1-.4-1.9-.7-3.3-1.4-5.4-4.7-5.6-4.9-.2-.2-1.3-1.8-1.3-3.4s.8-2.4 1.1-2.7c.3-.3.7-.4.9-.4h.7c.2 0 .5-.1.8.6.3.7 1 2.4 1.1 2.6.1.2.1.4 0 .6-.1.2-.2.4-.4.6l-.5.6c-.2.2-.3.4-.1.7.2.3.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.8 1.8.3.1.5.1.7-.1.2-.2.8-1 1-1.3.2-.3.4-.3.7-.2.3.1 1.9.9 2.2 1.1.3.2.6.2.6.4.1.2.1 1-.1 1.7Z"/></svg><span>Send WA</span>';
+        waButton.addEventListener('click', async () => {
+          const latest = currentValues();
+          window.open(buildWhatsAppUrl(latest), '_blank', 'noopener,noreferrer');
+          if (!latest.invited || latest.phone !== (item.phone || '') || latest.events !== (item.events || 'both') || latest.name !== item.name || latest.maxGuests !== item.maxGuests || latest.host !== (item.host || '')) {
+            await saveGuestBookEntry({...latest, invited: true}, true);
+          }
+        });
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'ghost';
+        copyBtn.textContent = 'Copy';
+        copyBtn.title = 'Copy WhatsApp message';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(buildWhatsAppMessage(currentValues()));
+            setStatus(`Copied invitation message for ${currentValues().name}.`, 'ok');
+          } catch {
+            setStatus('Could not copy to clipboard.', 'error');
+          }
+        });
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'remove';
+        removeBtn.textContent = '×';
+        removeBtn.setAttribute('aria-label', `Remove ${item.name}`);
+        removeBtn.title = 'Remove guest';
+        removeBtn.addEventListener('click', () => removeGuestBookEntry(item));
+
+        actions.append(waButton, copyBtn, removeBtn);
+        tdActions.append(actions);
+
+        tr.append(tdCheck, tdName, tdPhone, tdCount, tdEvents, tdHost, tdActions);
+        return tr;
+      }
+
+      function renderGuestBook() {
+        const visible = guestBook.filter(g => !isTestEntry(g.name, g.code));
+        const total = visible.length;
+        const invitedCount = visible.filter(g => g.invited).length;
+        const notInvitedCount = total - invitedCount;
+        for (const btn of gbFilterButtons) {
+          const kind = btn.dataset.gbFilter;
+          btn.setAttribute('aria-pressed', String(kind === gbFilter));
+          if (kind === 'all') btn.textContent = `All (${total})`;
+          else if (kind === 'invited') btn.textContent = `Invited (${invitedCount})`;
+          else btn.textContent = `Not invited (${notInvitedCount})`;
+        }
+        const query = gbSearch.value.trim().toLowerCase();
+        const hostFilter = gbHostFilter.value;
+        const filtered = visible.filter(item => {
+          if (gbFilter === 'invited' && !item.invited) return false;
+          if (gbFilter === 'not-invited' && item.invited) return false;
+          const itemHost = (item.host || '').trim();
+          if (hostFilter === '__unassigned__') {
+            if (itemHost && itemHost !== '-') return false;
+          } else if (hostFilter && itemHost !== hostFilter) {
+            return false;
+          }
+          if (query) {
+            const hay = `${item.name} ${item.phone} ${item.host} ${item.code}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        });
+        const totalPeople = filtered.reduce((sum, item) => sum + (Number(item.maxGuests) || 2), 0);
+        const {page, start, end} = renderPager(gbPager, gbPage, filtered.length, next => {
+          gbPage = next;
+          renderGuestBook();
+        });
+        gbPage = page;
+        gbSummary.textContent = filtered.length > PAGE_SIZE
+          ? `Showing ${start + 1}–${end} of ${filtered.length} invitation${filtered.length === 1 ? '' : 's'} (${total} total) · ${totalPeople} pax invited`
+          : `Showing ${filtered.length} of ${total} invitation${total === 1 ? '' : 's'} · ${totalPeople} pax invited`;
+        gbTableBody.replaceChildren(...filtered.slice(start, end).map(guestBookRowElement));
+        gbEmpty.hidden = filtered.length > 0;
+        gbTableWrap.hidden = filtered.length === 0;
+        renderRsvpHistory();
+      }
+
+      // ---- RSVP History & Analytics --------------------------------------
+      // Cross-references `rsvpHistory` with `guestBook` to show who has and
+      // hasn't RSVP'd, percentages, SVG graphs, and a live write-through form.
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const svgEl = (tag, attrs = {}, text = '') => {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+        if (text) el.textContent = text;
+        return el;
+      };
+      const pct = (part, total) => total > 0 ? ((part / total) * 100).toFixed(1) + '%' : '0.0%';
+
+      function normalizeEventKey(label) {
+        const low = String(label || '').toLowerCase();
+        if (low.includes('holy') && low.includes('reception')) return 'both';
+        if (low.includes('holy')) return 'holy-matrimony';
+        if (low.includes('reception')) return 'reception';
+        return '';
+      }
+
+      function computeRsvpAnalytics() {
+        const selectedHost = (rhHostFilter.value || '').trim();
+        const allGuests = guestBook.filter(g => !isTestEntry(g.name, g.code));
+        const allGuestByCode = new Map();
+        for (const g of allGuests) {
+          if (g.code) allGuestByCode.set(g.code.toUpperCase(), g);
+        }
+        const visibleGuests = selectedHost
+          ? allGuests.filter(g => (g.host || '').trim() === selectedHost)
+          : allGuests;
+        const visibleHistory = rsvpHistory.filter(h => {
+          if (isTestEntry(h.name, h.guestCode)) return false;
+          if (!selectedHost) return true;
+          const g = allGuestByCode.get((h.guestCode || '').toUpperCase());
+          return Boolean(g && (g.host || '').trim() === selectedHost);
+        });
+        const guestByCode = new Map();
+        for (const g of visibleGuests) {
+          if (g.code) guestByCode.set(g.code.toUpperCase(), g);
+        }
+        // Latest RSVP per guest code (rsvpHistory is sorted newest first, but compare ts to be sure).
+        const latestByCode = new Map();
+        for (const entry of visibleHistory) {
+          const key = (entry.guestCode || '').toUpperCase();
+          if (!key) continue;
+          const prev = latestByCode.get(key);
+          if (!prev || (entry.submittedTs || 0) >= (prev.submittedTs || 0)) {
+            latestByCode.set(key, entry);
+          }
+        }
+        const responded = [];
+        const pending = [];
+        const matchedCodes = new Set();
+        for (const g of visibleGuests) {
+          const key = (g.code || '').toUpperCase();
+          const latest = key ? latestByCode.get(key) : null;
+          if (latest) {
+            matchedCodes.add(key);
+            responded.push({guest: g, rsvp: latest, name: g.name, host: g.host || '', code: g.code || '', maxGuests: g.maxGuests || 2});
+          } else {
+            pending.push(g);
+          }
+        }
+        // Include any historical RSVP whose code is not currently in guest_book.
+        for (const [key, entry] of latestByCode.entries()) {
+          if (matchedCodes.has(key)) continue;
+          responded.push({guest: null, rsvp: entry, name: entry.name, host: '', code: entry.guestCode, maxGuests: Math.max(entry.guests || 1, 1)});
+        }
+        responded.sort((a, b) => (b.rsvp.submittedTs || 0) - (a.rsvp.submittedTs || 0));
+
+        const totalParties = responded.length + pending.length;
+        const totalInvitedPax = visibleGuests.reduce((s, g) => s + (Number(g.maxGuests) || 2), 0);
+        const attending = responded.filter(r => r.rsvp.attendance === 'attending');
+        const notAttending = responded.filter(r => r.rsvp.attendance === 'not-attending');
+        const confirmedPax = attending.reduce((s, r) => s + (Number(r.rsvp.guests) || 0), 0);
+        const declinedSeats = notAttending.reduce((s, r) => s + (Number(r.maxGuests) || 0), 0);
+        const pendingSeats = pending.reduce((s, g) => s + (Number(g.maxGuests) || 2), 0);
+
+        let receptionOnlyParties = 0, receptionOnlyPax = 0;
+        let bothParties = 0, bothPax = 0;
+        let holyOnlyParties = 0, holyOnlyPax = 0;
+        for (const r of attending) {
+          const k = normalizeEventKey(r.rsvp.events);
+          const pax = Number(r.rsvp.guests) || 0;
+          if (k === 'both') { bothParties++; bothPax += pax; }
+          else if (k === 'holy-matrimony') { holyOnlyParties++; holyOnlyPax += pax; }
+          else { receptionOnlyParties++; receptionOnlyPax += pax; }
+        }
+        return {
+          visibleGuests, visibleHistory, guestByCode, responded, pending,
+          totalParties, totalInvitedPax, attending, notAttending,
+          confirmedPax, declinedSeats, pendingSeats,
+          receptionOnlyParties, receptionOnlyPax,
+          bothParties, bothPax,
+          holyOnlyParties, holyOnlyPax,
+          receptionTotalPax: receptionOnlyPax + bothPax,
+          holyTotalPax: holyOnlyPax + bothPax
+        };
+      }
+
+      function renderRsvpKpis(stats) {
+        const makeKpi = (label, value, sub, valueClass = '', bar = null) => {
+          const card = document.createElement('div');
+          card.className = 'rh-kpi';
+          const l = document.createElement('p'); l.className = 'rh-kpi-label'; l.textContent = label;
+          const v = document.createElement('p'); v.className = `rh-kpi-value ${valueClass}`.trim(); v.textContent = value;
+          const s = document.createElement('p'); s.className = 'rh-kpi-sub'; s.textContent = sub;
+          card.append(l, v, s);
+          if (bar) card.append(bar);
+          return card;
+        };
+        const bar = document.createElement('div');
+        bar.className = 'rh-progress';
+        const attW = stats.totalParties ? (stats.attending.length / stats.totalParties) * 100 : 0;
+        const noW = stats.totalParties ? (stats.notAttending.length / stats.totalParties) * 100 : 0;
+        const segAtt = document.createElement('span'); segAtt.className = 'rh-progress-att'; segAtt.style.width = `${attW}%`;
+        const segNo = document.createElement('span'); segNo.className = 'rh-progress-no'; segNo.style.width = `${noW}%`;
+        bar.append(segAtt, segNo);
+
+        rhKpis.replaceChildren(
+          makeKpi(
+            'Response Rate',
+            pct(stats.responded.length, stats.totalParties),
+            `${stats.responded.length} of ${stats.totalParties} parties responded · ${stats.pending.length} pending (${pct(stats.pending.length, stats.totalParties)})`,
+            '',
+            bar
+          ),
+          makeKpi(
+            'Attending',
+            `${stats.attending.length} parties`,
+            `${stats.confirmedPax} pax confirmed · ${pct(stats.attending.length, stats.responded.length)} of responses`,
+            'is-green'
+          ),
+          makeKpi(
+            'Not Attending',
+            `${stats.notAttending.length} parties`,
+            `${stats.declinedSeats} pax declined · ${pct(stats.notAttending.length, stats.responded.length)} of responses`,
+            'is-red'
+          ),
+          makeKpi(
+            'Confirmed by Event',
+            `${stats.receptionTotalPax} pax · Reception`,
+            `${stats.holyTotalPax} pax · Holy Matrimony · ${stats.bothParties} parties attending both`
+          )
+        );
+      }
+
+      function renderRsvpDonut(stats) {
+        const total = stats.totalParties;
+        const r = 56, cx = 78, cy = 78, circ = 2 * Math.PI * r;
+        const segments = [
+          {label: 'Attending', count: stats.attending.length, sub: `${stats.confirmedPax} pax`, color: '#5f7345'},
+          {label: 'Not attending', count: stats.notAttending.length, sub: `${stats.declinedSeats} pax`, color: '#9d4146'},
+          {label: "Hasn't RSVP'd", count: stats.pending.length, sub: `${stats.pendingSeats} pax`, color: '#dfd2be'}
+        ];
+        const svg = svgEl('svg', {class: 'rh-donut-svg', viewBox: '0 0 156 156', role: 'img', 'aria-label': `RSVP breakdown: ${stats.attending.length} attending, ${stats.notAttending.length} not attending, ${stats.pending.length} pending`});
+        svg.append(svgEl('circle', {cx, cy, r, fill: 'none', stroke: '#ece3d2', 'stroke-width': 20}));
+        let offset = 0;
+        if (total > 0) {
+          for (const seg of segments) {
+            if (!seg.count) continue;
+            const len = (seg.count / total) * circ;
+            svg.append(svgEl('circle', {
+              cx, cy, r, fill: 'none', stroke: seg.color, 'stroke-width': 20,
+              'stroke-dasharray': `${len} ${circ - len}`,
+              'stroke-dashoffset': -offset,
+              transform: `rotate(-90 ${cx} ${cy})`
+            }));
+            offset += len;
+          }
+        }
+        svg.append(svgEl('text', {x: cx, y: cy - 3, 'text-anchor': 'middle', 'font-family': 'Cormorant Garamond, Georgia, serif', 'font-size': 26, 'font-weight': 600, fill: '#3c2b2a'}, pct(stats.responded.length, total)));
+        svg.append(svgEl('text', {x: cx, y: cy + 16, 'text-anchor': 'middle', 'font-size': 10, 'letter-spacing': '0.1em', fill: '#7b6a58'}, 'RESPONDED'));
+
+        const legend = document.createElement('ul');
+        legend.className = 'rh-legend';
+        for (const seg of segments) {
+          const li = document.createElement('li');
+          const left = document.createElement('span'); left.className = 'rh-legend-label';
+          const dot = document.createElement('span'); dot.className = 'rh-dot'; dot.style.background = seg.color;
+          left.append(dot, document.createTextNode(seg.label));
+          const right = document.createElement('span'); right.className = 'rh-legend-val';
+          right.textContent = `${seg.count} (${pct(seg.count, total)}) · ${seg.sub}`;
+          li.append(left, right);
+          legend.append(li);
+        }
+        rhDonutChart.replaceChildren(svg, legend);
+      }
+
+      function renderRsvpHostChart(stats) {
+        const byHost = new Map();
+        const touch = rawHost => {
+          const key = (rawHost || '').trim();
+          if (!key || key === '-') return null;
+          if (!byHost.has(key)) byHost.set(key, {host: key, total: 0, att: 0, no: 0, pax: 0});
+          return byHost.get(key);
+        };
+        for (const r of stats.responded) {
+          const b = touch(r.host);
+          if (!b) continue;
+          b.total++;
+          if (r.rsvp.attendance === 'attending') { b.att++; b.pax += Number(r.rsvp.guests) || 0; }
+          else b.no++;
+        }
+        for (const g of stats.pending) {
+          const b = touch(g.host);
+          if (!b) continue;
+          b.total++;
+        }
+        const rows = Array.from(byHost.values()).sort((a, b) => b.total - a.total || a.host.localeCompare(b.host));
+        if (!rows.length) {
+          rhHostChart.textContent = 'No guest data yet.';
+          return;
+        }
+        rhHostChart.replaceChildren(...rows.map(item => {
+          const wrap = document.createElement('div');
+          wrap.className = 'rh-bar-row';
+          const head = document.createElement('div'); head.className = 'rh-bar-head';
+          const name = document.createElement('span'); name.className = 'rh-bar-name'; name.textContent = item.host;
+          const resp = item.att + item.no;
+          const meta = document.createElement('span'); meta.className = 'rh-bar-meta';
+          meta.textContent = `${resp}/${item.total} (${pct(resp, item.total)}) · ${item.pax} pax`;
+          head.append(name, meta);
+          const track = document.createElement('div'); track.className = 'rh-bar-track';
+          const segAtt = document.createElement('span'); segAtt.className = 'rh-bar-seg att'; segAtt.style.width = `${item.total ? (item.att / item.total) * 100 : 0}%`;
+          const segNo = document.createElement('span'); segNo.className = 'rh-bar-seg no'; segNo.style.width = `${item.total ? (item.no / item.total) * 100 : 0}%`;
+          track.append(segAtt, segNo);
+          wrap.append(head, track);
+          return wrap;
+        }));
+      }
+
+      function renderRsvpTimelineAndEvents(stats) {
+        // Cumulative RSVPs over time (using first response date per guest code).
+        const byDay = new Map();
+        const chron = [...stats.visibleHistory].sort((a, b) => (a.submittedTs || 0) - (b.submittedTs || 0));
+        const seen = new Set();
+        for (const h of chron) {
+          const codeKey = (h.guestCode || '').toUpperCase();
+          if (!codeKey || seen.has(codeKey)) continue;
+          seen.add(codeKey);
+          const day = String(h.submittedAt || '').slice(0, 10) || new Date(h.submittedTs || Date.now()).toISOString().slice(0, 10);
+          byDay.set(day, (byDay.get(day) || 0) + 1);
+        }
+        const days = Array.from(byDay.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        let running = 0;
+        const points = days.map(([day, count]) => { running += count; return {day, count, total: running}; });
+
+        if (!points.length) {
+          rhTimelineChart.textContent = 'No RSVP submissions yet.';
+        } else {
+          const W = 460, H = 170, padL = 34, padR = 14, padT = 16, padB = 28;
+          const plotW = W - padL - padR, plotH = H - padT - padB;
+          const maxY = Math.max(1, points[points.length - 1].total);
+          const xAt = idx => points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW;
+          const yAt = val => padT + plotH - (val / maxY) * plotH;
+          const svg = svgEl('svg', {class: 'rh-timeline-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Cumulative RSVP responses over time'});
+          for (const frac of [0, 0.5, 1]) {
+            const y = padT + plotH * (1 - frac);
+            svg.append(svgEl('line', {x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#e8decb', 'stroke-width': 1}));
+            svg.append(svgEl('text', {x: padL - 6, y: y + 3, 'text-anchor': 'end', 'font-size': 10, fill: '#7b6a58'}, String(Math.round(maxY * frac))));
+          }
+          const lineCoords = points.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.total).toFixed(1)}`);
+          const areaPath = `M ${xAt(0).toFixed(1)},${(padT + plotH).toFixed(1)} L ${lineCoords.join(' L ')} L ${xAt(points.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+          svg.append(svgEl('path', {d: areaPath, fill: 'rgba(95, 115, 69, 0.16)'}));
+          svg.append(svgEl('polyline', {points: lineCoords.join(' '), fill: 'none', stroke: '#5f7345', 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}));
+          const formatShortDay = isoDay => {
+            const parsed = new Date(`${isoDay}T00:00:00Z`);
+            if (Number.isNaN(parsed.getTime())) return isoDay;
+            return new Intl.DateTimeFormat('en-GB', {day: 'numeric', month: 'short', timeZone: 'UTC'}).format(parsed);
+          };
+          for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+            const dot = svgEl('circle', {cx: xAt(i).toFixed(1), cy: yAt(p.total).toFixed(1), r: 3.3, fill: '#5f7345', stroke: '#fffdf8', 'stroke-width': 1.2});
+            dot.append(svgEl('title', {}, `${formatShortDay(p.day)}: +${p.count} (${p.total} total responses)`));
+            svg.append(dot);
+          }
+          const labelIdx = Array.from(new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]));
+          for (const i of labelIdx) {
+            const shortDay = formatShortDay(points[i].day);
+            svg.append(svgEl('text', {x: xAt(i).toFixed(1), y: H - 8, 'text-anchor': i === 0 ? 'start' : (i === points.length - 1 ? 'end' : 'middle'), 'font-size': 10, fill: '#7b6a58'}, shortDay));
+          }
+          rhTimelineChart.replaceChildren(svg);
+        }
+
+        const attTotal = stats.attending.length;
+        const eventRows = [
+          {label: 'Reception only', parties: stats.receptionOnlyParties, pax: stats.receptionOnlyPax, color: '#4a73a8'},
+          {label: 'Holy Matrimony + Reception', parties: stats.bothParties, pax: stats.bothPax, color: '#7c5a99'},
+          {label: 'Holy Matrimony only', parties: stats.holyOnlyParties, pax: stats.holyOnlyPax, color: '#d47a34'}
+        ];
+        rhEventChart.replaceChildren(...eventRows.map(ev => {
+          const wrap = document.createElement('div'); wrap.className = 'rh-bar-row';
+          const head = document.createElement('div'); head.className = 'rh-bar-head';
+          const name = document.createElement('span'); name.className = 'rh-bar-name'; name.textContent = ev.label;
+          const meta = document.createElement('span'); meta.className = 'rh-bar-meta';
+          meta.textContent = `${ev.parties} (${pct(ev.parties, attTotal)}) · ${ev.pax} pax`;
+          head.append(name, meta);
+          const track = document.createElement('div'); track.className = 'rh-bar-track';
+          const seg = document.createElement('span'); seg.className = 'rh-bar-seg';
+          seg.style.width = `${attTotal ? (ev.parties / attTotal) * 100 : 0}%`;
+          seg.style.background = ev.color;
+          track.append(seg);
+          wrap.append(head, track);
+          return wrap;
+        }));
+      }
+
+      function syncRsvpSelects() {
+        const realGuests = guestBook.filter(g => !isTestEntry(g.name, g.code));
+        const hosts = Array.from(new Set(realGuests.map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
+        const prevHost = rhHostFilter.value;
+        rhHostFilter.replaceChildren(new Option('All hosts', ''), ...hosts.map(h => new Option(h, h)));
+        if (hosts.includes(prevHost)) rhHostFilter.value = prevHost;
+
+        const prevGuest = rhRecGuest.value;
+        const sortedGuests = [...realGuests].filter(g => g.code).sort((a, b) => a.name.localeCompare(b.name));
+        rhRecGuest.replaceChildren(
+          new Option('Select guest…', ''),
+          ...sortedGuests.map(g => new Option(`${g.name} (${g.code} · max ${g.maxGuests})`, g.code))
+        );
+        if (sortedGuests.some(g => g.code === prevGuest)) rhRecGuest.value = prevGuest;
+      }
+
+      function prefillRsvpRecord(code, latestRsvp) {
+        if (!code) return;
+        rhRecordBox.open = true;
+        rhRecGuest.value = code;
+        const g = guestBook.find(item => (item.code || '').toUpperCase() === code.toUpperCase());
+        rhRecGuests.max = String(g?.maxGuests || 100);
+        if (latestRsvp) {
+          rhRecAttendance.value = latestRsvp.attendance;
+          rhRecGuests.value = String(latestRsvp.attendance === 'attending' ? Math.max(1, latestRsvp.guests || 1) : 0);
+          rhRecEvents.value = normalizeEventKey(latestRsvp.events) || 'reception';
+        } else {
+          rhRecAttendance.value = 'attending';
+          rhRecGuests.value = String(g?.maxGuests || 2);
+          rhRecEvents.value = g?.events || 'both';
+        }
+        syncRsvpRecordFields();
+        rhRecordBox.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+      }
+
+      function syncRsvpRecordFields() {
+        const notAtt = rhRecAttendance.value === 'not-attending';
+        rhRecGuests.disabled = notAtt;
+        rhRecEvents.disabled = notAtt;
+        if (notAtt) rhRecGuests.value = '0';
+        else if (Number(rhRecGuests.value) < 1) rhRecGuests.value = '1';
+      }
+
+      function buildReminderWhatsAppUrl(guest) {
+        const digits = normalizeWhatsAppPhone(guest.phone);
+        const link = buildGuestLink(guest);
+        const msg = `Dear ${guest.name},\n\nFriendly reminder to kindly submit your RSVP for our wedding on Sunday, 17 January 2027 (RSVP deadline: 3 January 2027) via your personal invitation link:\n\n${link}\n\nThank you so much!\nRichard & Natasha`;
+        const text = encodeURIComponent(msg);
+        return digits
+          ? `https://api.whatsapp.com/send/?phone=${digits}&text=${text}`
+          : `https://api.whatsapp.com/send/?text=${text}`;
+      }
+
+      function renderRsvpSubFilters(stats) {
+        let defs = [];
+        if (rhView === 'responded') {
+          defs = [
+            {id: 'all', label: `All (${stats.responded.length})`},
+            {id: 'attending', label: `Attending (${stats.attending.length})`},
+            {id: 'not-attending', label: `Not attending (${stats.notAttending.length})`}
+          ];
+        } else if (rhView === 'pending') {
+          const sentCount = stats.pending.filter(g => g.invited).length;
+          defs = [
+            {id: 'all', label: `All pending (${stats.pending.length})`},
+            {id: 'invited', label: `Invite sent (${sentCount})`},
+            {id: 'not-invited', label: `Not sent yet (${stats.pending.length - sentCount})`}
+          ];
+        } else {
+          const creates = stats.visibleHistory.filter(h => h.action !== 'update').length;
+          const updates = stats.visibleHistory.length - creates;
+          defs = [
+            {id: 'all', label: `All entries (${stats.visibleHistory.length})`},
+            {id: 'create', label: `Initial (${creates})`},
+            {id: 'update', label: `Updates (${updates})`}
+          ];
+        }
+        if (!defs.some(d => d.id === rhSubFilter)) rhSubFilter = 'all';
+        rhSubFilters.replaceChildren(...defs.map(d => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'rh-subfilter';
+          b.textContent = d.label;
+          b.setAttribute('aria-pressed', String(rhSubFilter === d.id));
+          b.addEventListener('click', () => { rhSubFilter = d.id; rhPage = 1; renderRsvpHistory(); });
+          return b;
+        }));
+      }
+
+      function renderRsvpHistory() {
+        syncRsvpSelects();
+        const stats = computeRsvpAnalytics();
+        renderRsvpKpis(stats);
+        renderRsvpDonut(stats);
+        renderRsvpHostChart(stats);
+        renderRsvpTimelineAndEvents(stats);
+        renderRsvpSubFilters(stats);
+
+        for (const btn of rhViewButtons) {
+          const kind = btn.dataset.rhView;
+          btn.setAttribute('aria-pressed', String(kind === rhView));
+          if (kind === 'responded') btn.textContent = `RSVP'd (${stats.responded.length})`;
+          else if (kind === 'pending') btn.textContent = `Hasn't RSVP'd (${stats.pending.length})`;
+          else btn.textContent = `History Log (${stats.visibleHistory.length})`;
+        }
+
+        const query = rhSearch.value.trim().toLowerCase();
+        const hostFilter = rhHostFilter.value;
+        const setHeaders = cols => {
+          const tr = document.createElement('tr');
+          for (const c of cols) { const th = document.createElement('th'); th.textContent = c; tr.append(th); }
+          rhTableHead.replaceChildren(tr);
+        };
+        const makeNameCell = (name, code) => {
+          const td = document.createElement('td');
+          const strong = document.createElement('div');
+          strong.style.fontWeight = '600';
+          strong.textContent = name;
+          td.append(strong);
+          if (code) {
+            const pill = document.createElement('span');
+            pill.className = 'gb-code-pill';
+            pill.textContent = code;
+            td.append(pill);
+          }
+          return td;
+        };
+
+        if (rhView === 'responded') {
+          setHeaders(['Name', 'Host', 'Status', 'Guests', 'Events', 'Last Submitted', 'Action']);
+          const rows = stats.responded.filter(item => {
+            if (rhSubFilter === 'attending' && item.rsvp.attendance !== 'attending') return false;
+            if (rhSubFilter === 'not-attending' && item.rsvp.attendance !== 'not-attending') return false;
+            if (hostFilter && (item.host || '') !== hostFilter) return false;
+            if (query && !`${item.name} ${item.code} ${item.host} ${item.rsvp.events}`.toLowerCase().includes(query)) return false;
+            return true;
+          });
+          const paxShown = rows.reduce((s, r) => s + (r.rsvp.attendance === 'attending' ? Number(r.rsvp.guests) || 0 : 0), 0);
+          const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
+            rhPage = next;
+            renderRsvpHistory();
+          }, RSVP_PAGE_SIZE);
+          rhPage = page;
+          rhSummary.textContent = rows.length > RSVP_PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${rows.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed pax`
+            : `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed pax`;
+          rhTableBody.replaceChildren(...rows.slice(start, end).map(item => {
+            const tr = document.createElement('tr');
+            const tdHost = document.createElement('td'); tdHost.textContent = item.host || '—';
+            const tdStatus = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = `rh-badge ${item.rsvp.attendance === 'attending' ? 'attending' : 'not-attending'}`;
+            badge.textContent = item.rsvp.attendance === 'attending' ? 'Attending' : 'Not attending';
+            tdStatus.append(badge);
+            const tdGuests = document.createElement('td');
+            tdGuests.textContent = item.rsvp.attendance === 'attending' ? `${item.rsvp.guests} / ${item.maxGuests}` : `0 / ${item.maxGuests}`;
+            const tdEvents = document.createElement('td'); tdEvents.textContent = item.rsvp.events || '—';
+            const tdTime = document.createElement('td'); tdTime.style.whiteSpace = 'nowrap'; tdTime.textContent = item.rsvp.submittedAt || '—';
+            const tdAct = document.createElement('td');
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'ghost'; btn.style.padding = '5px 10px'; btn.style.fontSize = '.76rem';
+            btn.textContent = 'Update';
+            btn.addEventListener('click', () => prefillRsvpRecord(item.code, item.rsvp));
+            tdAct.append(btn);
+            tr.append(makeNameCell(item.name, item.code), tdHost, tdStatus, tdGuests, tdEvents, tdTime, tdAct);
+            return tr;
+          }));
+          rhEmpty.hidden = rows.length > 0;
+          rhTableWrap.hidden = rows.length === 0;
+        } else if (rhView === 'pending') {
+          setHeaders(['Name', 'Host', 'Max Guests', 'Invite Sent', 'Actions']);
+          const rows = stats.pending.filter(g => {
+            if (rhSubFilter === 'invited' && !g.invited) return false;
+            if (rhSubFilter === 'not-invited' && g.invited) return false;
+            if (hostFilter && (g.host || '') !== hostFilter) return false;
+            if (query && !`${g.name} ${g.code} ${g.host} ${g.phone}`.toLowerCase().includes(query)) return false;
+            return true;
+          });
+          const seatsShown = rows.reduce((s, g) => s + (Number(g.maxGuests) || 2), 0);
+          const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
+            rhPage = next;
+            renderRsvpHistory();
+          }, RSVP_PAGE_SIZE);
+          rhPage = page;
+          rhSummary.textContent = rows.length > RSVP_PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${rows.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} pax awaiting reply`
+            : `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} pax awaiting reply`;
+          rhTableBody.replaceChildren(...rows.slice(start, end).map(g => {
+            const tr = document.createElement('tr');
+            const tdHost = document.createElement('td'); tdHost.textContent = g.host || '—';
+            const tdMax = document.createElement('td'); tdMax.textContent = String(g.maxGuests || 2);
+            const tdSent = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = `rh-badge ${g.invited ? 'attending' : 'pending'}`;
+            badge.textContent = g.invited ? 'Sent' : 'Not sent';
+            tdSent.append(badge);
+            const tdAct = document.createElement('td');
+            const actWrap = document.createElement('div'); actWrap.className = 'gb-row-actions';
+            const wa = document.createElement('button');
+            wa.type = 'button'; wa.className = 'gb-wa';
+            wa.textContent = 'Remind WA';
+            wa.addEventListener('click', () => window.open(buildReminderWhatsAppUrl(g), '_blank', 'noopener,noreferrer'));
+            const rec = document.createElement('button');
+            rec.type = 'button'; rec.className = 'ghost';
+            rec.textContent = 'Record RSVP';
+            rec.addEventListener('click', () => prefillRsvpRecord(g.code, null));
+            actWrap.append(wa, rec);
+            tdAct.append(actWrap);
+            tr.append(makeNameCell(g.name, g.code), tdHost, tdMax, tdSent, tdAct);
+            return tr;
+          }));
+          rhEmpty.hidden = rows.length > 0;
+          rhTableWrap.hidden = rows.length === 0;
+        } else {
+          setHeaders(['Submitted at', 'Action', 'Name', 'Host', 'Attendance', 'Guests', 'Events']);
+          const rows = stats.visibleHistory.filter(h => {
+            if (rhSubFilter === 'create' && h.action === 'update') return false;
+            if (rhSubFilter === 'update' && h.action !== 'update') return false;
+            const host = stats.guestByCode.get((h.guestCode || '').toUpperCase())?.host || '';
+            if (hostFilter && host !== hostFilter) return false;
+            if (query && !`${h.name} ${h.guestCode} ${host} ${h.events} ${h.submittedAt}`.toLowerCase().includes(query)) return false;
+            return true;
+          });
+          const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
+            rhPage = next;
+            renderRsvpHistory();
+          }, RSVP_PAGE_SIZE);
+          rhPage = page;
+          rhSummary.textContent = rows.length > RSVP_PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${rows.length} RSVP history entries`
+            : `Showing ${rows.length} of ${stats.visibleHistory.length} RSVP history entries`;
+          rhTableBody.replaceChildren(...rows.slice(start, end).map(h => {
+            const tr = document.createElement('tr');
+            const host = stats.guestByCode.get((h.guestCode || '').toUpperCase())?.host || '';
+            const tdTime = document.createElement('td'); tdTime.style.whiteSpace = 'nowrap'; tdTime.textContent = h.submittedAt || '—';
+            const tdAction = document.createElement('td');
+            const actBadge = document.createElement('span');
+            actBadge.className = `rh-badge ${h.action === 'update' ? 'update' : 'create'}`;
+            actBadge.textContent = h.action === 'update' ? 'update' : 'create';
+            tdAction.append(actBadge);
+            const tdHost = document.createElement('td'); tdHost.textContent = host || '—';
+            const tdAtt = document.createElement('td');
+            const attBadge = document.createElement('span');
+            attBadge.className = `rh-badge ${h.attendance === 'attending' ? 'attending' : 'not-attending'}`;
+            attBadge.textContent = h.attendance === 'attending' ? 'Attending' : 'Not attending';
+            tdAtt.append(attBadge);
+            const tdGuests = document.createElement('td'); tdGuests.textContent = String(h.guests ?? 0);
+            const tdEvents = document.createElement('td'); tdEvents.textContent = h.events || '—';
+            tr.append(tdTime, tdAction, makeNameCell(h.name, h.guestCode), tdHost, tdAtt, tdGuests, tdEvents);
+            return tr;
+          }));
+          rhEmpty.hidden = rows.length > 0;
+          rhTableWrap.hidden = rows.length === 0;
+        }
+      }
+
+      async function refreshRsvpHistory() {
+        try {
+          const data = await api('/rsvp/admin');
+          rsvpHistory = data.items || [];
+          renderRsvpHistory();
+        } catch (error) {
+          if (error.status === 401) throw error;
+          rsvpHistory = [];
+          rhSummary.textContent = error.message;
+          rhTableWrap.hidden = true;
+          rhEmpty.hidden = true;
+        }
+      }
+
+      async function recordDashboardRsvp(payload) {
+        try {
+          setStatus('Saving RSVP…');
+          const data = await api('/rsvp/admin/record', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+          });
+          if (data.item) rsvpHistory.unshift(data.item);
+          renderRsvpHistory();
+          setStatus(`Saved RSVP for ${data.item?.name || payload.code}.`, 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function refreshGuestBook() {
+        try {
+          const data = await api('/guestbook/admin');
+          guestBook = data.items || [];
+          syncGuestBookHosts();
+          renderGuestBook();
+        } catch (error) {
+          if (error.status === 401) throw error;
+          guestBook = [];
+          gbSummary.textContent = error.message;
+          gbTableWrap.hidden = true;
+          gbEmpty.hidden = true;
+        }
+      }
+
+      async function saveGuestBookEntry(entry, quiet = false) {
+        try {
+          if (!quiet) setStatus('Saving guest…');
+          const data = await api('/guestbook/admin/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(entry)
+          });
+          const saved = data.item;
+          const idx = guestBook.findIndex(g => g.id === saved.id);
+          if (idx >= 0) guestBook[idx] = saved;
+          else guestBook.unshift(saved);
+          syncGuestBookHosts();
+          renderGuestBook();
+          setStatus(quiet ? `Saved ${saved.name}.` : `Added ${saved.name}.`, 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function toggleGuestInvited(id, invited) {
+        try {
+          const data = await api('/guestbook/admin/toggle', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id, invited})
+          });
+          const idx = guestBook.findIndex(g => g.id === id);
+          if (idx >= 0 && data.item) guestBook[idx] = data.item;
+          renderGuestBook();
+          setStatus(invited ? 'Marked as invited.' : 'Marked as not invited.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function removeGuestBookEntry(item) {
+        if (!confirm(`Remove “${item.name}” from the guest book?`)) return;
+        try {
+          setStatus('Removing guest…');
+          const data = await api('/guestbook/admin/remove', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: item.id})
+          });
+          guestBook = guestBook.filter(g => g.id !== item.id);
+          syncGuestBookHosts();
+          renderGuestBook();
+          setStatus('Guest removed.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function signIn(password) {
+        authorization = basicAuth(password);
+        try {
+          await refresh(true);
+          await refreshWishlist();
+          await refreshWishes();
+          await refreshGuestBook();
+          await refreshRsvpHistory();
+        } catch (error) {
+          authorization = '';
+          if (error.status === 401) {
+            setStatus('Wrong password.', 'error');
+          } else {
+            setStatus(error.message, 'error');
+          }
+          return false;
+        }
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify({ password }));
+        loginCard.hidden = true;
+        dashboard.hidden = false;
+        setStatus('');
+        return true;
+      }
+
+      async function removePhoto(photo) {
+        if (!confirm('Remove this photo from the wedding album? It will be deleted from storage.')) return;
+        try {
+          setStatus('Removing photo…');
+          await api('/camera/moderate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: photo.id, action: 'remove' })
+          });
+          await refresh(true);
+          setStatus('Photo removed.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function uploadFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (!files.length) return;
+        uploadQueue.replaceChildren();
+        dropzone.classList.add('is-busy');
+        let added = 0;
+        for (const file of files) {
+          const row = document.createElement('li');
+          row.textContent = `${file.name} — waiting`;
+          uploadQueue.append(row);
+          if (!TYPES.has(file.type)) {
+            row.textContent = `${file.name} — choose a JPEG, PNG or WebP`;
+            row.dataset.kind = 'error';
+            continue;
+          }
+          if (file.size > MAX_BYTES) {
+            row.textContent = `${file.name} — larger than 12 MB`;
+            row.dataset.kind = 'error';
+            continue;
+          }
+          try {
+            row.textContent = `${file.name} — resizing & uploading…`;
+            const prepared = await resizeAlbumPhoto(file);
+            await api('/camera/admin/upload', {
+              method: 'POST',
+              headers: { 'Content-Type': prepared.type },
+              body: prepared.blob
+            });
+            row.textContent = `${file.name} — added (${Math.max(1, Math.round(prepared.blob.size / 1024))} KB)`;
+            row.dataset.kind = 'done';
+            added++;
+          } catch (error) {
+            if (error.status === 401) {
+              signOut('Your session expired. Sign in again.');
+              return;
+            }
+            row.textContent = `${file.name} — ${error.message}`;
+            row.dataset.kind = 'error';
+          }
+        }
+        dropzone.classList.remove('is-busy');
+        fileInput.value = '';
+        if (added) {
+          try {
+            await refresh(true);
+            setStatus(`${added} photo${added === 1 ? '' : 's'} added to the album.`, 'ok');
+          } catch (error) {
+            if (error.status === 401) signOut('Your session expired. Sign in again.');
+            else setStatus(error.message, 'error');
+          }
+        }
+      }
+
+      loginForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        loginButton.disabled = true;
+        await signIn(passwordInput.value);
+        loginButton.disabled = false;
+      });
+      refreshButton.addEventListener('click', () => {
+        refresh().catch(error => {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        });
+        refreshWishlist().catch(() => {});
+        refreshWishes().catch(() => {});
+        refreshGuestBook().catch(() => {});
+        refreshRsvpHistory().catch(() => {});
+      });
+      rhHostFilter.addEventListener('change', () => { rhPage = 1; renderRsvpHistory(); });
+      rhSearch.addEventListener('input', () => { rhPage = 1; renderRsvpHistory(); });
+      for (const btn of rhViewButtons) {
+        btn.addEventListener('click', () => {
+          rhView = btn.dataset.rhView;
+          rhSubFilter = 'all';
+          rhPage = 1;
+          renderRsvpHistory();
+        });
+      }
+      rhRecGuest.addEventListener('change', () => {
+        const g = guestBook.find(item => item.code === rhRecGuest.value);
+        if (g) {
+          rhRecGuests.max = String(g.maxGuests || 100);
+          if (rhRecAttendance.value === 'attending') rhRecGuests.value = String(Math.min(Number(rhRecGuests.value) || g.maxGuests || 2, g.maxGuests || 100));
+        }
+      });
+      rhRecAttendance.addEventListener('change', syncRsvpRecordFields);
+      rhRecordForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const code = rhRecGuest.value.trim();
+        if (!code) return;
+        const attendance = rhRecAttendance.value;
+        await recordDashboardRsvp({
+          code,
+          attendance,
+          guests: attendance === 'attending' ? Math.max(1, Number.parseInt(rhRecGuests.value, 10) || 1) : 0,
+          events: attendance === 'attending' ? rhRecEvents.value : ''
+        });
+      });
+      guestBookForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const name = gbName.value.trim();
+        if (!name) return;
+        await saveGuestBookEntry({
+          name,
+          phone: gbPhone.value.trim(),
+          maxGuests: Math.max(1, Math.min(100, Number.parseInt(gbGuests.value, 10) || 2)),
+          events: gbEvents.value || 'both',
+          host: gbHost.value.trim(),
+          language: gbLang.value === 'id' ? 'id' : 'en'
+        });
+        guestBookForm.reset();
+        gbGuests.value = '2';
+        gbEvents.value = 'both';
+        gbLang.value = 'en';
+        gbName.focus();
+      });
+      for (const btn of gbFilterButtons) {
+        btn.addEventListener('click', () => {
+          gbFilter = btn.dataset.gbFilter;
+          gbPage = 1;
+          renderGuestBook();
+        });
+      }
+      gbSearch.addEventListener('input', () => { gbPage = 1; renderGuestBook(); });
+      gbHostFilter.addEventListener('change', () => { gbPage = 1; renderGuestBook(); });
+      for (const tab of document.querySelectorAll('.tabs .tab')) {
+        tab.addEventListener('click', () => {
+          for (const other of document.querySelectorAll('.tabs .tab')) {
+            other.setAttribute('aria-selected', String(other === tab));
+            document.getElementById(other.dataset.panel).hidden = other !== tab;
+          }
+        });
+      }
+      wishesPrev.addEventListener('click', () => refreshWishes(wishesPage - 1).catch(() => {}));
+      wishesMore.addEventListener('click', () => refreshWishes(wishesPage + 1).catch(() => {}));
+      copyImagesButton.addEventListener('click', copyAllGiftImages);
+      giftCancelButton.addEventListener('click', resetGiftForm);
+      wishlistForm.addEventListener('submit', event => {
+        event.preventDefault();
+        const name = giftFields.name.value.trim();
+        if (!name) return;
+        const editing = giftFields.id.value.trim();
+        // Editing must not reshuffle the list, so the existing position is kept
+        // instead of being replaced by a fresh timestamp.
+        const existing = gifts.find(item => item.id === editing);
+        saveGift({
+          id: editing,
+          name,
+          price: giftFields.price.value.trim(),
+          link: giftFields.link.value.trim(),
+          image: giftFields.image.value.trim(),
+          description: giftFields.description.value.trim(),
+          sort: existing ? existing.sort : undefined
+        });
+      });
+      signOutButton.addEventListener('click', () => signOut());
+      fileInput.addEventListener('change', () => uploadFiles(fileInput.files));
+      dropzone.addEventListener('dragover', event => {
+        event.preventDefault();
+        dropzone.classList.add('is-drag');
+      });
+      dropzone.addEventListener('dragleave', () => dropzone.classList.remove('is-drag'));
+      dropzone.addEventListener('drop', event => {
+        event.preventDefault();
+        dropzone.classList.remove('is-drag');
+        uploadFiles(event.dataTransfer.files);
+      });
+
+      const saved = (() => {
+        try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || 'null'); }
+        catch { return null; }
+      })();
+      if (saved && saved.password) {
+        signIn(saved.password);
+      }
+    })();
+  </script>
+</body>
+</html>

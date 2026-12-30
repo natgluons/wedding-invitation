@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const page = fs.readFileSync('album-admin/index.html', 'utf8');
+const page = fs.readFileSync('dashboard/index.html', 'utf8');
 const worker = fs.readFileSync('validation-worker/src.mjs', 'utf8');
 
 // The page is now a dashboard, not just the album.
@@ -14,15 +14,18 @@ assert.match(page, /id="wishlistTab"/);
 assert.match(page, /id="photosPanel"/);
 assert.match(page, /id="wishlistPanel"/);
 assert.match(page, /aria-controls="wishlistPanel"/);
+assert.match(page, /id="photosPanel"[\s\S]*id="dropzone"[\s\S]*id="albumState"/, 'album schedule sits under Add photos inside Photos tab');
+assert.ok(page.indexOf('id="rsvpHistoryTab"') < page.indexOf('id="wishlistTab"'), 'Wishlist tab is positioned at the rightmost end');
+assert.doesNotMatch(page, /id="wishlistSource"|id="wishesSource"|Open Google Sheet/, 'Google Sheets UI is hidden from the dashboard');
+assert.ok(!fs.existsSync('album-admin/index.html'), '/album-admin route is removed');
 // The photo tools must not have been lost in the restructure.
 assert.match(page, /id="dropzone"/);
 assert.match(page, /id="photoGrid"/);
 assert.match(page, /data-action="remove"/);
 assert.doesNotMatch(page, /data-action="approve"|Approve|awaiting approval/);
 
-// Wishlist controls: takeover, hand-back, an edit form and per-gift actions.
-assert.match(page, /id="takeOverButton"/);
-assert.match(page, /id="handBackButton"/);assert.match(page, /id="wishlistForm"/);
+// Wishlist controls: edit form and per-gift actions (sheet takeover UI removed).
+assert.match(page, /id="wishlistForm"/);
 assert.match(page, /id="giftName"/);
 assert.match(page, /id="giftPrice"/);
 assert.match(page, /id="giftLink"/);
@@ -33,9 +36,9 @@ const fieldOrder = ['giftName', 'giftImage', 'giftPrice', 'giftLink', 'giftDescr
   .map(id => page.indexOf(`for="${id}"`));
 assert.ok(fieldOrder.every((position, index) => position >= 0 && (index === 0 || position > fieldOrder[index - 1])),
   'the gift form fields follow the requested order');
-assert.match(page, /Price or note \(optional\)/);
-assert.match(page, /Link \(optional\)/);
-assert.match(page, /Description \(optional\)/);
+assert.match(page, /Price or note <span class="gb-optional">\(optional\)<\/span>/);
+assert.match(page, /Link <span class="gb-optional">\(optional\)<\/span>/);
+assert.match(page, /Description <span class="gb-optional">\(optional\)<\/span>/);
 assert.match(page, /id="giftLink"[^>]*placeholder="Optional"/);
 assert.match(page, /id="giftDescription"[^>]*placeholder="Optional"/);
 for (const action of ['edit', 'hide', 'release', 'remove', 'up', 'down']) {
@@ -51,7 +54,6 @@ assert.match(page, /\/wishlist\/admin\/save/);
 assert.match(page, /\/wishlist\/admin\/reorder/, 'the order is saved to the Worker');
 assert.match(page, /\/wishlist\/admin\/remove/);
 assert.match(page, /\/wishlist\/admin\/release/);
-assert.match(page, /\/wishlist\/admin\/source/);
 // Ordering has to work without a mouse, so the arrows and the handle's arrow
 // keys are the real controls and dragging is only the extra.
 assert.match(page, /addEventListener\('keydown',[\s\S]{0,200}ArrowUp/, 'the handle reorders from the keyboard');
@@ -108,9 +110,6 @@ assert.match(worker, /storeWishlistImage/, 'one store path keeps the row and the
 assert.match(page, /id="wishesTab"[^>]*aria-controls="wishesPanel"/);
 assert.match(page, /id="wishesPanel"/);
 assert.match(page, /id="wishFeed"/);
-assert.match(page, /id="wishesSourceNote"/);
-assert.match(page, /id="takeOverWishesButton"/);
-assert.match(page, /id="handBackWishesButton"/);
 assert.match(page, /id="wishesMore"/);
 assert.match(worker, /path==='\/wishes' && request\.method==='GET'/, 'the guest feed has an edge route');
 assert.match(worker, /path==='\/wishes' && request\.method==='POST'/, 'a wish is written at the edge');
