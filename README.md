@@ -12,6 +12,10 @@ Local testing:
 
 (`http://localhost:8080/testing` now rediects to `http://localhost:8080/?code=HDUQCDH404&lang=en&name=testing`)
 
+Staging:
+- Testing: <https://staging-wedding-natasha.richardputra.com/testing>
+- Dashboard: <https://staging-wedding-natasha.richardputra.com/dashboard>
+
 Prod:
 `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`.
 
@@ -39,6 +43,7 @@ Shows only the **Through Your Eyes** camera + Wedding Album section and the **Th
 
 Dashboard (Photos, Wishlist, Wishes, Guest Book & RSVP History):
 - Local: <http://localhost:8080/dashboard>
+- Staging: <https://staging-wedding-natasha.richardputra.com/dashboard>
 - Prod: <https://wedding-natasha.richardputra.com/dashboard>
 
 Credentials: the dashboard uses the built-in `admin` / `password` pair hardcoded in `validation-worker/src.mjs`; no Cloudflare Worker secrets are needed. See the dashboard instructions below to change them. The **Guest Book** tab manages guest names, WhatsApp numbers, party sizes (default `2`), invited events (default both Holy Matrimony & Reception), optional host labels, one-click pre-filled WhatsApp send buttons, invited checkmarks, and All / Invited / Not invited filters. The **RSVP History** tab next to it tracks response percentages, SVG graphs (status donut, breakdown by host, cumulative timeline, event split), lists of who has and hasn't RSVP'd, and the chronological audit log. Every Guest Book and RSVP write goes to **both** D1 (`guest_book` / `rsvp_history`) and the Google Sheet (`Guests`, `RSVP`, and `RSVP History` tabs via `rsvp-backend/Code.gs`). Paste the updated `rsvp-backend/Code.gs` into Apps Script, redeploy the existing web app to a new version, and run `syncInvitationWorker()` once (or run `node tools/import-guests-csv.mjs` and `node tools/import-rsvp-history-csv.mjs` for an immediate CSV import).
@@ -439,3 +444,23 @@ tools/staging-seed.sh
 The script empties the copied tables on staging first (it refuses to run against a database name without `-staging`), resets every guest's photo allowance, points the wishlist at D1, and moves the camera window to "open now, closes in thirty days" so uploads can be tried. Photos uploaded on staging are left alone. A schema change still needs `npx wrangler d1 execute wedding-invitation-validation-staging --remote --file validation-worker/schema.sql`.
 
 The staging Worker has no `SYNC_SECRET`, so Apps Script cannot push to it, and its `MAX_SYNC_AGE_SECONDS` is large so the seeded mirror never looks stale.
+
+## D1 primary store & Google Sheets backup
+
+All `/dashboard` tabs run directly on Cloudflare D1 (`wedding-invitation-validation`) and R2 (`wedding-invitation-photos`); Google Sheets UI controls are hidden from `/dashboard`, while background write-through to the backup Sheet remains active.
+
+- **Worker:** `https://wedding-invitation-validation.richardputra2910.workers.dev`
+- **Backup Sheet (`1VU4vJkH8tRVbrXcJOosjkiE_TcQ7WOTJfOZcwdzlpUM`):** <https://docs.google.com/spreadsheets/d/1VU4vJkH8tRVbrXcJOosjkiE_TcQ7WOTJfOZcwdzlpUM/edit?usp=sharing>
+- **Apps Script Web App (`RSVP_ENDPOINT`):** `https://script.google.com/macros/s/AKfycbyqwO8aTk6kJJXZQpbFDJoFfIY3adJMOUPVsQq0yl-_Uy2cCsk0hhW-sT_vFX8uugL9/exec`
+- **Data flow:** Dashboard Guest Book (`save`/`toggle`/`remove`) and RSVP History (`record`) write to D1 (`guest_book`, `rsvp_history`, `guests`) first and forward to Apps Script (`Guests`, `RSVP`, `RSVP History` tabs) as backup. Wishlist (`wishlist_config.source = 'edge'`) and Wishes (`wishes_config.source = 'edge'`) are owned by D1; album photos are stored in R2 (auto-resized to max 1280px WebP/JPEG).
+- **Apps Script setup (for background Sheet backup):** Paste `rsvp-backend/Code.gs` into **Extensions → Apps Script** on the backup Sheet and deploy a **New version** of the Web App.
+- **Backup & CSV recovery:**
+  ```sh
+  # Export full D1 snapshot
+  wrangler d1 export wedding-invitation-validation --remote --config validation-worker/wrangler.jsonc --output backup-d1.sql
+
+  # Re-import CSVs (idempotent)
+  node tools/import-guests-csv.mjs
+  node tools/import-rsvp-history-csv.mjs
+  ```
+- **Switch Wishlist/Wishes back to `sheet` via API (if ever needed):** `POST /wishlist/admin/source` or `POST /wishes/admin/source` with `{"source":"sheet"}` and Basic auth (`admin:password`).
