@@ -31,8 +31,8 @@ for (const token of ['{name}', '{date}', '{time}', '{location}', '{link}', '{rsv
 }
 assert.match(page, /id="gbTplDate"[^>]*type="date"/, 'Wedding date input uses calendar date picker');
 assert.match(page, /id="gbTplDeadline"[^>]*type="date"/, 'RSVP deadline input uses calendar date picker');
-assert.match(page, /<select id="gbTplHolyTime"/, 'Holy Matrimony time uses scrollable dropdown');
-assert.match(page, /<select id="gbTplReceptionTime"/, 'Reception time uses scrollable dropdown');
+assert.match(page, /class="gb-time-wheel"[^>]*id="gbTplHolyWheel"/, 'Holy Matrimony time uses scrollable wheel');
+assert.match(page, /class="gb-time-wheel"[^>]*id="gbTplReceptionWheel"/, 'Reception time uses scrollable wheel');
 assert.match(page, /id="wishlistTab"[\s\S]{0,220}id="settingsTab"/, 'Settings tab sits on the far right of tabs');
 assert.match(page, /id="settingsPanel"/, 'Settings panel exists');
 
