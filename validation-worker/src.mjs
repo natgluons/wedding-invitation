@@ -386,6 +386,103 @@ function guestBookRow(row) {
     createdAt:row.created_at||0
   };
 }
+const RSVP_EVENT_LABELS={
+  'both':'Holy Matrimony + Reception',
+  'holy-matrimony':'Holy Matrimony only',
+  'reception':'Reception only'
+};
+function rsvpEventKey(value) {
+  const raw=String(value??'').trim();
+  if(!raw) return '';
+  const low=raw.toLowerCase();
+  if(low==='both'||(low.includes('holy')&&low.includes('reception'))) return 'both';
+  if(low==='holy-matrimony'||low.includes('holy')) return 'holy-matrimony';
+  if(low==='reception'||low.includes('reception')) return 'reception';
+  return '';
+}
+function rsvpEventLabel(value) {
+  const key=rsvpEventKey(value);
+  return key?RSVP_EVENT_LABELS[key]:String(value??'').trim().slice(0,80);
+}
+function parseRsvpTimestamp(value) {
+  if(typeof value==='number'&&Number.isFinite(value)) return value;
+  const text=String(value??'').trim();
+  if(!text) return Date.now();
+  const m=text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})(?::(\d{2}))?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
+  if(m) {
+    const [,y,mo,d,h,mi,s,z]=m;
+    const wall=Date.UTC(Number(y),Number(mo)-1,Number(d),Number(h),Number(mi),Number(s||0));
+    if(!z) return wall-7*3600000;
+    if(z.toUpperCase()==='Z') return wall;
+    const sign=z[0]==='-'?-1:1;
+    const digits=z.slice(1).replace(':','');
+    return wall-sign*(Number(digits.slice(0,2))*60+Number(digits.slice(2)))*60000;
+  }
+  const parsed=Date.parse(text);
+  return Number.isFinite(parsed)?parsed:Date.now();
+}
+function formatJakartaTimestamp(ms) {
+  const d=new Date(ms+7*3600000);
+  const pad=n=>String(n).padStart(2,'0');
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
+}
+function sanitizeRsvpHistoryItem(item, fallbackIndex=0) {
+  if(!item||typeof item!=='object') return null;
+  const guestCode=safeGuestBookCode(item.guestCode??item.code);
+  const name=String(item.name??item.invitedAs??'').trim().slice(0,120);
+  const attendance=item.attendance==='not-attending'?'not-attending':(item.attendance==='attending'?'attending':'');
+  if(!guestCode||!name||!attendance) return null;
+  const submittedAtRaw=String(item.submittedAt??'').trim();
+  const submittedTs=parseRsvpTimestamp(item.submittedTs??submittedAtRaw);
+  const submittedAt=submittedAtRaw||formatJakartaTimestamp(submittedTs);
+  const rawReq=String(item.requestId??'').trim().slice(0,80);
+  const requestId=/^[a-zA-Z0-9_-]{8,80}$/.test(rawReq)?rawReq:`hist-${guestCode.toLowerCase()}-${submittedTs}-${fallbackIndex}`;
+  const action=item.action==='update'?'update':'create';
+  const guestsRaw=Number.parseInt(String(item.guests??0),10);
+  const guests=attendance==='attending'?(Number.isInteger(guestsRaw)&&guestsRaw>=0&&guestsRaw<=100?guestsRaw:1):0;
+  const events=attendance==='attending'?rsvpEventLabel(item.events):'';
+  const privateNote=String(item.privateNote??item.message??'').trim().slice(0,500);
+  const invitedAs=String(item.invitedAs??name).trim().slice(0,120);
+  const page=String(item.page??'').trim().slice(0,300);
+  return {requestId,submittedAt,submittedTs,guestCode,action,name,attendance,guests,events,privateNote,invitedAs,page};
+}
+function rsvpHistoryRow(row) {
+  return {
+    requestId:row.request_id,
+    submittedAt:row.submitted_at,
+    submittedTs:Number(row.submitted_ts)||0,
+    guestCode:row.guest_code,
+    action:row.action==='update'?'update':'create',
+    name:row.name,
+    attendance:row.attendance,
+    guests:Number(row.guests)||0,
+    events:row.events||'',
+    privateNote:row.private_note||'',
+    invitedAs:row.invited_as||row.name,
+    page:row.page||''
+  };
+}
+async function pushRsvpToSheet(env,payload) {
+  const endpoint=String(env.RSVP_ENDPOINT||'').trim();
+  const secret=String(env.SYNC_SECRET||'').trim();
+  if(!endpoint||!secret) return {synced:false,reason:'unconfigured'};
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),12000);
+  try {
+    const response=await fetch(endpoint,{
+      method:'POST',redirect:'follow',signal:controller.signal,
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({type:'rsvp-admin',secret,...payload})
+    });
+    const text=await response.text();
+    let parsed=null;
+    try{parsed=JSON.parse(text);}catch{}
+    if(response.ok&&parsed&&parsed.ok===true) return {synced:true};
+    return {synced:false,reason:(parsed&&parsed.error)||`HTTP ${response.status}`};
+  } catch(error) {
+    return {synced:false,reason:error?.name==='AbortError'?'timeout':'network'};
+  } finally { clearTimeout(timer); }
+}
 export async function sha256(value) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))), b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -415,6 +512,7 @@ export function validateSnapshot(body) {
     wishesSent: Array.isArray(body.wishes),
     wishes: Array.isArray(body.wishes) ? sanitizeWishes(body.wishes) : null,
     guestBook: Array.isArray(body.guestBook) ? body.guestBook.slice(0,2000) : null,
+    rsvpHistory: Array.isArray(body.rsvpHistory) ? body.rsvpHistory.slice(0,5000) : null,
     camera: parseSchedule(body.camera)
   };
 }
@@ -848,6 +946,27 @@ export default {
             }
           } catch { /* Missing guest_book table on an un-migrated DB must not break /sync. */ }
         }
+        // Mirror RSVP History from Google Sheets into rsvp_history so the
+        // dashboard always reflects live guest RSVPs and manual Sheet edits.
+        if(Array.isArray(data.rsvpHistory)&&data.rsvpHistory.length) {
+          try {
+            const rhStmts=[];
+            for(let i=0;i<data.rsvpHistory.length;i++) {
+              const entry=sanitizeRsvpHistoryItem(data.rsvpHistory[i],i);
+              if(!entry) continue;
+              rhStmts.push(env.DB.prepare(`INSERT INTO rsvp_history(request_id,submitted_at,submitted_ts,guest_code,action,name,attendance,guests,events,private_note,invited_as,page)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(request_id) DO UPDATE SET submitted_at=excluded.submitted_at,submitted_ts=excluded.submitted_ts,
+                  guest_code=excluded.guest_code,action=excluded.action,name=excluded.name,attendance=excluded.attendance,
+                  guests=excluded.guests,events=excluded.events,private_note=excluded.private_note,
+                  invited_as=excluded.invited_as,page=excluded.page`)
+                .bind(entry.requestId,entry.submittedAt,entry.submittedTs,entry.guestCode,entry.action,entry.name,entry.attendance,entry.guests,entry.events,entry.privateNote,entry.invitedAs,entry.page));
+            }
+            for(let offset=0;offset<rhStmts.length;offset+=80) {
+              await env.DB.batch(rhStmts.slice(offset,offset+80));
+            }
+          } catch { /* Missing rsvp_history table on an un-migrated DB must not break /sync. */ }
+        }
         return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet',wishes:wishesOwner,applied:{guests:applyGuests,content:applyContent,camera:applyCamera,statements:statements.length}});
       }
       if(path==='/validate' && request.method==='POST') {
@@ -1215,6 +1334,72 @@ export default {
               invited_at=COALESCE(guest_book.invited_at,excluded.invited_at),
               updated_at=excluded.updated_at`)
             .bind(id,name,phone,maxGuests,events,host,language,code,invited,invited?now:null,createdAt,now));
+          count++;
+        }
+        try {
+          for(let offset=0;offset<stmts.length;offset+=80) {
+            await env.DB.batch(stmts.slice(offset,offset+80));
+          }
+          return reply({ok:true,imported:count});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      // Private RSVP History (dashboard): read full history mirrored from the
+      // Sheet, bulk-import CSV snapshots, and record/update RSVPs to both D1
+      // and Google Sheets (`RSVP History` + `RSVP` tabs).
+      if(path==='/rsvp/admin' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        try {
+          const rows=await env.DB.prepare(`SELECT request_id,submitted_at,submitted_ts,guest_code,action,name,attendance,guests,events,private_note,invited_as,page
+            FROM rsvp_history ORDER BY submitted_ts DESC, rowid DESC`).all();
+          return reply({ok:true,items:(rows.results||[]).map(rsvpHistoryRow)});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      if(path==='/rsvp/admin/record' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        const code=safeGuestBookCode(body?.code);
+        const attendance=body?.attendance==='not-attending'?'not-attending':(body?.attendance==='attending'?'attending':'');
+        if(!code||!attendance) return reply({ok:false,error:'Select a guest and attendance status'},400);
+        try {
+          const guest=await env.DB.prepare('SELECT id,name,max_guests,code FROM guest_book WHERE UPPER(code)=UPPER(?)').bind(code).first();
+          if(!guest) return reply({ok:false,error:'Guest code not found in Guest Book'},404);
+          const maxGuests=Number(guest.max_guests)||2;
+          const reqGuests=Number.parseInt(String(body.guests??1),10);
+          const guests=attendance==='attending'?Math.max(1,Math.min(maxGuests,Number.isInteger(reqGuests)?reqGuests:1)):0;
+          const eventKey=attendance==='attending'?(rsvpEventKey(body.events)||'reception'):'';
+          const eventsLabel=eventKey?RSVP_EVENT_LABELS[eventKey]:'';
+          const privateNote=String(body.privateNote??'').trim().slice(0,500);
+          const prev=await env.DB.prepare('SELECT request_id FROM rsvp_history WHERE UPPER(guest_code)=UPPER(?) LIMIT 1').bind(guest.code).first();
+          const action=prev?'update':'create';
+          const now=Date.now();
+          const submittedAt=formatJakartaTimestamp(now);
+          const requestId=crypto.randomUUID();
+          await env.DB.prepare(`INSERT INTO rsvp_history(request_id,submitted_at,submitted_ts,guest_code,action,name,attendance,guests,events,private_note,invited_as,page)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`)
+            .bind(requestId,submittedAt,now,guest.code,action,guest.name,attendance,guests,eventsLabel,privateNote,guest.name,'dashboard').run();
+          const saved=rsvpHistoryRow(await env.DB.prepare('SELECT request_id,submitted_at,submitted_ts,guest_code,action,name,attendance,guests,events,private_note,invited_as,page FROM rsvp_history WHERE request_id=?').bind(requestId).first());
+          const sheet=await pushRsvpToSheet(env,{
+            code:guest.code,requestId,attendance,guests,events:eventKey,message:privateNote,page:'dashboard'
+          });
+          return reply({ok:true,item:saved,sheetSynced:sheet.synced,sheetError:sheet.synced?'':sheet.reason});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      if(path==='/rsvp/admin/import' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        if(!body||!Array.isArray(body.items)||body.items.length>5000) return reply({ok:false,error:'Invalid import list'},400);
+        const stmts=[];
+        let count=0;
+        for(let i=0;i<body.items.length;i++) {
+          const entry=sanitizeRsvpHistoryItem(body.items[i],i);
+          if(!entry) continue;
+          stmts.push(env.DB.prepare(`INSERT INTO rsvp_history(request_id,submitted_at,submitted_ts,guest_code,action,name,attendance,guests,events,private_note,invited_as,page)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(request_id) DO UPDATE SET submitted_at=excluded.submitted_at,submitted_ts=excluded.submitted_ts,
+              guest_code=excluded.guest_code,action=excluded.action,name=excluded.name,attendance=excluded.attendance,
+              guests=excluded.guests,events=excluded.events,private_note=excluded.private_note,
+              invited_as=excluded.invited_as,page=excluded.page`)
+            .bind(entry.requestId,entry.submittedAt,entry.submittedTs,entry.guestCode,entry.action,entry.name,entry.attendance,entry.guests,entry.events,entry.privateNote,entry.invitedAs,entry.page));
           count++;
         }
         try {
