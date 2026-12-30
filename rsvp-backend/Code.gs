@@ -388,6 +388,21 @@ function doPost(e) {
       return json_(result);
     }
 
+    // Dashboard RSVP two-way write: authenticated with the shared Worker sync
+    // secret so recording/updating an RSVP in /dashboard writes to both the
+    // `RSVP History` and `RSVP` tabs and triggers a mirror sync.
+    if (String(data.type || '') === 'rsvp-admin') {
+      const secret = String(PropertiesService.getScriptProperties().getProperty('INVITE_WORKER_SYNC_SECRET') || '');
+      if (!secret || String(data.secret || '') !== secret) {
+        return json_({ok: false, error: 'Unauthorized'});
+      }
+      const result = saveRsvp_(data);
+      if (result.ok) {
+        try { syncInvitationWorker({force: true}); } catch (error) { /* The timer will retry. */ }
+      }
+      return json_(result);
+    }
+
     const key = receiptKey_(data.code, data.requestId);
     findGuest_(data.code);
     const cache = CacheService.getScriptCache();
@@ -402,10 +417,11 @@ function doPost(e) {
     }
     catch (error) { result = {ok: false, error: String(error.message || error)}; }
     if (result.ok) cache.put(key, JSON.stringify(result), 600);
-    // A claim changes what the edge mirror shows, and Google's onEdit trigger
-    // does not fire for cells written by a script. Re-sync now so the guest
-    // sees their own claim instead of waiting for the next timer run.
-    if (result.ok && String(data.type || 'rsvp') === 'claim') {
+    // Claims and RSVPs change what the edge mirror and dashboard show, and
+    // Google's onEdit trigger does not fire for cells written by a script.
+    // Re-sync now so both the guest and the dashboard see the update at once.
+    const postType = String(data.type || 'rsvp');
+    if (result.ok && (postType === 'claim' || postType === 'rsvp')) {
       try { syncInvitationWorker({force:true}); } catch (error) { /* The timer will retry. */ }
     }
     return json_(result);
@@ -982,6 +998,46 @@ function guestBookSnapshot_() {
   return items;
 }
 
+function rsvpHistorySnapshot_() {
+  const sheet = getSheet_(RSVP_HISTORY, HISTORY_HEADERS);
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(value => String(value || '').trim());
+  const col = name => headers.indexOf(name);
+  const cTime = col('Submitted at');
+  const cCode = col('Guest code');
+  const cReq = col('Request ID');
+  const cAct = col('Action');
+  const cName = col('Name');
+  const cAtt = col('Attendance');
+  const cGuests = col('Guests');
+  const cEvents = col('Events');
+  const cNote = col('Private note');
+  const cInvitedAs = col('Invited as');
+  const cPage = col('Page');
+  const items = [];
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    const guestCode = cCode >= 0 ? String(row[cCode] || '').trim() : '';
+    const attendance = cAtt >= 0 ? String(row[cAtt] || '').trim() : '';
+    if (!guestCode || !['attending', 'not-attending'].includes(attendance)) continue;
+    const rawTime = cTime >= 0 ? row[cTime] : '';
+    const submittedAt = rawTime instanceof Date
+      ? Utilities.formatDate(rawTime, 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss')
+      : String(rawTime || '').trim();
+    const requestId = cReq >= 0 ? String(row[cReq] || '').trim() : '';
+    const action = cAct >= 0 && String(row[cAct] || '').trim() === 'update' ? 'update' : 'create';
+    const name = cName >= 0 ? String(row[cName] || '').trim() : '';
+    const guests = cGuests >= 0 ? (Number.parseInt(String(row[cGuests] || '0'), 10) || 0) : 0;
+    const events = cEvents >= 0 ? String(row[cEvents] || '').trim() : '';
+    const privateNote = cNote >= 0 ? String(row[cNote] || '').trim() : '';
+    const invitedAs = cInvitedAs >= 0 ? String(row[cInvitedAs] || '').trim() : name;
+    const page = cPage >= 0 ? String(row[cPage] || '').trim() : '';
+    items.push({submittedAt, guestCode, requestId, action, name: name || invitedAs, attendance, guests, events, privateNote, invitedAs, page});
+  }
+  return items;
+}
+
 function validationSnapshot_() {
   const sheet = getSheet_(GUESTS_SHEET, GUEST_HEADERS);
   const values = sheet.getDataRange().getValues();
@@ -1096,9 +1152,11 @@ function syncSnapshot_(syncOptions) {
   const camera = cameraScheduleSnapshot_();
   let guestBook = null;
   try { guestBook = guestBookSnapshot_(); } catch (error) { guestBook = null; }
+  let rsvpHistory = null;
+  try { rsvpHistory = rsvpHistorySnapshot_(); } catch (error) { rsvpHistory = null; }
   const response = UrlFetchApp.fetch(url + '/sync', {
     method:'post', contentType:'application/json', headers:{Authorization:'Bearer ' + secret},
-    payload:JSON.stringify({version,guests,gifts,wishlist,wishes,...(guestBook ? {guestBook} : {}),...(camera ? {camera} : {})}), muteHttpExceptions:true
+    payload:JSON.stringify({version,guests,gifts,wishlist,wishes,...(guestBook ? {guestBook} : {}),...(rsvpHistory ? {rsvpHistory} : {}),...(camera ? {camera} : {})}), muteHttpExceptions:true
   });
   const status = response.getResponseCode();
   if (status === 409) return 'A newer guest-list sync is already active.';
@@ -1135,7 +1193,7 @@ function syncFromEdit_(e, simple) {
     const manual = !e;
     return syncQuietly_(manual);
   }
-  if (![GUESTS_SHEET, GIFTS_SHEET, WISHLIST_SHEET, SETTINGS_SHEET].includes(sheet)) return;
+  if (![GUESTS_SHEET, GIFTS_SHEET, WISHLIST_SHEET, SETTINGS_SHEET, RSVP_HISTORY].includes(sheet)) return;
   if (simple) {
     // The simple trigger cannot call UrlFetchApp; record the edit for the timer.
     PropertiesService.getScriptProperties().setProperty(INVITE_WORKER_EDIT_AT, String(Date.now()));
