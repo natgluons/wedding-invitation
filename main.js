@@ -1007,8 +1007,9 @@
   const cancelWish = document.getElementById('cancelWish');
   let ownWish = null;
   let editingWish = false;
-  // The feed is one page at a time: ten wishes, then the button asks for more.
-  const WISHES_PAGE = 10;
+  // Fetch up to 50 wishes per server page (Worker cap) while looping until all
+  // pages are retrieved, then paginate at max 5 wishes per page in the browser.
+  const WISHES_PAGE = 50;
   let wishesAll = [];
   let wishesTotal = 0;
   let wishesHasMore = false;
@@ -1474,38 +1475,58 @@
 
   document.getElementById('retryInvitation').addEventListener('click', loadInvitation);
 
-  async function loadPublicGuestContent() {
+  // Fetches every public wish page from the Worker's /public-content endpoint.
+  // Works even without an invite code or when /invite is temporarily stale, so
+  // the feed never gets stuck on the pre-takeover Google Sheet snapshot.
+  async function fetchPublicEdgeWishes(offset = 0) {
     const base = String(config.cameraEndpoint || '').trim();
-    if (!base) return;
+    if (!base) return null;
     const wishes = [];
-    let offset = 0;
+    let nextOffset = offset;
+    let source = null;
+    let gifts = null;
     let first = true;
+
     while (true) {
       const url = new URL('/public-content', base);
       url.searchParams.set('limit', String(WISHES_PAGE));
-      url.searchParams.set('offset', String(offset));
+      url.searchParams.set('offset', String(nextOffset));
       const controller = new AbortController();
       const timer = window.setTimeout(() => controller.abort(), 8000);
       try {
         const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
-        if (!response.ok) break;
+        if (!response.ok) return first ? null : {wishes, source, gifts};
         const data = await response.json();
-        if (!data || !data.ok) break;
+        if (!data || !data.ok) return first ? null : {wishes, source, gifts};
         if (first) {
           first = false;
-          if (Array.isArray(data.gifts)) { giftData = data.gifts; renderGifts(); }
-          wishesSource = data.wishesSource === 'edge' ? 'edge' : 'sheet';
+          source = data.wishesSource === 'edge' ? 'edge' : 'sheet';
+          if (Array.isArray(data.gifts)) gifts = data.gifts;
         }
-        if (wishesSource !== 'edge') break;
+        if (source !== 'edge') return {wishes: [], source, gifts};
         if (Array.isArray(data.wishes)) wishes.push(...data.wishes);
         if (!data.hasMore || !Array.isArray(data.wishes) || data.wishes.length === 0) break;
-        offset += data.wishes.length;
-      } catch { break; }
-      finally { window.clearTimeout(timer); }
+        nextOffset += data.wishes.length;
+      } catch {
+        return first ? null : {wishes, source, gifts};
+      } finally {
+        window.clearTimeout(timer);
+      }
     }
+
+    return {wishes, source, gifts};
+  }
+
+  async function loadPublicGuestContent() {
+    const data = await fetchPublicEdgeWishes(0);
+    if (!data) return;
+    if (Array.isArray(data.gifts)) { giftData = data.gifts; renderGifts(); }
+    wishesSource = data.source === 'edge' ? 'edge' : 'sheet';
     if (wishesSource === 'edge') {
       wishesRequest += 1;
-      renderWishes(wishes);
+      renderWishes(data.wishes);
+    } else {
+      loadWishes();
     }
   }
 
@@ -1883,15 +1904,25 @@
     return order;
   }
 
-  // Passing a feed stores a fresh randomized order and returns to page one.
-  // Calling without one repaints the current page, which is what a language
-  // switch or a page navigation does. The order never changes mid-visit.
-  function renderWishes(wishes) {
+  // Passing a feed stores all valid wishes and resets to page one (or preserves
+  // the current page and existing order when `preservePage` is true, appending
+  // any newly arrived wishes so new pages extend cleanly without reshuffling).
+  function renderWishes(wishes, options = {}) {
     if (wishes !== undefined) {
-      latestWishes = shuffleWishes(wishes.filter(wish =>
+      const valid = wishes.filter(wish =>
         wish && String(wish.message || '').trim() && String(wish.name || '').trim()
-      ));
-      wishPage = 0;
+      );
+      if (options.preservePage && latestWishes.length > 0) {
+        const keyOf = wish => `${String(wish.name).trim()}|${String(wish.message).trim()}`.toLowerCase();
+        const incomingByKey = new Map(valid.map(wish => [keyOf(wish), wish]));
+        const kept = latestWishes.map(wish => incomingByKey.get(keyOf(wish))).filter(Boolean);
+        const keptKeys = new Set(kept.map(keyOf));
+        const added = valid.filter(wish => !keptKeys.has(keyOf(wish)));
+        latestWishes = kept.concat(added);
+      } else {
+        latestWishes = shuffleWishes(valid);
+        wishPage = 0;
+      }
     }
 
     const pages = Math.max(1, Math.ceil(latestWishes.length / WISHES_PER_PAGE));
@@ -1952,14 +1983,14 @@
       const timer = window.setTimeout(() => controller.abort(), 8000);
       try {
         const response = await fetch(url.href, {signal: controller.signal, cache: 'no-store'});
-        if (!response.ok) return {wishes: [], total: 0, hasMore: false};
+        if (!response.ok) return wishes.length ? {wishes, total: total || wishes.length, hasMore: false} : {wishes: [], total: 0, hasMore: false};
         const data = await response.json();
-        if (!data || !Array.isArray(data.wishes)) return {wishes: [], total: 0, hasMore: false};
+        if (!data || !Array.isArray(data.wishes)) return wishes.length ? {wishes, total: total || wishes.length, hasMore: false} : {wishes: [], total: 0, hasMore: false};
         wishes.push(...data.wishes);
         total = Number(data.total) || wishes.length;
         if (!data.hasMore || data.wishes.length === 0) break;
         nextOffset += data.wishes.length;
-      } catch { return {wishes: [], total: 0, hasMore: false}; }
+      } catch { return wishes.length ? {wishes, total: total || wishes.length, hasMore: false} : {wishes: [], total: 0, hasMore: false}; }
       finally { window.clearTimeout(timer); }
     }
 
@@ -2001,19 +2032,49 @@
   wishPrev?.addEventListener('click', () => changeWishPage(-1));
   wishNext?.addEventListener('click', () => changeWishPage(1));
 
-  async function loadWishes() {
+  async function loadWishes(options = {}) {
     const request = ++wishesRequest;
-    if (wishesSource === 'edge') {
+    if (wishesSource === 'edge' && inviteCode) {
       const page = await fetchEdgeWishes(0);
       if (request !== wishesRequest) return;
-      renderWishes(page.wishes);
+      if (page.wishes.length > 0 || page.total === 0) {
+        if (page.wishes.length > 0) {
+          renderWishes(page.wishes, options);
+          return;
+        }
+      }
+      // Fallback to /public-content if /wishes failed (e.g., stale sync_state).
+      const pub = await fetchPublicEdgeWishes(0);
+      if (request !== wishesRequest) return;
+      if (pub && pub.source === 'edge') {
+        renderWishes(pub.wishes, options);
+        return;
+      }
+      renderWishes(page.wishes, options);
+      return;
+    }
+    // Check the Worker first so we never flash or get stuck on the old sheet
+    // snapshot once D1 owns the guestbook.
+    const pub = await fetchPublicEdgeWishes(0);
+    if (request !== wishesRequest) return;
+    if (pub && pub.source === 'edge') {
+      wishesSource = 'edge';
+      renderWishes(pub.wishes, options);
       return;
     }
     // Apps Script answers with the whole feed, so shuffle and page it here.
     const all = backendEndpoint() ? await fetchWishes() : [];
     if (request !== wishesRequest) return;
-    renderWishes(all);
+    renderWishes(all, options);
   }
+
+  // Refresh the feed quietly when returning to the tab so newly posted wishes
+  // extend onto new pages automatically without disturbing the current page.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && latestWishes.length > 0) {
+      loadWishes({preservePage: true});
+    }
+  });
 
   function renderOwnWish() {
     savedWishBox.hidden = !ownWish || editingWish;
@@ -2350,5 +2411,5 @@
     clearTimeout(window.assetLoadTimeout);
     document.documentElement.classList.remove('assets-loading');
   });
-  loadWishes();
+  if (!openGuestMode) loadWishes();
 })();
