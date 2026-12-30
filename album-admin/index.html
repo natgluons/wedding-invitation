@@ -216,13 +216,23 @@
     .wish-admin-actions { display: flex; gap: 6px; justify-content: flex-end; }
     .wish-admin-actions button { padding: 6px 12px; font-size: .78rem; }
     #wishesMore { display: block; margin: 18px auto 0; }
-    .gb-form { display: grid; grid-template-columns: minmax(170px, 1.5fr) minmax(135px, 1.1fr) 74px minmax(165px, 1.1fr) minmax(105px, .85fr) 72px auto; gap: 10px; align-items: end; margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .gb-form { display: grid; grid-template-columns: minmax(170px, 1.5fr) minmax(135px, 1.1fr) 74px minmax(175px, 1.15fr) minmax(105px, .85fr) 78px auto; gap: 10px; align-items: end; margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
     .gb-form label { display: grid; gap: 5px; font-size: .72rem; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .06em; text-transform: uppercase; }
     .gb-label-text { display: inline-flex; align-items: baseline; gap: 3px; }
     .gb-required { color: var(--red); font-weight: 700; }
     .gb-optional { color: #aba39a; font-weight: 400; text-transform: none; letter-spacing: normal; }
     input::placeholder, textarea::placeholder { color: #b5aea4; opacity: 1; }
-    .gb-form input, .gb-form select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: .88rem; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
+    select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5L6 6.5L11 1.5' stroke='%237b6a58' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      background-size: 11px 7px;
+      cursor: pointer;
+    }
+    .gb-form input, .gb-form select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background-color: #fff; color: var(--ink); font: inherit; font-size: .88rem; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
+    .gb-form select { padding-right: 34px; }
     .gb-form input[type="number"] { text-align: center; }
     .gb-form button[type="submit"] { min-height: 40px; padding: 8px 18px; white-space: nowrap; }
     .gb-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 14px; }
@@ -231,17 +241,18 @@
     .gb-filter:hover { background: var(--paper-deep); color: var(--ink); }
     .gb-filter[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff9f0; }
     .gb-search-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; justify-content: flex-end; min-width: 220px; }
-    .gb-search-group input, .gb-search-group select { min-height: 36px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: #fffdf8; color: var(--ink); font: inherit; font-size: .82rem; text-align: left; }
+    .gb-search-group input, .gb-search-group select { min-height: 36px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background-color: #fffdf8; color: var(--ink); font: inherit; font-size: .82rem; text-align: left; }
     .gb-search-group input { width: min(240px, 100%); }
-    .gb-search-group select { width: auto; }
+    .gb-search-group select { width: auto; padding-right: 34px; }
     .gb-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
     .gb-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
     .gb-table th { padding: 10px 10px; border-bottom: 1px solid var(--line); background: rgba(243, 232, 214, .55); color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: left; white-space: nowrap; }
     .gb-table td { padding: 8px 8px; border-bottom: 1px solid rgba(216, 197, 166, .55); vertical-align: middle; }
     .gb-table tr:last-child td { border-bottom: 0; }
     .gb-table tr.is-invited { background: rgba(95, 115, 69, .06); }
-    .gb-table input, .gb-table select { width: 100%; min-height: 34px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ink); font: inherit; font-size: .84rem; text-align: left; }
-    .gb-table input:hover, .gb-table select:hover, .gb-table input:focus, .gb-table select:focus { border-color: var(--line); background: #fff; }
+    .gb-table input, .gb-table select { width: 100%; min-height: 34px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background-color: transparent; color: var(--ink); font: inherit; font-size: .84rem; text-align: left; }
+    .gb-table select { padding-right: 32px; }
+    .gb-table input:hover, .gb-table select:hover, .gb-table input:focus, .gb-table select:focus { border-color: var(--line); background-color: #fff; }
     .gb-table input[type="number"] { width: 58px; text-align: center; }
     .gb-cell-name { min-width: 175px; }
     .gb-cell-phone { min-width: 132px; }
