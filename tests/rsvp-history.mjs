@@ -15,12 +15,11 @@ assert.match(page, /id="rhEventChart"/);
 assert.match(page, /data-rh-view="responded"/);
 assert.match(page, /data-rh-view="pending"/);
 assert.match(page, /data-rh-view="log"/);
-assert.match(page, /1VU4vJkH8tRVbrXcJOosjkiE_TcQ7WOTJfOZcwdzlpUM/, 'links directly to the live wedding Google Sheet');
+assert.doesNotMatch(page, /Open Google Sheet/, 'Google Sheets link is hidden from the dashboard');
 assert.doesNotMatch(page, /id="rhIncludeTest"/, 'Include test account toggle is removed');
 const hostChartFn = page.slice(page.indexOf('function renderRsvpHostChart'), page.indexOf('function renderRsvpTimelineAndEvents'));
 assert.doesNotMatch(hostChartFn, /'Unassigned'/, 'Unassigned host bucket is excluded from RSVP history');
 assert.match(page, /class="rh-topbar"[\s\S]{0,260}id="rhHostFilter"/, 'Host filter sits in the RSVP History top bar');
-assert.ok(page.indexOf('id="rhTableWrap"') < page.indexOf('class="rh-footer-actions"'), 'Open Google Sheet link sits at the bottom');
 assert.doesNotMatch(page, /label:\s*'Reception only'[^}]*#9d4146/, 'Reception only uses a color distinct from red');
 for (const pagerId of ['photosPager', 'wishlistPager', 'wishesPager', 'gbPager', 'rhPager']) {
   assert.match(page, new RegExp(`id="${pagerId}"`), `${pagerId} pagination control exists`);

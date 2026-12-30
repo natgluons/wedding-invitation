@@ -165,9 +165,6 @@
     .tab:hover { background: rgba(255, 253, 248, .8); color: var(--ink); }
     .tab[aria-selected="true"] { background: var(--red); color: #fff9f0; }
     .tab[aria-selected="true"]:hover { background: var(--red-dark); }
-    .wishlist-source { margin: 26px 0 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(243, 232, 214, .35); text-align: center; }
-    .wishlist-source h2 { margin: 0 0 6px; }
-    .wishlist-source .hint { margin: 0 0 14px; }
     .wishlist-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
     .wishlist-form h2 { grid-column: 1 / -1; margin: 0; }
     .wishlist-form label { display: grid; gap: 6px; font-size: .82rem; font-weight: 600; color: var(--muted); text-align: left; }
@@ -271,9 +268,6 @@
     .rh-topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start; margin: 0 0 16px; }
     .rh-host-control { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
     .rh-host-control select { min-height: 36px; padding: 6px 34px 6px 12px; border: 1px solid var(--line); border-radius: 999px; background-color: #fffdf8; color: var(--ink); font: inherit; font-size: .84rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
-    .rh-footer-actions { display: flex; justify-content: center; margin-top: 16px; }
-    .rh-sheet-link { display: inline-flex; align-items: center; gap: 5px; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; background: #fffdf8; color: var(--ink); font-size: .8rem; font-weight: 600; text-decoration: none; }
-    .rh-sheet-link:hover { background: var(--paper-deep); }
     .rh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
     .rh-kpi { padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; text-align: left; }
     .rh-kpi-label { margin: 0 0 4px; color: var(--muted); font-size: .7rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; }
@@ -439,15 +433,6 @@
         <ul id="giftGrid" class="gift-grid"></ul>
         <nav id="wishlistPager" class="pager" aria-label="Wishlist pagination" hidden></nav>
         <p class="hint">Gifts can only be claimed using an invitation link with an invite code.</p>
-
-        <div class="wishlist-source" id="wishlistSource">
-          <h2>Wishlist</h2>
-          <p id="wishlistSourceNote" class="hint"></p>
-          <div class="toolbar-actions">
-            <button id="takeOverButton" type="button">Take over the wishlist</button>
-            <button id="handBackButton" type="button" class="ghost" hidden>Hand it back to the sheet</button>
-          </div>
-        </div>
       </div>
 
       <div id="wishesPanel" role="tabpanel" aria-labelledby="wishesTab" hidden>
@@ -462,15 +447,6 @@
           <span id="wishesPageInfo" class="pager-info"></span>
           <button id="wishesMore" type="button" class="ghost">Next page</button>
         </nav>
-
-        <div class="wishlist-source" id="wishesSource">
-          <h2>Words of Love</h2>
-          <p id="wishesSourceNote" class="hint"></p>
-          <div class="toolbar-actions">
-            <button id="takeOverWishesButton" type="button">Take over the guestbook</button>
-            <button id="handBackWishesButton" type="button" class="ghost" hidden>Hand it back to the sheet</button>
-          </div>
-        </div>
       </div>
 
       <div id="guestBookPanel" role="tabpanel" aria-labelledby="guestBookTab" hidden>
@@ -571,7 +547,7 @@
         </div>
 
         <details class="rh-record" id="rhRecordBox">
-          <summary>Record or update an RSVP (writes to Dashboard &amp; Google Sheet)</summary>
+          <summary>Record or update an RSVP</summary>
           <form class="rh-record-form" id="rhRecordForm">
             <label for="rhRecGuest"><span class="gb-label-text">Guest <span class="gb-required" aria-hidden="true">*</span></span>
               <select id="rhRecGuest" name="rhRecGuest" required></select>
@@ -617,10 +593,6 @@
           </table>
         </div>
         <nav id="rhPager" class="pager" aria-label="RSVP History pagination" hidden></nav>
-        <p class="hint" style="text-align:center;">Synced with the Google Sheet’s <strong>RSVP History</strong> and <strong>RSVP</strong> tabs. Recording an RSVP here writes to both the dashboard and Google Sheets.</p>
-        <div class="rh-footer-actions">
-          <a class="rh-sheet-link" href="https://docs.google.com/spreadsheets/d/1VU4vJkH8tRVbrXcJOosjkiE_TcQ7WOTJfOZcwdzlpUM/edit" target="_blank" rel="noopener noreferrer">Open Google Sheet ↗</a>
-        </div>
       </div>
     </section>
 
@@ -694,9 +666,6 @@
       const copyImagesButton = document.getElementById('copyImagesButton');
       const wishlistEmpty = document.getElementById('wishlistEmpty');
       const giftCount = document.getElementById('giftCount');
-      const wishlistSourceNote = document.getElementById('wishlistSourceNote');
-      const takeOverButton = document.getElementById('takeOverButton');
-      const handBackButton = document.getElementById('handBackButton');
       const wishFeed = document.getElementById('wishFeed');
       const wishesCount = document.getElementById('wishesCount');
       const wishesEmpty = document.getElementById('wishesEmpty');
@@ -708,9 +677,6 @@
       const wishlistPager = document.getElementById('wishlistPager');
       const gbPager = document.getElementById('gbPager');
       const rhPager = document.getElementById('rhPager');
-      const wishesSourceNote = document.getElementById('wishesSourceNote');
-      const takeOverWishesButton = document.getElementById('takeOverWishesButton');
-      const handBackWishesButton = document.getElementById('handBackWishesButton');
       const guestBookForm = document.getElementById('guestBookForm');
       const gbName = document.getElementById('gbName');
       const gbPhone = document.getElementById('gbPhone');
@@ -1157,11 +1123,6 @@
         gifts = data.items || [];
         wishlistSource = data.source;
         const edge = wishlistSource === 'edge';
-        wishlistSourceNote.textContent = edge
-          ? 'The wishlist now lives here. The sheet’s Wishlist tab is no longer read, so edit gifts below.'
-          : 'The sheet’s Wishlist tab still owns the list. Take it over to edit gifts here and make claims instant.';
-        takeOverButton.hidden = edge;
-        handBackButton.hidden = !edge;
         wishlistForm.hidden = !edge;
         const pending = gifts.filter(item => item.image && /^https?:\/\//i.test(item.image) && !item.hasImage).length;
         copyImagesButton.hidden = !edge || !pending;
@@ -1178,9 +1139,6 @@
           // wishlist; that must not lock the couple out of the photos.
           if (error.status === 401) throw error;
           wishlistSource = 'unavailable';
-          wishlistSourceNote.textContent = error.message;
-          takeOverButton.hidden = true;
-          handBackButton.hidden = true;
           wishlistForm.hidden = true;
           giftGrid.replaceChildren();
           giftCount.textContent = '';
@@ -1337,22 +1295,6 @@
         }
       }
 
-      async function setSource(source) {
-        try {
-          setStatus(source === 'edge' ? 'Taking over the wishlist…' : 'Handing the wishlist back…');
-          await api('/wishlist/admin/source', {
-            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({source})
-          });
-          await refreshWishlist();
-          setStatus(source === 'edge'
-            ? 'The wishlist now lives here. Claims are instant and the sheet is ignored.'
-            : 'The sheet owns the wishlist again.', 'ok');
-        } catch (error) {
-          if (error.status === 401) signOut('Your session expired. Sign in again.');
-          else setStatus(error.message, 'error');
-        }
-      }
-
       // ---- Words of Love -------------------------------------------------
       // One row per invitation. The list is paged because the guestbook grows
       // over the whole engagement, and the sheet tab is history once D1 owns it.
@@ -1407,19 +1349,12 @@
         wishesSource = data.source;
         wishesTotal = Number(data.total) || 0;
         const edge = wishesSource === 'edge';
-        wishesSourceNote.textContent = edge
-          ? 'The guestbook now lives here. New wishes are saved to D1 and appear in the feed immediately; the sheet’s Wishes tab is history.'
-          : 'The sheet’s Wishes tab still owns the guestbook. Take it over to hide or remove a wish here.';
-        takeOverWishesButton.hidden = edge;
-        handBackWishesButton.hidden = !edge;
         const items = data.items || [];
         wishes = items;
         wishFeed.replaceChildren();
         for (const wish of items) wishFeed.append(wishAdminCard(wish, edge));
         wishesEmpty.hidden = wishesTotal > 0;
-        wishesEmpty.textContent = edge
-          ? 'No wishes yet.'
-          : 'No wishes copied here yet. Let one sheet sync run, then take the guestbook over.';
+        wishesEmpty.textContent = 'No wishes yet.';
         const totalPages = Math.max(1, Math.ceil(wishesTotal / WISHES_PAGE));
         wishesPager.hidden = wishesTotal === 0;
         wishesPrev.disabled = wishesPage <= 1;
@@ -1452,9 +1387,6 @@
           // out of the photos or the wishlist.
           if (error.status === 401) throw error;
           wishesSource = 'unavailable';
-          wishesSourceNote.textContent = error.message;
-          takeOverWishesButton.hidden = true;
-          handBackWishesButton.hidden = true;
           wishFeed.replaceChildren();
           wishesCount.textContent = '';
           wishesEmpty.hidden = true;
@@ -1471,22 +1403,6 @@
           });
           await refreshWishes();
           setStatus(action === 'remove' ? 'Wish removed.' : (action === 'hide' ? 'The wish is hidden from the feed.' : 'The wish is back in the feed.'), 'ok');
-        } catch (error) {
-          if (error.status === 401) signOut('Your session expired. Sign in again.');
-          else setStatus(error.message, 'error');
-        }
-      }
-
-      async function setWishesSource(source) {
-        try {
-          setStatus(source === 'edge' ? 'Taking over the guestbook…' : 'Handing the guestbook back…');
-          await api('/wishes/admin/source', {
-            method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({source})
-          });
-          await refreshWishes();
-          setStatus(source === 'edge'
-            ? 'The guestbook now lives here. The sheet’s Wishes tab is ignored from now on.'
-            : 'The sheet owns the guestbook again.', 'ok');
         } catch (error) {
           if (error.status === 401) signOut('Your session expired. Sign in again.');
           else setStatus(error.message, 'error');
@@ -2333,8 +2249,7 @@
           });
           if (data.item) rsvpHistory.unshift(data.item);
           renderRsvpHistory();
-          const suffix = data.sheetSynced ? ' & synced to Google Sheet' : (data.sheetError ? ` (sheet: ${data.sheetError})` : '');
-          setStatus(`Saved RSVP for ${data.item?.name || payload.code}${suffix}.`, data.sheetSynced === false && data.sheetError ? '' : 'ok');
+          setStatus(`Saved RSVP for ${data.item?.name || payload.code}.`, 'ok');
         } catch (error) {
           if (error.status === 401) signOut('Your session expired. Sign in again.');
           else setStatus(error.message, 'error');
@@ -2370,8 +2285,7 @@
           else guestBook.unshift(saved);
           syncGuestBookHosts();
           renderGuestBook();
-          const suffix = data.sheetSynced ? ' & synced to Google Sheet' : (data.sheetError ? ` (sheet: ${data.sheetError})` : '');
-          setStatus(quiet ? `Saved ${saved.name}${suffix}.` : `Added ${saved.name}${suffix}.`, data.sheetSynced === false && data.sheetError ? '' : 'ok');
+          setStatus(quiet ? `Saved ${saved.name}.` : `Added ${saved.name}.`, 'ok');
         } catch (error) {
           if (error.status === 401) signOut('Your session expired. Sign in again.');
           else setStatus(error.message, 'error');
@@ -2388,8 +2302,7 @@
           const idx = guestBook.findIndex(g => g.id === id);
           if (idx >= 0 && data.item) guestBook[idx] = data.item;
           renderGuestBook();
-          const suffix = data.sheetSynced ? ' & synced to Google Sheet' : '';
-          setStatus((invited ? 'Marked as invited' : 'Marked as not invited') + suffix + '.', 'ok');
+          setStatus(invited ? 'Marked as invited.' : 'Marked as not invited.', 'ok');
         } catch (error) {
           if (error.status === 401) signOut('Your session expired. Sign in again.');
           else setStatus(error.message, 'error');
@@ -2408,7 +2321,7 @@
           guestBook = guestBook.filter(g => g.id !== item.id);
           syncGuestBookHosts();
           renderGuestBook();
-          setStatus(data.sheetSynced ? 'Guest removed & synced to Google Sheet.' : 'Guest removed.', 'ok');
+          setStatus('Guest removed.', 'ok');
         } catch (error) {
           if (error.status === 401) signOut('Your session expired. Sign in again.');
           else setStatus(error.message, 'error');
@@ -2590,10 +2503,6 @@
           }
         });
       }
-      takeOverButton.addEventListener('click', () => setSource('edge'));
-      handBackButton.addEventListener('click', () => setSource('sheet'));
-      takeOverWishesButton.addEventListener('click', () => setWishesSource('edge'));
-      handBackWishesButton.addEventListener('click', () => setWishesSource('sheet'));
       wishesPrev.addEventListener('click', () => refreshWishes(wishesPage - 1).catch(() => {}));
       wishesMore.addEventListener('click', () => refreshWishes(wishesPage + 1).catch(() => {}));
       copyImagesButton.addEventListener('click', copyAllGiftImages);
