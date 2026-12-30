@@ -324,6 +324,11 @@
     .rh-badge.update { background: rgba(157, 65, 70, .12); color: var(--red-dark); text-transform: uppercase; font-size: .66rem; }
     .rh-badge.create { background: rgba(95, 115, 69, .12); color: #42542c; text-transform: uppercase; font-size: .66rem; }
     .rh-subfilters { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+    .pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 16px 0 0; }
+    .pager button { padding: 7px 15px; font-size: .8rem; }
+    .pager button:disabled { opacity: .4; cursor: default; }
+    .pager button:disabled:hover { background: transparent; }
+    .pager-info { color: var(--muted); font-size: .82rem; font-variant-numeric: tabular-nums; }
     @media (max-width: 900px) {
       .gb-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .gb-form button[type="submit"] { grid-column: 1 / -1; }
@@ -397,6 +402,7 @@
         </div>
         <p id="emptyState" class="empty" hidden>No photos in the album yet.</p>
         <ul id="photoGrid" class="photo-grid"></ul>
+        <nav id="photosPager" class="pager" aria-label="Photos pagination" hidden></nav>
       </div>
 
       <div id="wishlistPanel" role="tabpanel" aria-labelledby="wishlistTab" hidden>
@@ -431,6 +437,7 @@
         </div>
         <p id="wishlistEmpty" class="empty" hidden>The wishlist is empty.</p>
         <ul id="giftGrid" class="gift-grid"></ul>
+        <nav id="wishlistPager" class="pager" aria-label="Wishlist pagination" hidden></nav>
         <p class="hint">Gifts can only be claimed using an invitation link with an invite code.</p>
 
         <div class="wishlist-source" id="wishlistSource">
@@ -450,7 +457,11 @@
         </div>
         <p id="wishesEmpty" class="empty" hidden>No wishes yet.</p>
         <ul id="wishFeed" class="wish-admin-list"></ul>
-        <button id="wishesMore" type="button" class="ghost" hidden>Show more</button>
+        <nav id="wishesPager" class="pager" aria-label="Wishes pagination" hidden>
+          <button id="wishesPrev" type="button" class="ghost">Previous</button>
+          <span id="wishesPageInfo" class="pager-info"></span>
+          <button id="wishesMore" type="button" class="ghost">Next page</button>
+        </nav>
 
         <div class="wishlist-source" id="wishesSource">
           <h2>Words of Love</h2>
@@ -525,6 +536,7 @@
             <tbody id="gbTableBody"></tbody>
           </table>
         </div>
+        <nav id="gbPager" class="pager" aria-label="Guest Book pagination" hidden></nav>
         <p class="hint">Click <strong>WhatsApp</strong> to open WhatsApp with the invitation message pre-filled and automatically check the guest as invited. Click the check circle anytime to toggle manually. Edits save automatically.</p>
       </div>
 
@@ -603,6 +615,7 @@
             <tbody id="rhTableBody"></tbody>
           </table>
         </div>
+        <nav id="rhPager" class="pager" aria-label="RSVP History pagination" hidden></nav>
         <p class="hint">Synced with the Google Sheet’s <strong>RSVP History</strong> and <strong>RSVP</strong> tabs. Recording an RSVP here writes to both the dashboard and Google Sheets.</p>
         <div class="rh-footer-actions">
           <a class="rh-sheet-link" href="https://docs.google.com/spreadsheets/d/1VU4vJkH8tRVbrXcJOosjkiE_TcQ7WOTJfOZcwdzlpUM/edit" target="_blank" rel="noopener noreferrer">Open Google Sheet ↗</a>
@@ -686,7 +699,14 @@
       const wishFeed = document.getElementById('wishFeed');
       const wishesCount = document.getElementById('wishesCount');
       const wishesEmpty = document.getElementById('wishesEmpty');
+      const wishesPager = document.getElementById('wishesPager');
+      const wishesPrev = document.getElementById('wishesPrev');
+      const wishesPageInfo = document.getElementById('wishesPageInfo');
       const wishesMore = document.getElementById('wishesMore');
+      const photosPager = document.getElementById('photosPager');
+      const wishlistPager = document.getElementById('wishlistPager');
+      const gbPager = document.getElementById('gbPager');
+      const rhPager = document.getElementById('rhPager');
       const wishesSourceNote = document.getElementById('wishesSourceNote');
       const takeOverWishesButton = document.getElementById('takeOverWishesButton');
       const handBackWishesButton = document.getElementById('handBackWishesButton');
@@ -730,7 +750,13 @@
       let rsvpHistory = [];
       let rhView = 'responded';
       let rhSubFilter = 'all';
-      const WISHES_PAGE = 50;
+      const PAGE_SIZE = 20;
+      let photosPage = 1;
+      let wishlistPage = 1;
+      let wishesPage = 1;
+      let gbPage = 1;
+      let rhPage = 1;
+      const WISHES_PAGE = PAGE_SIZE;
       let wishes = [];
       let wishesSource = 'sheet';
       let wishesTotal = 0;
@@ -775,6 +801,35 @@
         for (const url of objectUrls) URL.revokeObjectURL(url);
         objectUrls.clear();
       };
+      function renderPager(container, page, totalItems, onPage) {
+        if (!totalItems) {
+          container.hidden = true;
+          container.replaceChildren();
+          return {page: 1, start: 0, end: 0, totalPages: 1};
+        }
+        const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+        const current = Math.max(1, Math.min(page, totalPages));
+        const start = (current - 1) * PAGE_SIZE;
+        const end = Math.min(start + PAGE_SIZE, totalItems);
+        const prevBtn = document.createElement('button');
+        prevBtn.type = 'button';
+        prevBtn.className = 'ghost';
+        prevBtn.textContent = 'Previous';
+        prevBtn.disabled = current <= 1;
+        prevBtn.addEventListener('click', () => onPage(current - 1));
+        const info = document.createElement('span');
+        info.className = 'pager-info';
+        info.textContent = `Page ${current} of ${totalPages}`;
+        const nextBtn = document.createElement('button');
+        nextBtn.type = 'button';
+        nextBtn.className = 'ghost';
+        nextBtn.textContent = 'Next page';
+        nextBtn.disabled = current >= totalPages;
+        nextBtn.addEventListener('click', () => onPage(current + 1));
+        container.replaceChildren(prevBtn, info, nextBtn);
+        container.hidden = false;
+        return {page: current, start, end, totalPages};
+      }
 
       // Gift pictures are copied, not hotlinked: the guest page then loads a
       // small WebP from our own Worker, so a shop that blocks hotlinking,
@@ -930,6 +985,21 @@
         return card;
       }
 
+      function renderPhotosPage() {
+        releasePreviews();
+        photoGrid.replaceChildren();
+        const {page, start, end} = renderPager(photosPager, photosPage, photos.length, next => {
+          photosPage = next;
+          renderPhotosPage();
+        });
+        photosPage = page;
+        photos.slice(start, end).forEach(photo => photoGrid.append(photoCard(photo)));
+        emptyState.hidden = photos.length > 0;
+        countLine.textContent = photos.length > PAGE_SIZE
+          ? `Showing ${start + 1}–${end} of ${photos.length} photos`
+          : `${photos.length} photo${photos.length === 1 ? '' : 's'}`;
+      }
+
       function render(data) {
         photos = data.photos || [];
         const visibility = data.revealed
@@ -938,11 +1008,7 @@
             ? 'Album hidden by an override'
             : `Album hidden until ${formatTime(data.revealAt)}`;
         albumState.textContent = `${visibility} · camera closes ${formatTime(data.closeAt)}`;
-        releasePreviews();
-        photoGrid.replaceChildren();
-        photos.forEach(photo => photoGrid.append(photoCard(photo)));
-        emptyState.hidden = photos.length > 0;
-        countLine.textContent = `${photos.length} photo${photos.length === 1 ? '' : 's'}`;
+        renderPhotosPage();
       }
 
       async function refresh(quiet = false) {
@@ -1071,6 +1137,20 @@
         });
       }
 
+      function renderWishlistPage() {
+        const edge = wishlistSource === 'edge';
+        const {page, start, end} = renderPager(wishlistPager, wishlistPage, gifts.length, next => {
+          wishlistPage = next;
+          renderWishlistPage();
+        });
+        wishlistPage = page;
+        giftGrid.replaceChildren();
+        gifts.slice(start, end).forEach((item, localIdx) => giftGrid.append(giftCard(item, edge, start + localIdx)));
+        wishlistEmpty.hidden = gifts.length > 0;
+        const claimed = gifts.filter(item => item.claimed).length;
+        giftCount.textContent = `${gifts.length} gift${gifts.length === 1 ? '' : 's'} (${claimed} of ${gifts.length} claimed)`;
+      }
+
       function renderWishlist(data) {
         gifts = data.items || [];
         wishlistSource = data.source;
@@ -1084,11 +1164,7 @@
         const pending = gifts.filter(item => item.image && /^https?:\/\//i.test(item.image) && !item.hasImage).length;
         copyImagesButton.hidden = !edge || !pending;
         copyImagesButton.textContent = `Copy ${pending} gift picture${pending === 1 ? '' : 's'}`;
-        giftGrid.replaceChildren();
-        gifts.forEach((item, index) => giftGrid.append(giftCard(item, edge, index)));
-        wishlistEmpty.hidden = gifts.length > 0;
-        const claimed = gifts.filter(item => item.claimed).length;
-        giftCount.textContent = `${gifts.length} gift${gifts.length === 1 ? '' : 's'} (${claimed} of ${gifts.length} claimed)`;
+        renderWishlistPage();
       }
 
       async function refreshWishlist() {
@@ -1325,7 +1401,7 @@
         return card;
       }
 
-      function renderWishes(data, append) {
+      function renderWishes(data) {
         wishesSource = data.source;
         wishesTotal = Number(data.total) || 0;
         const edge = wishesSource === 'edge';
@@ -1335,25 +1411,40 @@
         takeOverWishesButton.hidden = edge;
         handBackWishesButton.hidden = !edge;
         const items = data.items || [];
-        wishes = append ? wishes.concat(items) : items;
-        if (!append) wishFeed.replaceChildren();
+        wishes = items;
+        wishFeed.replaceChildren();
         for (const wish of items) wishFeed.append(wishAdminCard(wish, edge));
-        wishesEmpty.hidden = wishes.length > 0;
+        wishesEmpty.hidden = wishesTotal > 0;
         wishesEmpty.textContent = edge
           ? 'No wishes yet.'
           : 'No wishes copied here yet. Let one sheet sync run, then take the guestbook over.';
-        wishesMore.hidden = wishes.length >= wishesTotal;
-        wishesMore.textContent = `Show more (${Math.max(wishesTotal - wishes.length, 0)} left)`;
+        const totalPages = Math.max(1, Math.ceil(wishesTotal / WISHES_PAGE));
+        wishesPager.hidden = wishesTotal === 0;
+        wishesPrev.disabled = wishesPage <= 1;
+        wishesMore.disabled = wishesPage >= totalPages;
+        wishesPageInfo.textContent = `Page ${wishesPage} of ${totalPages}`;
+        const start = (wishesPage - 1) * WISHES_PAGE + 1;
+        const end = Math.min(wishesTotal, start + items.length - 1);
         wishesCount.textContent = wishesTotal
-          ? `${wishesTotal} wish${wishesTotal === 1 ? '' : 'es'} · showing ${wishes.length}`
+          ? (wishesTotal > WISHES_PAGE
+            ? `Showing ${start}–${end} of ${wishesTotal} wishes`
+            : `${wishesTotal} wish${wishesTotal === 1 ? '' : 'es'}`)
           : '';
       }
 
-      async function refreshWishes(append = false) {
+      async function refreshWishes(targetPage = wishesPage) {
         try {
-          const offset = append ? wishes.length : 0;
+          wishesPage = Math.max(1, targetPage);
+          const offset = (wishesPage - 1) * WISHES_PAGE;
           const data = await api(`/wishes/admin?offset=${offset}&limit=${WISHES_PAGE}`);
-          renderWishes(data, append);
+          const totalPages = Math.max(1, Math.ceil((Number(data.total) || 0) / WISHES_PAGE));
+          if (wishesPage > totalPages) {
+            wishesPage = totalPages;
+            const retry = await api(`/wishes/admin?offset=${(wishesPage - 1) * WISHES_PAGE}&limit=${WISHES_PAGE}`);
+            renderWishes(retry);
+            return;
+          }
+          renderWishes(data);
         } catch (error) {
           // A database that has not run the new schema must not lock the couple
           // out of the photos or the wishlist.
@@ -1365,7 +1456,7 @@
           wishFeed.replaceChildren();
           wishesCount.textContent = '';
           wishesEmpty.hidden = true;
-          wishesMore.hidden = true;
+          wishesPager.hidden = true;
         }
       }
 
@@ -1631,8 +1722,15 @@
           return true;
         });
         const totalPeople = filtered.reduce((sum, item) => sum + (Number(item.maxGuests) || 2), 0);
-        gbSummary.textContent = `Showing ${filtered.length} of ${total} invitation${total === 1 ? '' : 's'} · ${totalPeople} people invited`;
-        gbTableBody.replaceChildren(...filtered.map(guestBookRowElement));
+        const {page, start, end} = renderPager(gbPager, gbPage, filtered.length, next => {
+          gbPage = next;
+          renderGuestBook();
+        });
+        gbPage = page;
+        gbSummary.textContent = filtered.length > PAGE_SIZE
+          ? `Showing ${start + 1}–${end} of ${filtered.length} invitation${filtered.length === 1 ? '' : 's'} (${total} total) · ${totalPeople} people invited`
+          : `Showing ${filtered.length} of ${total} invitation${total === 1 ? '' : 's'} · ${totalPeople} people invited`;
+        gbTableBody.replaceChildren(...filtered.slice(start, end).map(guestBookRowElement));
         gbEmpty.hidden = filtered.length > 0;
         gbTableWrap.hidden = filtered.length === 0;
         renderRsvpHistory();
@@ -2023,7 +2121,7 @@
           b.className = 'gb-filter';
           b.textContent = d.label;
           b.setAttribute('aria-pressed', String(rhSubFilter === d.id));
-          b.addEventListener('click', () => { rhSubFilter = d.id; renderRsvpHistory(); });
+          b.addEventListener('click', () => { rhSubFilter = d.id; rhPage = 1; renderRsvpHistory(); });
           return b;
         }));
       }
@@ -2077,8 +2175,15 @@
             return true;
           });
           const paxShown = rows.reduce((s, r) => s + (r.rsvp.attendance === 'attending' ? Number(r.rsvp.guests) || 0 : 0), 0);
-          rhSummary.textContent = `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`;
-          rhTableBody.replaceChildren(...rows.map(item => {
+          const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
+            rhPage = next;
+            renderRsvpHistory();
+          });
+          rhPage = page;
+          rhSummary.textContent = rows.length > PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${rows.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`
+            : `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`;
+          rhTableBody.replaceChildren(...rows.slice(start, end).map(item => {
             const tr = document.createElement('tr');
             const tdHost = document.createElement('td'); tdHost.textContent = item.host || '—';
             const tdStatus = document.createElement('td');
@@ -2111,8 +2216,15 @@
             return true;
           });
           const seatsShown = rows.reduce((s, g) => s + (Number(g.maxGuests) || 2), 0);
-          rhSummary.textContent = `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`;
-          rhTableBody.replaceChildren(...rows.map(g => {
+          const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
+            rhPage = next;
+            renderRsvpHistory();
+          });
+          rhPage = page;
+          rhSummary.textContent = rows.length > PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${rows.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`
+            : `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`;
+          rhTableBody.replaceChildren(...rows.slice(start, end).map(g => {
             const tr = document.createElement('tr');
             const tdHost = document.createElement('td'); tdHost.textContent = g.host || '—';
             const tdMax = document.createElement('td'); tdMax.textContent = String(g.maxGuests || 2);
@@ -2148,8 +2260,15 @@
             if (query && !`${h.name} ${h.guestCode} ${host} ${h.events} ${h.submittedAt}`.toLowerCase().includes(query)) return false;
             return true;
           });
-          rhSummary.textContent = `Showing ${rows.length} of ${stats.visibleHistory.length} RSVP history entries`;
-          rhTableBody.replaceChildren(...rows.map(h => {
+          const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
+            rhPage = next;
+            renderRsvpHistory();
+          });
+          rhPage = page;
+          rhSummary.textContent = rows.length > PAGE_SIZE
+            ? `Showing ${start + 1}–${end} of ${rows.length} RSVP history entries`
+            : `Showing ${rows.length} of ${stats.visibleHistory.length} RSVP history entries`;
+          rhTableBody.replaceChildren(...rows.slice(start, end).map(h => {
             const tr = document.createElement('tr');
             const host = stats.guestByCode.get((h.guestCode || '').toUpperCase())?.host || '';
             const tdTime = document.createElement('td'); tdTime.style.whiteSpace = 'nowrap'; tdTime.textContent = h.submittedAt || '—';
@@ -2390,12 +2509,13 @@
         refreshGuestBook().catch(() => {});
         refreshRsvpHistory().catch(() => {});
       });
-      rhHostFilter.addEventListener('change', renderRsvpHistory);
-      rhSearch.addEventListener('input', renderRsvpHistory);
+      rhHostFilter.addEventListener('change', () => { rhPage = 1; renderRsvpHistory(); });
+      rhSearch.addEventListener('input', () => { rhPage = 1; renderRsvpHistory(); });
       for (const btn of rhViewButtons) {
         btn.addEventListener('click', () => {
           rhView = btn.dataset.rhView;
           rhSubFilter = 'all';
+          rhPage = 1;
           renderRsvpHistory();
         });
       }
@@ -2440,11 +2560,12 @@
       for (const btn of gbFilterButtons) {
         btn.addEventListener('click', () => {
           gbFilter = btn.dataset.gbFilter;
+          gbPage = 1;
           renderGuestBook();
         });
       }
-      gbSearch.addEventListener('input', renderGuestBook);
-      gbHostFilter.addEventListener('change', renderGuestBook);
+      gbSearch.addEventListener('input', () => { gbPage = 1; renderGuestBook(); });
+      gbHostFilter.addEventListener('change', () => { gbPage = 1; renderGuestBook(); });
       for (const tab of document.querySelectorAll('.tabs .tab')) {
         tab.addEventListener('click', () => {
           for (const other of document.querySelectorAll('.tabs .tab')) {
@@ -2457,7 +2578,8 @@
       handBackButton.addEventListener('click', () => setSource('sheet'));
       takeOverWishesButton.addEventListener('click', () => setWishesSource('edge'));
       handBackWishesButton.addEventListener('click', () => setWishesSource('sheet'));
-      wishesMore.addEventListener('click', () => refreshWishes(true).catch(() => {}));
+      wishesPrev.addEventListener('click', () => refreshWishes(wishesPage - 1).catch(() => {}));
+      wishesMore.addEventListener('click', () => refreshWishes(wishesPage + 1).catch(() => {}));
       copyImagesButton.addEventListener('click', copyAllGiftImages);
       giftCancelButton.addEventListener('click', resetGiftForm);
       wishlistForm.addEventListener('submit', event => {
