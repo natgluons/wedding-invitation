@@ -704,8 +704,32 @@
       const gbTableWrap = document.getElementById('gbTableWrap');
       const gbTableBody = document.getElementById('gbTableBody');
       const gbFilterButtons = Array.from(document.querySelectorAll('[data-gb-filter]'));
+      const rhIncludeTest = document.getElementById('rhIncludeTest');
+      const rhKpis = document.getElementById('rhKpis');
+      const rhDonutChart = document.getElementById('rhDonutChart');
+      const rhHostChart = document.getElementById('rhHostChart');
+      const rhTimelineChart = document.getElementById('rhTimelineChart');
+      const rhEventChart = document.getElementById('rhEventChart');
+      const rhRecordBox = document.getElementById('rhRecordBox');
+      const rhRecordForm = document.getElementById('rhRecordForm');
+      const rhRecGuest = document.getElementById('rhRecGuest');
+      const rhRecAttendance = document.getElementById('rhRecAttendance');
+      const rhRecGuests = document.getElementById('rhRecGuests');
+      const rhRecEvents = document.getElementById('rhRecEvents');
+      const rhViewButtons = Array.from(document.querySelectorAll('[data-rh-view]'));
+      const rhHostFilter = document.getElementById('rhHostFilter');
+      const rhSearch = document.getElementById('rhSearch');
+      const rhSubFilters = document.getElementById('rhSubFilters');
+      const rhSummary = document.getElementById('rhSummary');
+      const rhEmpty = document.getElementById('rhEmpty');
+      const rhTableWrap = document.getElementById('rhTableWrap');
+      const rhTableHead = document.getElementById('rhTableHead');
+      const rhTableBody = document.getElementById('rhTableBody');
       let guestBook = [];
       let gbFilter = 'all';
+      let rsvpHistory = [];
+      let rhView = 'responded';
+      let rhSubFilter = 'all';
       const WISHES_PAGE = 50;
       let wishes = [];
       let wishesSource = 'sheet';
@@ -1578,6 +1602,561 @@
         gbTableBody.replaceChildren(...filtered.map(guestBookRowElement));
         gbEmpty.hidden = filtered.length > 0;
         gbTableWrap.hidden = filtered.length === 0;
+        renderRsvpHistory();
+      }
+
+      // ---- RSVP History & Analytics --------------------------------------
+      // Cross-references `rsvpHistory` with `guestBook` to show who has and
+      // hasn't RSVP'd, percentages, SVG graphs, and a live write-through form.
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const svgEl = (tag, attrs = {}, text = '') => {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, String(v));
+        if (text) el.textContent = text;
+        return el;
+      };
+      const pct = (part, total) => total > 0 ? ((part / total) * 100).toFixed(1) + '%' : '0.0%';
+      const isTestEntry = (name, code) =>
+        String(name || '').trim().toLowerCase() === 'testing' || String(code || '').trim().toUpperCase() === 'HDUQCDH404';
+
+      function normalizeEventKey(label) {
+        const low = String(label || '').toLowerCase();
+        if (low.includes('holy') && low.includes('reception')) return 'both';
+        if (low.includes('holy')) return 'holy-matrimony';
+        if (low.includes('reception')) return 'reception';
+        return '';
+      }
+
+      function computeRsvpAnalytics() {
+        const includeTest = Boolean(rhIncludeTest && rhIncludeTest.checked);
+        const visibleGuests = guestBook.filter(g => includeTest || !isTestEntry(g.name, g.code));
+        const visibleHistory = rsvpHistory.filter(h => includeTest || !isTestEntry(h.name, h.guestCode));
+        const guestByCode = new Map();
+        for (const g of visibleGuests) {
+          if (g.code) guestByCode.set(g.code.toUpperCase(), g);
+        }
+        // Latest RSVP per guest code (rsvpHistory is sorted newest first, but compare ts to be sure).
+        const latestByCode = new Map();
+        for (const entry of visibleHistory) {
+          const key = (entry.guestCode || '').toUpperCase();
+          if (!key) continue;
+          const prev = latestByCode.get(key);
+          if (!prev || (entry.submittedTs || 0) >= (prev.submittedTs || 0)) {
+            latestByCode.set(key, entry);
+          }
+        }
+        const responded = [];
+        const pending = [];
+        const matchedCodes = new Set();
+        for (const g of visibleGuests) {
+          const key = (g.code || '').toUpperCase();
+          const latest = key ? latestByCode.get(key) : null;
+          if (latest) {
+            matchedCodes.add(key);
+            responded.push({guest: g, rsvp: latest, name: g.name, host: g.host || '', code: g.code || '', maxGuests: g.maxGuests || 2});
+          } else {
+            pending.push(g);
+          }
+        }
+        // Include any historical RSVP whose code is not currently in guest_book.
+        for (const [key, entry] of latestByCode.entries()) {
+          if (matchedCodes.has(key)) continue;
+          responded.push({guest: null, rsvp: entry, name: entry.name, host: '', code: entry.guestCode, maxGuests: Math.max(entry.guests || 1, 1)});
+        }
+        responded.sort((a, b) => (b.rsvp.submittedTs || 0) - (a.rsvp.submittedTs || 0));
+
+        const totalParties = responded.length + pending.length;
+        const totalInvitedPax = visibleGuests.reduce((s, g) => s + (Number(g.maxGuests) || 2), 0);
+        const attending = responded.filter(r => r.rsvp.attendance === 'attending');
+        const notAttending = responded.filter(r => r.rsvp.attendance === 'not-attending');
+        const confirmedPax = attending.reduce((s, r) => s + (Number(r.rsvp.guests) || 0), 0);
+        const declinedSeats = notAttending.reduce((s, r) => s + (Number(r.maxGuests) || 0), 0);
+        const pendingSeats = pending.reduce((s, g) => s + (Number(g.maxGuests) || 2), 0);
+
+        let receptionOnlyParties = 0, receptionOnlyPax = 0;
+        let bothParties = 0, bothPax = 0;
+        let holyOnlyParties = 0, holyOnlyPax = 0;
+        for (const r of attending) {
+          const k = normalizeEventKey(r.rsvp.events);
+          const pax = Number(r.rsvp.guests) || 0;
+          if (k === 'both') { bothParties++; bothPax += pax; }
+          else if (k === 'holy-matrimony') { holyOnlyParties++; holyOnlyPax += pax; }
+          else { receptionOnlyParties++; receptionOnlyPax += pax; }
+        }
+        return {
+          visibleGuests, visibleHistory, guestByCode, responded, pending,
+          totalParties, totalInvitedPax, attending, notAttending,
+          confirmedPax, declinedSeats, pendingSeats,
+          receptionOnlyParties, receptionOnlyPax,
+          bothParties, bothPax,
+          holyOnlyParties, holyOnlyPax,
+          receptionTotalPax: receptionOnlyPax + bothPax,
+          holyTotalPax: holyOnlyPax + bothPax
+        };
+      }
+
+      function renderRsvpKpis(stats) {
+        const makeKpi = (label, value, sub, valueClass = '', bar = null) => {
+          const card = document.createElement('div');
+          card.className = 'rh-kpi';
+          const l = document.createElement('p'); l.className = 'rh-kpi-label'; l.textContent = label;
+          const v = document.createElement('p'); v.className = `rh-kpi-value ${valueClass}`.trim(); v.textContent = value;
+          const s = document.createElement('p'); s.className = 'rh-kpi-sub'; s.textContent = sub;
+          card.append(l, v, s);
+          if (bar) card.append(bar);
+          return card;
+        };
+        const bar = document.createElement('div');
+        bar.className = 'rh-progress';
+        const attW = stats.totalParties ? (stats.attending.length / stats.totalParties) * 100 : 0;
+        const noW = stats.totalParties ? (stats.notAttending.length / stats.totalParties) * 100 : 0;
+        const segAtt = document.createElement('span'); segAtt.className = 'rh-progress-att'; segAtt.style.width = `${attW}%`;
+        const segNo = document.createElement('span'); segNo.className = 'rh-progress-no'; segNo.style.width = `${noW}%`;
+        bar.append(segAtt, segNo);
+
+        rhKpis.replaceChildren(
+          makeKpi(
+            'Response Rate',
+            pct(stats.responded.length, stats.totalParties),
+            `${stats.responded.length} of ${stats.totalParties} parties responded · ${stats.pending.length} pending (${pct(stats.pending.length, stats.totalParties)})`,
+            '',
+            bar
+          ),
+          makeKpi(
+            'Attending',
+            `${stats.attending.length} parties`,
+            `${stats.confirmedPax} guests confirmed · ${pct(stats.attending.length, stats.responded.length)} of responses`,
+            'is-green'
+          ),
+          makeKpi(
+            'Not Attending',
+            `${stats.notAttending.length} parties`,
+            `${stats.declinedSeats} seats declined · ${pct(stats.notAttending.length, stats.responded.length)} of responses`,
+            'is-red'
+          ),
+          makeKpi(
+            'Confirmed by Event',
+            `${stats.receptionTotalPax} Reception`,
+            `${stats.holyTotalPax} Holy Matrimony · ${stats.bothParties} parties attending both`
+          )
+        );
+      }
+
+      function renderRsvpDonut(stats) {
+        const total = stats.totalParties;
+        const r = 56, cx = 78, cy = 78, circ = 2 * Math.PI * r;
+        const segments = [
+          {label: 'Attending', count: stats.attending.length, sub: `${stats.confirmedPax} pax`, color: '#5f7345'},
+          {label: 'Not attending', count: stats.notAttending.length, sub: `${stats.declinedSeats} seats`, color: '#9d4146'},
+          {label: "Hasn't RSVP'd", count: stats.pending.length, sub: `${stats.pendingSeats} seats`, color: '#dfd2be'}
+        ];
+        const svg = svgEl('svg', {class: 'rh-donut-svg', viewBox: '0 0 156 156', role: 'img', 'aria-label': `RSVP breakdown: ${stats.attending.length} attending, ${stats.notAttending.length} not attending, ${stats.pending.length} pending`});
+        svg.append(svgEl('circle', {cx, cy, r, fill: 'none', stroke: '#ece3d2', 'stroke-width': 20}));
+        let offset = 0;
+        if (total > 0) {
+          for (const seg of segments) {
+            if (!seg.count) continue;
+            const len = (seg.count / total) * circ;
+            svg.append(svgEl('circle', {
+              cx, cy, r, fill: 'none', stroke: seg.color, 'stroke-width': 20,
+              'stroke-dasharray': `${len} ${circ - len}`,
+              'stroke-dashoffset': -offset,
+              transform: `rotate(-90 ${cx} ${cy})`
+            }));
+            offset += len;
+          }
+        }
+        svg.append(svgEl('text', {x: cx, y: cy - 3, 'text-anchor': 'middle', 'font-family': 'Cormorant Garamond, Georgia, serif', 'font-size': 26, 'font-weight': 600, fill: '#3c2b2a'}, pct(stats.responded.length, total)));
+        svg.append(svgEl('text', {x: cx, y: cy + 16, 'text-anchor': 'middle', 'font-size': 10, 'letter-spacing': '0.1em', fill: '#7b6a58'}, 'RESPONDED'));
+
+        const legend = document.createElement('ul');
+        legend.className = 'rh-legend';
+        for (const seg of segments) {
+          const li = document.createElement('li');
+          const left = document.createElement('span'); left.className = 'rh-legend-label';
+          const dot = document.createElement('span'); dot.className = 'rh-dot'; dot.style.background = seg.color;
+          left.append(dot, document.createTextNode(seg.label));
+          const right = document.createElement('span'); right.className = 'rh-legend-val';
+          right.textContent = `${seg.count} (${pct(seg.count, total)}) · ${seg.sub}`;
+          li.append(left, right);
+          legend.append(li);
+        }
+        rhDonutChart.replaceChildren(svg, legend);
+      }
+
+      function renderRsvpHostChart(stats) {
+        const byHost = new Map();
+        const touch = rawHost => {
+          const key = (rawHost || '').trim() || 'Unassigned';
+          if (!byHost.has(key)) byHost.set(key, {host: key, total: 0, att: 0, no: 0, pax: 0});
+          return byHost.get(key);
+        };
+        for (const r of stats.responded) {
+          const b = touch(r.host);
+          b.total++;
+          if (r.rsvp.attendance === 'attending') { b.att++; b.pax += Number(r.rsvp.guests) || 0; }
+          else b.no++;
+        }
+        for (const g of stats.pending) {
+          const b = touch(g.host);
+          b.total++;
+        }
+        const rows = Array.from(byHost.values()).sort((a, b) => b.total - a.total || a.host.localeCompare(b.host));
+        if (!rows.length) {
+          rhHostChart.textContent = 'No guest data yet.';
+          return;
+        }
+        rhHostChart.replaceChildren(...rows.map(item => {
+          const wrap = document.createElement('div');
+          wrap.className = 'rh-bar-row';
+          const head = document.createElement('div'); head.className = 'rh-bar-head';
+          const name = document.createElement('span'); name.className = 'rh-bar-name'; name.textContent = item.host;
+          const resp = item.att + item.no;
+          const meta = document.createElement('span'); meta.className = 'rh-bar-meta';
+          meta.textContent = `${resp}/${item.total} (${pct(resp, item.total)}) · ${item.pax} pax`;
+          head.append(name, meta);
+          const track = document.createElement('div'); track.className = 'rh-bar-track';
+          const segAtt = document.createElement('span'); segAtt.className = 'rh-bar-seg att'; segAtt.style.width = `${item.total ? (item.att / item.total) * 100 : 0}%`;
+          const segNo = document.createElement('span'); segNo.className = 'rh-bar-seg no'; segNo.style.width = `${item.total ? (item.no / item.total) * 100 : 0}%`;
+          track.append(segAtt, segNo);
+          wrap.append(head, track);
+          return wrap;
+        }));
+      }
+
+      function renderRsvpTimelineAndEvents(stats) {
+        // Cumulative RSVPs over time (using first response date per guest code).
+        const byDay = new Map();
+        const chron = [...stats.visibleHistory].sort((a, b) => (a.submittedTs || 0) - (b.submittedTs || 0));
+        const seen = new Set();
+        for (const h of chron) {
+          const codeKey = (h.guestCode || '').toUpperCase();
+          if (!codeKey || seen.has(codeKey)) continue;
+          seen.add(codeKey);
+          const day = String(h.submittedAt || '').slice(0, 10) || new Date(h.submittedTs || Date.now()).toISOString().slice(0, 10);
+          byDay.set(day, (byDay.get(day) || 0) + 1);
+        }
+        const days = Array.from(byDay.entries()).sort((a, b) => a[0].localeCompare(b[0]));
+        let running = 0;
+        const points = days.map(([day, count]) => { running += count; return {day, count, total: running}; });
+
+        if (!points.length) {
+          rhTimelineChart.textContent = 'No RSVP submissions yet.';
+        } else {
+          const W = 460, H = 170, padL = 34, padR = 14, padT = 16, padB = 28;
+          const plotW = W - padL - padR, plotH = H - padT - padB;
+          const maxY = Math.max(1, points[points.length - 1].total);
+          const xAt = idx => points.length === 1 ? padL + plotW / 2 : padL + (idx / (points.length - 1)) * plotW;
+          const yAt = val => padT + plotH - (val / maxY) * plotH;
+          const svg = svgEl('svg', {class: 'rh-timeline-svg', viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Cumulative RSVP responses over time'});
+          for (const frac of [0, 0.5, 1]) {
+            const y = padT + plotH * (1 - frac);
+            svg.append(svgEl('line', {x1: padL, y1: y, x2: W - padR, y2: y, stroke: '#e8decb', 'stroke-width': 1}));
+            svg.append(svgEl('text', {x: padL - 6, y: y + 3, 'text-anchor': 'end', 'font-size': 10, fill: '#7b6a58'}, String(Math.round(maxY * frac))));
+          }
+          const lineCoords = points.map((p, i) => `${xAt(i).toFixed(1)},${yAt(p.total).toFixed(1)}`);
+          const areaPath = `M ${xAt(0).toFixed(1)},${(padT + plotH).toFixed(1)} L ${lineCoords.join(' L ')} L ${xAt(points.length - 1).toFixed(1)},${(padT + plotH).toFixed(1)} Z`;
+          svg.append(svgEl('path', {d: areaPath, fill: 'rgba(95, 115, 69, 0.16)'}));
+          svg.append(svgEl('polyline', {points: lineCoords.join(' '), fill: 'none', stroke: '#5f7345', 'stroke-width': 2.2, 'stroke-linejoin': 'round', 'stroke-linecap': 'round'}));
+          for (let i = 0; i < points.length; i++) {
+            const p = points[i];
+            const dot = svgEl('circle', {cx: xAt(i).toFixed(1), cy: yAt(p.total).toFixed(1), r: 3.3, fill: '#5f7345', stroke: '#fffdf8', 'stroke-width': 1.2});
+            dot.append(svgEl('title', {}, `${p.day}: +${p.count} (${p.total} total responses)`));
+            svg.append(dot);
+          }
+          const labelIdx = Array.from(new Set([0, Math.floor((points.length - 1) / 2), points.length - 1]));
+          for (const i of labelIdx) {
+            const shortDay = points[i].day.slice(5);
+            svg.append(svgEl('text', {x: xAt(i).toFixed(1), y: H - 8, 'text-anchor': i === 0 ? 'start' : (i === points.length - 1 ? 'end' : 'middle'), 'font-size': 10, fill: '#7b6a58'}, shortDay));
+          }
+          rhTimelineChart.replaceChildren(svg);
+        }
+
+        const attTotal = stats.attending.length;
+        const eventRows = [
+          {label: 'Reception only', parties: stats.receptionOnlyParties, pax: stats.receptionOnlyPax, color: '#9d4146'},
+          {label: 'Holy Matrimony + Reception', parties: stats.bothParties, pax: stats.bothPax, color: '#5f7345'},
+          {label: 'Holy Matrimony only', parties: stats.holyOnlyParties, pax: stats.holyOnlyPax, color: '#b08952'}
+        ];
+        rhEventChart.replaceChildren(...eventRows.map(ev => {
+          const wrap = document.createElement('div'); wrap.className = 'rh-bar-row';
+          const head = document.createElement('div'); head.className = 'rh-bar-head';
+          const name = document.createElement('span'); name.className = 'rh-bar-name'; name.textContent = ev.label;
+          const meta = document.createElement('span'); meta.className = 'rh-bar-meta';
+          meta.textContent = `${ev.parties} (${pct(ev.parties, attTotal)}) · ${ev.pax} pax`;
+          head.append(name, meta);
+          const track = document.createElement('div'); track.className = 'rh-bar-track';
+          const seg = document.createElement('span'); seg.className = 'rh-bar-seg';
+          seg.style.width = `${attTotal ? (ev.parties / attTotal) * 100 : 0}%`;
+          seg.style.background = ev.color;
+          track.append(seg);
+          wrap.append(head, track);
+          return wrap;
+        }));
+      }
+
+      function syncRsvpSelects() {
+        const hosts = Array.from(new Set(guestBook.map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
+        const prevHost = rhHostFilter.value;
+        rhHostFilter.replaceChildren(new Option('All hosts', ''), ...hosts.map(h => new Option(h, h)));
+        if (hosts.includes(prevHost)) rhHostFilter.value = prevHost;
+
+        const prevGuest = rhRecGuest.value;
+        const sortedGuests = [...guestBook].filter(g => g.code).sort((a, b) => a.name.localeCompare(b.name));
+        rhRecGuest.replaceChildren(
+          new Option('Select guest…', ''),
+          ...sortedGuests.map(g => new Option(`${g.name} (${g.code} · max ${g.maxGuests})`, g.code))
+        );
+        if (sortedGuests.some(g => g.code === prevGuest)) rhRecGuest.value = prevGuest;
+      }
+
+      function prefillRsvpRecord(code, latestRsvp) {
+        if (!code) return;
+        rhRecordBox.open = true;
+        rhRecGuest.value = code;
+        const g = guestBook.find(item => (item.code || '').toUpperCase() === code.toUpperCase());
+        rhRecGuests.max = String(g?.maxGuests || 100);
+        if (latestRsvp) {
+          rhRecAttendance.value = latestRsvp.attendance;
+          rhRecGuests.value = String(latestRsvp.attendance === 'attending' ? Math.max(1, latestRsvp.guests || 1) : 0);
+          rhRecEvents.value = normalizeEventKey(latestRsvp.events) || 'reception';
+        } else {
+          rhRecAttendance.value = 'attending';
+          rhRecGuests.value = String(g?.maxGuests || 2);
+          rhRecEvents.value = g?.events || 'both';
+        }
+        syncRsvpRecordFields();
+        rhRecordBox.scrollIntoView({behavior: 'smooth', block: 'nearest'});
+      }
+
+      function syncRsvpRecordFields() {
+        const notAtt = rhRecAttendance.value === 'not-attending';
+        rhRecGuests.disabled = notAtt;
+        rhRecEvents.disabled = notAtt;
+        if (notAtt) rhRecGuests.value = '0';
+        else if (Number(rhRecGuests.value) < 1) rhRecGuests.value = '1';
+      }
+
+      function buildReminderWhatsAppUrl(guest) {
+        const digits = normalizeWhatsAppPhone(guest.phone);
+        const link = buildGuestLink(guest);
+        const msg = `Dear ${guest.name},\n\nFriendly reminder to kindly submit your RSVP for our wedding on Sunday, 17 January 2027 (RSVP deadline: 3 January 2027) via your personal invitation link:\n\n${link}\n\nThank you so much!\nRichard & Natasha`;
+        const text = encodeURIComponent(msg);
+        return digits ? `https://wa.me/${digits}?text=${text}` : `https://wa.me/?text=${text}`;
+      }
+
+      function renderRsvpSubFilters(stats) {
+        let defs = [];
+        if (rhView === 'responded') {
+          defs = [
+            {id: 'all', label: `All (${stats.responded.length})`},
+            {id: 'attending', label: `Attending (${stats.attending.length})`},
+            {id: 'not-attending', label: `Not attending (${stats.notAttending.length})`}
+          ];
+        } else if (rhView === 'pending') {
+          const sentCount = stats.pending.filter(g => g.invited).length;
+          defs = [
+            {id: 'all', label: `All pending (${stats.pending.length})`},
+            {id: 'invited', label: `Invite sent (${sentCount})`},
+            {id: 'not-invited', label: `Not sent yet (${stats.pending.length - sentCount})`}
+          ];
+        } else {
+          const creates = stats.visibleHistory.filter(h => h.action !== 'update').length;
+          const updates = stats.visibleHistory.length - creates;
+          defs = [
+            {id: 'all', label: `All entries (${stats.visibleHistory.length})`},
+            {id: 'create', label: `Initial (${creates})`},
+            {id: 'update', label: `Updates (${updates})`}
+          ];
+        }
+        if (!defs.some(d => d.id === rhSubFilter)) rhSubFilter = 'all';
+        rhSubFilters.replaceChildren(...defs.map(d => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'gb-filter';
+          b.textContent = d.label;
+          b.setAttribute('aria-pressed', String(rhSubFilter === d.id));
+          b.addEventListener('click', () => { rhSubFilter = d.id; renderRsvpHistory(); });
+          return b;
+        }));
+      }
+
+      function renderRsvpHistory() {
+        syncRsvpSelects();
+        const stats = computeRsvpAnalytics();
+        renderRsvpKpis(stats);
+        renderRsvpDonut(stats);
+        renderRsvpHostChart(stats);
+        renderRsvpTimelineAndEvents(stats);
+        renderRsvpSubFilters(stats);
+
+        for (const btn of rhViewButtons) {
+          const kind = btn.dataset.rhView;
+          btn.setAttribute('aria-pressed', String(kind === rhView));
+          if (kind === 'responded') btn.textContent = `RSVP'd (${stats.responded.length})`;
+          else if (kind === 'pending') btn.textContent = `Hasn't RSVP'd (${stats.pending.length})`;
+          else btn.textContent = `History Log (${stats.visibleHistory.length})`;
+        }
+
+        const query = rhSearch.value.trim().toLowerCase();
+        const hostFilter = rhHostFilter.value;
+        const setHeaders = cols => {
+          const tr = document.createElement('tr');
+          for (const c of cols) { const th = document.createElement('th'); th.textContent = c; tr.append(th); }
+          rhTableHead.replaceChildren(tr);
+        };
+        const makeNameCell = (name, code) => {
+          const td = document.createElement('td');
+          const strong = document.createElement('div');
+          strong.style.fontWeight = '600';
+          strong.textContent = name;
+          td.append(strong);
+          if (code) {
+            const pill = document.createElement('span');
+            pill.className = 'gb-code-pill';
+            pill.textContent = code;
+            td.append(pill);
+          }
+          return td;
+        };
+
+        if (rhView === 'responded') {
+          setHeaders(['Name', 'Host', 'Status', 'Guests', 'Events', 'Last Submitted', 'Action']);
+          const rows = stats.responded.filter(item => {
+            if (rhSubFilter === 'attending' && item.rsvp.attendance !== 'attending') return false;
+            if (rhSubFilter === 'not-attending' && item.rsvp.attendance !== 'not-attending') return false;
+            if (hostFilter && (item.host || '') !== hostFilter) return false;
+            if (query && !`${item.name} ${item.code} ${item.host} ${item.rsvp.events}`.toLowerCase().includes(query)) return false;
+            return true;
+          });
+          const paxShown = rows.reduce((s, r) => s + (r.rsvp.attendance === 'attending' ? Number(r.rsvp.guests) || 0 : 0), 0);
+          rhSummary.textContent = `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`;
+          rhTableBody.replaceChildren(...rows.map(item => {
+            const tr = document.createElement('tr');
+            const tdHost = document.createElement('td'); tdHost.textContent = item.host || '—';
+            const tdStatus = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = `rh-badge ${item.rsvp.attendance === 'attending' ? 'attending' : 'not-attending'}`;
+            badge.textContent = item.rsvp.attendance === 'attending' ? 'Attending' : 'Not attending';
+            tdStatus.append(badge);
+            const tdGuests = document.createElement('td');
+            tdGuests.textContent = item.rsvp.attendance === 'attending' ? `${item.rsvp.guests} / ${item.maxGuests}` : `0 / ${item.maxGuests}`;
+            const tdEvents = document.createElement('td'); tdEvents.textContent = item.rsvp.events || '—';
+            const tdTime = document.createElement('td'); tdTime.style.whiteSpace = 'nowrap'; tdTime.textContent = item.rsvp.submittedAt || '—';
+            const tdAct = document.createElement('td');
+            const btn = document.createElement('button');
+            btn.type = 'button'; btn.className = 'ghost'; btn.style.padding = '5px 10px'; btn.style.fontSize = '.76rem';
+            btn.textContent = 'Update';
+            btn.addEventListener('click', () => prefillRsvpRecord(item.code, item.rsvp));
+            tdAct.append(btn);
+            tr.append(makeNameCell(item.name, item.code), tdHost, tdStatus, tdGuests, tdEvents, tdTime, tdAct);
+            return tr;
+          }));
+          rhEmpty.hidden = rows.length > 0;
+          rhTableWrap.hidden = rows.length === 0;
+        } else if (rhView === 'pending') {
+          setHeaders(['Name', 'Host', 'Max Guests', 'Invite Sent', 'Actions']);
+          const rows = stats.pending.filter(g => {
+            if (rhSubFilter === 'invited' && !g.invited) return false;
+            if (rhSubFilter === 'not-invited' && g.invited) return false;
+            if (hostFilter && (g.host || '') !== hostFilter) return false;
+            if (query && !`${g.name} ${g.code} ${g.host} ${g.phone}`.toLowerCase().includes(query)) return false;
+            return true;
+          });
+          const seatsShown = rows.reduce((s, g) => s + (Number(g.maxGuests) || 2), 0);
+          rhSummary.textContent = `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`;
+          rhTableBody.replaceChildren(...rows.map(g => {
+            const tr = document.createElement('tr');
+            const tdHost = document.createElement('td'); tdHost.textContent = g.host || '—';
+            const tdMax = document.createElement('td'); tdMax.textContent = String(g.maxGuests || 2);
+            const tdSent = document.createElement('td');
+            const badge = document.createElement('span');
+            badge.className = `rh-badge ${g.invited ? 'attending' : 'pending'}`;
+            badge.textContent = g.invited ? 'Sent' : 'Not sent';
+            tdSent.append(badge);
+            const tdAct = document.createElement('td');
+            const actWrap = document.createElement('div'); actWrap.className = 'gb-row-actions';
+            const wa = document.createElement('button');
+            wa.type = 'button'; wa.className = 'gb-wa';
+            wa.textContent = 'Remind WA';
+            wa.addEventListener('click', () => window.open(buildReminderWhatsAppUrl(g), '_blank', 'noopener,noreferrer'));
+            const rec = document.createElement('button');
+            rec.type = 'button'; rec.className = 'ghost';
+            rec.textContent = 'Record RSVP';
+            rec.addEventListener('click', () => prefillRsvpRecord(g.code, null));
+            actWrap.append(wa, rec);
+            tdAct.append(actWrap);
+            tr.append(makeNameCell(g.name, g.code), tdHost, tdMax, tdSent, tdAct);
+            return tr;
+          }));
+          rhEmpty.hidden = rows.length > 0;
+          rhTableWrap.hidden = rows.length === 0;
+        } else {
+          setHeaders(['Submitted at', 'Action', 'Name', 'Host', 'Attendance', 'Guests', 'Events']);
+          const rows = stats.visibleHistory.filter(h => {
+            if (rhSubFilter === 'create' && h.action === 'update') return false;
+            if (rhSubFilter === 'update' && h.action !== 'update') return false;
+            const host = stats.guestByCode.get((h.guestCode || '').toUpperCase())?.host || '';
+            if (hostFilter && host !== hostFilter) return false;
+            if (query && !`${h.name} ${h.guestCode} ${host} ${h.events} ${h.submittedAt}`.toLowerCase().includes(query)) return false;
+            return true;
+          });
+          rhSummary.textContent = `Showing ${rows.length} of ${stats.visibleHistory.length} RSVP history entries`;
+          rhTableBody.replaceChildren(...rows.map(h => {
+            const tr = document.createElement('tr');
+            const host = stats.guestByCode.get((h.guestCode || '').toUpperCase())?.host || '';
+            const tdTime = document.createElement('td'); tdTime.style.whiteSpace = 'nowrap'; tdTime.textContent = h.submittedAt || '—';
+            const tdAction = document.createElement('td');
+            const actBadge = document.createElement('span');
+            actBadge.className = `rh-badge ${h.action === 'update' ? 'update' : 'create'}`;
+            actBadge.textContent = h.action === 'update' ? 'update' : 'create';
+            tdAction.append(actBadge);
+            const tdHost = document.createElement('td'); tdHost.textContent = host || '—';
+            const tdAtt = document.createElement('td');
+            const attBadge = document.createElement('span');
+            attBadge.className = `rh-badge ${h.attendance === 'attending' ? 'attending' : 'not-attending'}`;
+            attBadge.textContent = h.attendance === 'attending' ? 'Attending' : 'Not attending';
+            tdAtt.append(attBadge);
+            const tdGuests = document.createElement('td'); tdGuests.textContent = String(h.guests ?? 0);
+            const tdEvents = document.createElement('td'); tdEvents.textContent = h.events || '—';
+            tr.append(tdTime, tdAction, makeNameCell(h.name, h.guestCode), tdHost, tdAtt, tdGuests, tdEvents);
+            return tr;
+          }));
+          rhEmpty.hidden = rows.length > 0;
+          rhTableWrap.hidden = rows.length === 0;
+        }
+      }
+
+      async function refreshRsvpHistory() {
+        try {
+          const data = await api('/rsvp/admin');
+          rsvpHistory = data.items || [];
+          renderRsvpHistory();
+        } catch (error) {
+          if (error.status === 401) throw error;
+          rsvpHistory = [];
+          rhSummary.textContent = error.message;
+          rhTableWrap.hidden = true;
+          rhEmpty.hidden = true;
+        }
+      }
+
+      async function recordDashboardRsvp(payload) {
+        try {
+          setStatus('Saving RSVP…');
+          const data = await api('/rsvp/admin/record', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+          });
+          if (data.item) rsvpHistory.unshift(data.item);
+          renderRsvpHistory();
+          const suffix = data.sheetSynced ? ' & synced to Google Sheet' : (data.sheetError ? ` (sheet: ${data.sheetError})` : '');
+          setStatus(`Saved RSVP for ${data.item?.name || payload.code}${suffix}.`, data.sheetSynced === false && data.sheetError ? '' : 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
       }
 
       async function refreshGuestBook() {
@@ -1661,6 +2240,7 @@
           await refreshWishlist();
           await refreshWishes();
           await refreshGuestBook();
+          await refreshRsvpHistory();
         } catch (error) {
           authorization = '';
           if (error.status === 401) {
@@ -1760,6 +2340,37 @@
         refreshWishlist().catch(() => {});
         refreshWishes().catch(() => {});
         refreshGuestBook().catch(() => {});
+        refreshRsvpHistory().catch(() => {});
+      });
+      rhIncludeTest.addEventListener('change', renderRsvpHistory);
+      rhHostFilter.addEventListener('change', renderRsvpHistory);
+      rhSearch.addEventListener('input', renderRsvpHistory);
+      for (const btn of rhViewButtons) {
+        btn.addEventListener('click', () => {
+          rhView = btn.dataset.rhView;
+          rhSubFilter = 'all';
+          renderRsvpHistory();
+        });
+      }
+      rhRecGuest.addEventListener('change', () => {
+        const g = guestBook.find(item => item.code === rhRecGuest.value);
+        if (g) {
+          rhRecGuests.max = String(g.maxGuests || 100);
+          if (rhRecAttendance.value === 'attending') rhRecGuests.value = String(Math.min(Number(rhRecGuests.value) || g.maxGuests || 2, g.maxGuests || 100));
+        }
+      });
+      rhRecAttendance.addEventListener('change', syncRsvpRecordFields);
+      rhRecordForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const code = rhRecGuest.value.trim();
+        if (!code) return;
+        const attendance = rhRecAttendance.value;
+        await recordDashboardRsvp({
+          code,
+          attendance,
+          guests: attendance === 'attending' ? Math.max(1, Number.parseInt(rhRecGuests.value, 10) || 1) : 0,
+          events: attendance === 'attending' ? rhRecEvents.value : ''
+        });
       });
       guestBookForm.addEventListener('submit', async event => {
         event.preventDefault();
