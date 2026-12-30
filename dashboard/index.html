@@ -1544,8 +1544,12 @@
           return opt;
         }));
         const current = gbHostFilter.value;
-        gbHostFilter.replaceChildren(new Option('All hosts', ''), ...hosts.map(host => new Option(host, host)));
-        if (hosts.includes(current)) gbHostFilter.value = current;
+        gbHostFilter.replaceChildren(
+          new Option('All hosts', ''),
+          ...hosts.map(host => new Option(host, host)),
+          new Option('Unassigned', '__unassigned__')
+        );
+        if (current === '__unassigned__' || hosts.includes(current)) gbHostFilter.value = current;
       }
 
       function guestBookRowElement(item) {
@@ -1715,7 +1719,12 @@
         const filtered = visible.filter(item => {
           if (gbFilter === 'invited' && !item.invited) return false;
           if (gbFilter === 'not-invited' && item.invited) return false;
-          if (hostFilter && (item.host || '') !== hostFilter) return false;
+          const itemHost = (item.host || '').trim();
+          if (hostFilter === '__unassigned__') {
+            if (itemHost && itemHost !== '-') return false;
+          } else if (hostFilter && itemHost !== hostFilter) {
+            return false;
+          }
           if (query) {
             const hay = `${item.name} ${item.phone} ${item.host} ${item.code}`.toLowerCase();
             if (!hay.includes(query)) return false;
