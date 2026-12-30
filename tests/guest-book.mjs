@@ -16,7 +16,7 @@ assert.match(page, /<option value="both" selected>Holy Matrimony &amp; Reception
 assert.match(page, /data-gb-filter="all"/);
 assert.match(page, /data-gb-filter="invited"/);
 assert.match(page, /data-gb-filter="not-invited"/);
-assert.match(page, /https:\/\/wa\.me\//, 'WhatsApp send links open wa.me with pre-filled text');
+assert.match(page, /https:\/\/api\.whatsapp\.com\/send\//, 'WhatsApp send links use api.whatsapp.com/send to preserve UTF-8 emojis');
 assert.match(page, /className = 'gb-check'/, 'each guest row has an invited check toggle button');
 assert.match(page, /const visible = guestBook\.filter\(g => !isTestEntry\(g\.name, g\.code\)\)/, 'Guest Book excludes testing accounts');
 assert.match(page, /invitation\$\{[^}]*\}/, 'Guest Book summary labels counts as invitations');
