@@ -20,6 +20,8 @@ assert.match(page, /https:\/\/wa\.me\//, 'WhatsApp send links open wa.me with pr
 assert.match(page, /className = 'gb-check'/, 'each guest row has an invited check toggle button');
 assert.match(page, /const visible = guestBook\.filter\(g => !isTestEntry\(g\.name, g\.code\)\)/, 'Guest Book excludes testing accounts');
 assert.match(page, /invitation\$\{[^}]*\}/, 'Guest Book summary labels counts as invitations');
+assert.match(page, /new Option\('Unassigned', '__unassigned__'\)/, 'Guest Book host filter offers Unassigned');
+assert.match(page, /WhatsApp Number<\/strong> is left empty/, 'Guest Book explains empty WhatsApp Number Send WA behavior');
 
 // 2. Real SQLite + schema.sql test of /guestbook/admin/* routes.
 const sqlite = new DatabaseSync(':memory:');

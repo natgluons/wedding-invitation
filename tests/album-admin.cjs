@@ -38,9 +38,9 @@ const fieldOrder = ['giftName', 'giftImage', 'giftPrice', 'giftLink', 'giftDescr
   .map(id => page.indexOf(`for="${id}"`));
 assert.ok(fieldOrder.every((position, index) => position >= 0 && (index === 0 || position > fieldOrder[index - 1])),
   'the gift form fields follow the requested order');
-assert.match(page, /Price or note \(optional\)/);
-assert.match(page, /Link \(optional\)/);
-assert.match(page, /Description \(optional\)/);
+assert.match(page, /Price or note <span class="gb-optional">\(optional\)<\/span>/);
+assert.match(page, /Link <span class="gb-optional">\(optional\)<\/span>/);
+assert.match(page, /Description <span class="gb-optional">\(optional\)<\/span>/);
 assert.match(page, /id="giftLink"[^>]*placeholder="Optional"/);
 assert.match(page, /id="giftDescription"[^>]*placeholder="Optional"/);
 for (const action of ['edit', 'hide', 'release', 'remove', 'up', 'down']) {
