@@ -390,7 +390,7 @@
           <label for="gbName"><span class="gb-label-text">Name <span class="gb-required" aria-hidden="true">*</span></span>
             <input id="gbName" name="gbName" maxlength="120" placeholder="Guest name" required />
           </label>
-          <label for="gbPhone">Phone (WhatsApp)
+          <label for="gbPhone">WhatsApp Number
             <input id="gbPhone" name="gbPhone" type="tel" maxlength="32" placeholder="0812… or +62…" />
           </label>
           <label for="gbGuests">Guests
@@ -426,7 +426,7 @@
             <select id="gbHostFilter" aria-label="Filter by host">
               <option value="">All hosts</option>
             </select>
-            <input id="gbSearch" type="search" placeholder="Search name, phone, host…" aria-label="Search guests" />
+            <input id="gbSearch" type="search" placeholder="Search name, WhatsApp, host…" aria-label="Search guests" />
           </div>
         </div>
 
@@ -438,7 +438,7 @@
               <tr>
                 <th title="WhatsApp invitation sent">Sent</th>
                 <th>Name</th>
-                <th>Phone</th>
+                <th>WhatsApp Number</th>
                 <th>Guests</th>
                 <th>Invited to</th>
                 <th>Host</th>
@@ -1284,7 +1284,7 @@
         phoneInput.value = item.phone || '';
         phoneInput.placeholder = '0812…';
         phoneInput.maxLength = 32;
-        phoneInput.setAttribute('aria-label', `Phone for ${item.name}`);
+        phoneInput.setAttribute('aria-label', `WhatsApp number for ${item.name}`);
         tdPhone.append(phoneInput);
 
         // 4. Guests count
