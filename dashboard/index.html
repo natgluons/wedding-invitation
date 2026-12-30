@@ -1739,8 +1739,8 @@
         });
         gbPage = page;
         gbSummary.textContent = filtered.length > PAGE_SIZE
-          ? `Showing ${start + 1}–${end} of ${filtered.length} invitation${filtered.length === 1 ? '' : 's'} (${total} total) · ${totalPeople} people invited`
-          : `Showing ${filtered.length} of ${total} invitation${total === 1 ? '' : 's'} · ${totalPeople} people invited`;
+          ? `Showing ${start + 1}–${end} of ${filtered.length} invitation${filtered.length === 1 ? '' : 's'} (${total} total) · ${totalPeople} pax invited`
+          : `Showing ${filtered.length} of ${total} invitation${total === 1 ? '' : 's'} · ${totalPeople} pax invited`;
         gbTableBody.replaceChildren(...filtered.slice(start, end).map(guestBookRowElement));
         gbEmpty.hidden = filtered.length > 0;
         gbTableWrap.hidden = filtered.length === 0;
@@ -1877,19 +1877,19 @@
           makeKpi(
             'Attending',
             `${stats.attending.length} parties`,
-            `${stats.confirmedPax} guests confirmed · ${pct(stats.attending.length, stats.responded.length)} of responses`,
+            `${stats.confirmedPax} pax confirmed · ${pct(stats.attending.length, stats.responded.length)} of responses`,
             'is-green'
           ),
           makeKpi(
             'Not Attending',
             `${stats.notAttending.length} parties`,
-            `${stats.declinedSeats} seats declined · ${pct(stats.notAttending.length, stats.responded.length)} of responses`,
+            `${stats.declinedSeats} pax declined · ${pct(stats.notAttending.length, stats.responded.length)} of responses`,
             'is-red'
           ),
           makeKpi(
             'Confirmed by Event',
-            `${stats.receptionTotalPax} Reception`,
-            `${stats.holyTotalPax} Holy Matrimony · ${stats.bothParties} parties attending both`
+            `${stats.receptionTotalPax} pax · Reception`,
+            `${stats.holyTotalPax} pax · Holy Matrimony · ${stats.bothParties} parties attending both`
           )
         );
       }
@@ -1899,8 +1899,8 @@
         const r = 56, cx = 78, cy = 78, circ = 2 * Math.PI * r;
         const segments = [
           {label: 'Attending', count: stats.attending.length, sub: `${stats.confirmedPax} pax`, color: '#5f7345'},
-          {label: 'Not attending', count: stats.notAttending.length, sub: `${stats.declinedSeats} seats`, color: '#9d4146'},
-          {label: "Hasn't RSVP'd", count: stats.pending.length, sub: `${stats.pendingSeats} seats`, color: '#dfd2be'}
+          {label: 'Not attending', count: stats.notAttending.length, sub: `${stats.declinedSeats} pax`, color: '#9d4146'},
+          {label: "Hasn't RSVP'd", count: stats.pending.length, sub: `${stats.pendingSeats} pax`, color: '#dfd2be'}
         ];
         const svg = svgEl('svg', {class: 'rh-donut-svg', viewBox: '0 0 156 156', role: 'img', 'aria-label': `RSVP breakdown: ${stats.attending.length} attending, ${stats.notAttending.length} not attending, ${stats.pending.length} pending`});
         svg.append(svgEl('circle', {cx, cy, r, fill: 'none', stroke: '#ece3d2', 'stroke-width': 20}));
@@ -2192,8 +2192,8 @@
           }, COMPACT_PAGE_SIZE);
           rhPage = page;
           rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
-            ? `Showing ${start + 1}–${end} of ${rows.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`
-            : `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`;
+            ? `Showing ${start + 1}–${end} of ${rows.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed pax`
+            : `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed pax`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(item => {
             const tr = document.createElement('tr');
             const tdHost = document.createElement('td'); tdHost.textContent = item.host || '—';
@@ -2233,8 +2233,8 @@
           }, COMPACT_PAGE_SIZE);
           rhPage = page;
           rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
-            ? `Showing ${start + 1}–${end} of ${rows.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`
-            : `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`;
+            ? `Showing ${start + 1}–${end} of ${rows.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} pax awaiting reply`
+            : `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} pax awaiting reply`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(g => {
             const tr = document.createElement('tr');
             const tdHost = document.createElement('td'); tdHost.textContent = g.host || '—';
