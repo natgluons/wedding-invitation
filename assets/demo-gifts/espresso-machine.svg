@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#efe4d4"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#6e4b3a" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <rect x="130" y="95" width="140" height="190" rx="14" fill="#d9cbb8" stroke="#6e4b3a" stroke-width="4"/>
+    <rect x="148" y="115" width="104" height="52" rx="6" fill="#f7f1e6" stroke="#6e4b3a" stroke-width="3"/>
+    <circle cx="200" cy="141" r="14" fill="#9d4146" opacity="0.85"/>
+    <rect x="186" y="178" width="28" height="20" rx="4" fill="#6e4b3a"/>
+    <path d="M180 218 h40 v28 a14 14 0 0 1 -14 14 h-12 a14 14 0 0 1 -14 -14 z" fill="#fffdf8" stroke="#6e4b3a" stroke-width="3.5"/>
+    <path d="M220 225 h10 a8 8 0 0 1 0 16 h-10" fill="none" stroke="#6e4b3a" stroke-width="3.5"/>
+    <rect x="122" y="275" width="156" height="16" rx="6" fill="#8b6f56"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#6e4b3a" opacity="0.88">Espresso Machine</text>
+</svg>

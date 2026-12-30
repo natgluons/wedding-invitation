@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f0e8dc"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#6e5a4d" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <rect x="125" y="138" width="150" height="132" rx="28" fill="#fffdf8" stroke="#6e5a4d" stroke-width="4"/>
+    <path d="M135 138 c0 -22 25 -32 65 -32 s65 10 65 32 z" fill="#e5d7c3" stroke="#6e5a4d" stroke-width="4"/>
+    <rect x="172" y="180" width="56" height="22" rx="6" fill="#6e5a4d"/>
+    <circle cx="200" cy="191" r="4" fill="#9d4146"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#6e5a4d" opacity="0.88">Smart Rice Cooker</text>
+</svg>

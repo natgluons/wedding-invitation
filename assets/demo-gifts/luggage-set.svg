@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#efe7da"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#6f5b4b" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <rect x="155" y="78" width="60" height="44" rx="6" fill="none" stroke="#6f5b4b" stroke-width="4"/>
+    <rect x="125" y="118" width="120" height="156" rx="14" fill="#d8c5a6" stroke="#6f5b4b" stroke-width="4"/>
+    <line x1="158" y1="136" x2="158" y2="256" stroke="#6f5b4b" stroke-width="3" opacity="0.45"/>
+    <line x1="185" y1="136" x2="185" y2="256" stroke="#6f5b4b" stroke-width="3" opacity="0.45"/>
+    <line x1="212" y1="136" x2="212" y2="256" stroke="#6f5b4b" stroke-width="3" opacity="0.45"/>
+    <circle cx="145" cy="282" r="8" fill="#6f5b4b"/>
+    <circle cx="225" cy="282" r="8" fill="#6f5b4b"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#6f5b4b" opacity="0.88">Carry-On Luggage</text>
+</svg>

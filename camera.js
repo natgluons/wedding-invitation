@@ -89,6 +89,7 @@
     usedLabel.textContent = `${used} uploaded${pendingUploadCount ? ` · ${pendingUploadCount} waiting to upload` : ''}`;
   }
   const photoUrl = photo => {
+    if (photo.url) return photo.url;
     if (!publicMode) return `${endpoint}/camera/photo/${encodeURIComponent(photo.id)}?code=${encodeURIComponent(code)}`;
     const query = new URLSearchParams();
     if (publicOpen) query.set('open', '1');

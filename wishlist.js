@@ -465,7 +465,7 @@
     // the shop's CDN. `imagePath` is a same-origin path relative to the Worker
     // origin, which is where `image` used to point.
     const base = workerBase();
-    const stored = typeof gift.imagePath === 'string' && gift.imagePath.startsWith('/wishlist/image/')
+    const stored = typeof gift.imagePath === 'string' && (gift.imagePath.startsWith('/wishlist/image/') || gift.imagePath.startsWith('/assets/demo-gifts/'))
       ? new URL(gift.imagePath, base || window.location.href).href
       : '';
     return {

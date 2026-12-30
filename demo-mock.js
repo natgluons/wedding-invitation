@@ -72,17 +72,17 @@
   ];
 
   const DEMO_WISHLIST = [
-    {id: 'espresso-machine', name: 'Espresso Machine', description: 'For slow Sunday mornings together.', image: '', link: 'https://example.com/espresso', price: 'Rp 2.800.000', hidden: false, sort: 0, hasImage: false, imagePath: '', imageBytes: 0, claimed: true, claimedBy: 'Alex & Taylor', mine: false},
-    {id: 'linen-bedding', name: 'Linen Bedding Set', description: 'Warm neutral cotton-linen sheets.', image: '', link: 'https://example.com/linen', price: 'Rp 1.400.000', hidden: false, sort: 1, hasImage: false, imagePath: '', imageBytes: 0, claimed: true, claimedBy: 'Jordan Lee', mine: false},
-    {id: 'ceramic-dinnerware', name: 'Ceramic Dinnerware Set', description: 'Table setting for four.', image: '', link: 'https://example.com/dinnerware', price: 'Rp 1.250.000', hidden: false, sort: 2, hasImage: false, imagePath: '', imageBytes: 0, claimed: false, claimedBy: '', mine: false},
-    {id: 'stand-mixer', name: 'Stand Mixer', description: 'For weekend baking projects.', image: '', link: 'https://example.com/mixer', price: 'Rp 3.500.000', hidden: false, sort: 3, hasImage: false, imagePath: '', imageBytes: 0, claimed: false, claimedBy: '', mine: false},
-    {id: 'air-purifier', name: 'Air Purifier', description: 'Quiet HEPA filter for the bedroom.', image: '', link: 'https://example.com/purifier', price: 'Rp 1.900.000', hidden: false, sort: 4, hasImage: false, imagePath: '', imageBytes: 0, claimed: true, claimedBy: 'Sam & Casey', mine: false},
-    {id: 'cast-iron-pot', name: 'Cast Iron Dutch Oven', description: 'For comforting soups and stews.', image: '', link: 'https://example.com/dutch-oven', price: 'Rp 1.600.000', hidden: false, sort: 5, hasImage: false, imagePath: '', imageBytes: 0, claimed: false, claimedBy: '', mine: false},
-    {id: 'luggage-set', name: 'Carry-On Luggage Pair', description: 'Ready for our honeymoon travels.', image: '', link: 'https://example.com/luggage', price: 'Rp 2.400.000', hidden: false, sort: 6, hasImage: false, imagePath: '', imageBytes: 0, claimed: false, claimedBy: '', mine: false},
-    {id: 'kettle', name: 'Gooseneck Electric Kettle', description: 'Temperature-controlled pour over.', image: '', link: 'https://example.com/kettle', price: 'Rp 850.000', hidden: false, sort: 7, hasImage: false, imagePath: '', imageBytes: 0, claimed: false, claimedBy: '', mine: false},
-    {id: 'towel-set', name: 'Organic Bath Towel Set', description: 'Plush hotel-grade cotton towels.', image: '', link: 'https://example.com/towels', price: 'Rp 650.000', hidden: false, sort: 8, hasImage: false, imagePath: '', imageBytes: 0, claimed: true, claimedBy: 'Hannah Kim', mine: false},
-    {id: 'cutlery-set', name: 'Brushed Gold Cutlery Set', description: '24-piece dining flatware set.', image: '', link: 'https://example.com/cutlery', price: 'Rp 950.000', hidden: false, sort: 9, hasImage: false, imagePath: '', imageBytes: 0, claimed: false, claimedBy: '', mine: false},
-    {id: 'rice-cooker', name: 'Smart Rice Cooker', description: 'Everyday kitchen essential.', image: '', link: 'https://example.com/cooker', price: 'Rp 1.100.000', hidden: false, sort: 10, hasImage: false, imagePath: '', imageBytes: 0, claimed: false, claimedBy: '', mine: false}
+    {id: 'espresso-machine', name: 'Espresso Machine', description: 'For slow Sunday mornings together.', image: '/assets/demo-gifts/espresso-machine.svg', link: 'https://example.com/espresso', price: 'Rp 2.800.000', hidden: false, sort: 0, hasImage: true, imagePath: '/assets/demo-gifts/espresso-machine.svg', imageBytes: 14336, claimed: true, claimedBy: 'Alex & Taylor', mine: false},
+    {id: 'linen-bedding', name: 'Linen Bedding Set', description: 'Warm neutral cotton-linen sheets.', image: '/assets/demo-gifts/linen-bedding.svg', link: 'https://example.com/linen', price: 'Rp 1.400.000', hidden: false, sort: 1, hasImage: true, imagePath: '/assets/demo-gifts/linen-bedding.svg', imageBytes: 12288, claimed: true, claimedBy: 'Jordan Lee', mine: false},
+    {id: 'ceramic-dinnerware', name: 'Ceramic Dinnerware Set', description: 'Table setting for four.', image: '/assets/demo-gifts/ceramic-dinnerware.svg', link: 'https://example.com/dinnerware', price: 'Rp 1.250.000', hidden: false, sort: 2, hasImage: true, imagePath: '/assets/demo-gifts/ceramic-dinnerware.svg', imageBytes: 11264, claimed: false, claimedBy: '', mine: false},
+    {id: 'stand-mixer', name: 'Stand Mixer', description: 'For weekend baking projects.', image: '/assets/demo-gifts/stand-mixer.svg', link: 'https://example.com/mixer', price: 'Rp 3.500.000', hidden: false, sort: 3, hasImage: true, imagePath: '/assets/demo-gifts/stand-mixer.svg', imageBytes: 15360, claimed: false, claimedBy: '', mine: false},
+    {id: 'air-purifier', name: 'Air Purifier', description: 'Quiet HEPA filter for the bedroom.', image: '/assets/demo-gifts/air-purifier.svg', link: 'https://example.com/purifier', price: 'Rp 1.900.000', hidden: false, sort: 4, hasImage: true, imagePath: '/assets/demo-gifts/air-purifier.svg', imageBytes: 13312, claimed: true, claimedBy: 'Sam & Casey', mine: false},
+    {id: 'cast-iron-pot', name: 'Cast Iron Dutch Oven', description: 'For comforting soups and stews.', image: '/assets/demo-gifts/cast-iron-pot.svg', link: 'https://example.com/dutch-oven', price: 'Rp 1.600.000', hidden: false, sort: 5, hasImage: true, imagePath: '/assets/demo-gifts/cast-iron-pot.svg', imageBytes: 12288, claimed: false, claimedBy: '', mine: false},
+    {id: 'luggage-set', name: 'Carry-On Luggage Pair', description: 'Ready for our honeymoon travels.', image: '/assets/demo-gifts/luggage-set.svg', link: 'https://example.com/luggage', price: 'Rp 2.400.000', hidden: false, sort: 6, hasImage: true, imagePath: '/assets/demo-gifts/luggage-set.svg', imageBytes: 14336, claimed: false, claimedBy: '', mine: false},
+    {id: 'kettle', name: 'Gooseneck Electric Kettle', description: 'Temperature-controlled pour over.', image: '/assets/demo-gifts/kettle.svg', link: 'https://example.com/kettle', price: 'Rp 850.000', hidden: false, sort: 7, hasImage: true, imagePath: '/assets/demo-gifts/kettle.svg', imageBytes: 11264, claimed: false, claimedBy: '', mine: false},
+    {id: 'towel-set', name: 'Organic Bath Towel Set', description: 'Plush hotel-grade cotton towels.', image: '/assets/demo-gifts/towel-set.svg', link: 'https://example.com/towels', price: 'Rp 650.000', hidden: false, sort: 8, hasImage: true, imagePath: '/assets/demo-gifts/towel-set.svg', imageBytes: 10240, claimed: true, claimedBy: 'Hannah Kim', mine: false},
+    {id: 'cutlery-set', name: 'Brushed Gold Cutlery Set', description: '24-piece dining flatware set.', image: '/assets/demo-gifts/cutlery-set.svg', link: 'https://example.com/cutlery', price: 'Rp 950.000', hidden: false, sort: 9, hasImage: true, imagePath: '/assets/demo-gifts/cutlery-set.svg', imageBytes: 11264, claimed: false, claimedBy: '', mine: false},
+    {id: 'rice-cooker', name: 'Smart Rice Cooker', description: 'Everyday kitchen essential.', image: '/assets/demo-gifts/rice-cooker.svg', link: 'https://example.com/cooker', price: 'Rp 1.100.000', hidden: false, sort: 10, hasImage: true, imagePath: '/assets/demo-gifts/rice-cooker.svg', imageBytes: 12288, claimed: false, claimedBy: '', mine: false}
   ];
 
   const json = (data, status = 200) => new Response(JSON.stringify(data), {
@@ -91,17 +91,21 @@
   });
 
   if (window.WEDDING_CONFIG) {
-    window.WEDDING_CONFIG.rsvpEndpoint = 'https://wedding-invitation-validation.richardputra2910.workers.dev/rsvp';
+    window.WEDDING_CONFIG.cameraEndpoint = window.location.origin;
+    window.WEDDING_CONFIG.validationEndpoint = window.location.origin + '/validate';
+    window.WEDDING_CONFIG.rsvpEndpoint = window.location.origin + '/rsvp';
   }
 
   window.fetch = async (input, init = {}) => {
     const urlStr = typeof input === 'string' ? input : (input && input.url) || '';
     let url;
     try { url = new URL(urlStr, window.location.origin); } catch { return realFetch(input, init); }
-    const isWorker = url.hostname.endsWith('.workers.dev') || url.hostname === 'script.google.com';
-    if (!isWorker) return realFetch(input, init);
-
     const path = url.pathname;
+    const isMockApi = url.hostname.endsWith('.workers.dev') || url.hostname === 'script.google.com' ||
+      ['/validate', '/public-content', '/rsvp', '/wishes', '/wishlist/claim'].includes(path) ||
+      path.startsWith('/camera/') || path.startsWith('/wishes/') || path.startsWith('/guestbook/') ||
+      path.startsWith('/rsvp/') || path.startsWith('/wishlist/admin');
+    if (!isMockApi) return realFetch(input, init);
     const method = (init.method || 'GET').toUpperCase();
     const parseBody = () => {
       try { return JSON.parse(init.body || '{}'); } catch { return {}; }
@@ -265,6 +269,12 @@
       };
       DEMO_RSVP_HISTORY.unshift(item);
       return json({ok: true, item});
+    }
+
+    if (path.startsWith('/wishlist/image/') && method === 'GET') {
+      const id = decodeURIComponent(path.slice('/wishlist/image/'.length));
+      const item = DEMO_WISHLIST.find(w => w.id === id);
+      return realFetch((item && item.image) || '/assets/demo-gifts/espresso-machine.svg');
     }
 
     if (path === '/wishlist/admin' && method === 'GET') {

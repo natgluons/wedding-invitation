@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f2ebe0"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#7b6a58" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <rect x="85" y="140" width="230" height="130" rx="12" fill="#e5d7c3" stroke="#7b6a58" stroke-width="4"/>
+    <rect x="105" y="115" width="85" height="46" rx="10" fill="#fffdf8" stroke="#7b6a58" stroke-width="3.5"/>
+    <rect x="210" y="115" width="85" height="46" rx="10" fill="#fffdf8" stroke="#7b6a58" stroke-width="3.5"/>
+    <path d="M85 180 Q200 198 315 180 L315 270 L85 270 Z" fill="#d4c0a5" stroke="#7b6a58" stroke-width="3.5"/>
+    <line x1="85" y1="220" x2="315" y2="220" stroke="#fffdf8" stroke-width="2.5" opacity="0.7"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#7b6a58" opacity="0.88">Linen Bedding Set</text>
+</svg>

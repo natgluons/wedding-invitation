@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f2e7dc"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#9d4146" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <rect x="112" y="168" width="176" height="92" rx="18" fill="#9d4146" stroke="#6e292e" stroke-width="4"/>
+    <path d="M108 168 h184 c0 -24 -36 -38 -92 -38 c-56 0 -92 14 -92 38 z" fill="#b45156" stroke="#6e292e" stroke-width="4"/>
+    <ellipse cx="200" cy="124" rx="18" ry="10" fill="#d8c5a6" stroke="#6e292e" stroke-width="3"/>
+    <path d="M92 184 h20 M288 184 h20" stroke="#6e292e" stroke-width="7" stroke-linecap="round"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#9d4146" opacity="0.88">Cast Iron Dutch Oven</text>
+</svg>

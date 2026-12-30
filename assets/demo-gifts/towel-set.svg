@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f1ebe1"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#7b6a58" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <rect x="112" y="198" width="176" height="44" rx="14" fill="#d8c5a6" stroke="#7b6a58" stroke-width="3.5"/>
+    <rect x="122" y="156" width="156" height="42" rx="14" fill="#e8dcc8" stroke="#7b6a58" stroke-width="3.5"/>
+    <rect x="134" y="116" width="132" height="40" rx="14" fill="#fffdf8" stroke="#7b6a58" stroke-width="3.5"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#7b6a58" opacity="0.88">Organic Towel Set</text>
+</svg>

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f4ece0"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#3c2b2a" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <rect x="128" y="264" width="144" height="14" rx="6" fill="#7b6a58"/>
+    <path d="M150 132 h100 l12 132 h-124 z" fill="#3c2b2a"/>
+    <path d="M144 176 c-36 -8 -30 -56 -56 -52" fill="none" stroke="#3c2b2a" stroke-width="9" stroke-linecap="round"/>
+    <path d="M254 152 h26 c12 0 18 10 18 28 v32 c0 16 -8 24 -22 24 h-16" fill="none" stroke="#3c2b2a" stroke-width="9" stroke-linecap="round"/>
+    <ellipse cx="200" cy="132" rx="50" ry="9" fill="#6e5a4d"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#3c2b2a" opacity="0.88">Gooseneck Kettle</text>
+</svg>

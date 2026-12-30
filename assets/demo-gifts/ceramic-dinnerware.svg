@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
+  <rect width="400" height="400" fill="#f3eadc"/>
+  <rect x="18" y="18" width="364" height="364" rx="24" fill="none" stroke="#8c584c" stroke-opacity="0.16" stroke-width="2"/>
+  
+    <circle cx="175" cy="200" r="82" fill="#fffdf8" stroke="#8c584c" stroke-width="4"/>
+    <circle cx="175" cy="200" r="56" fill="#f7f1e6" stroke="#8c584c" stroke-width="2.5"/>
+    <circle cx="255" cy="225" r="46" fill="#efe2d0" stroke="#8c584c" stroke-width="3.5"/>
+    <path d="M232 225 a23 23 0 0 0 46 0" fill="none" stroke="#8c584c" stroke-width="2.5"/>
+    <rect x="115" y="110" width="120" height="10" rx="5" fill="#9d4146" opacity="0.25"/>
+  
+  <text x="200" y="348" text-anchor="middle" font-family="Georgia, serif" font-size="22" fill="#8c584c" opacity="0.88">Ceramic Dinnerware</text>
+</svg>
