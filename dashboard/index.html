@@ -1144,7 +1144,7 @@
         const {page, start, end} = renderPager(wishlistPager, wishlistPage, gifts.length, next => {
           wishlistPage = next;
           renderWishlistPage();
-        });
+        }, COMPACT_PAGE_SIZE);
         wishlistPage = page;
         giftGrid.replaceChildren();
         gifts.slice(start, end).forEach((item, localIdx) => giftGrid.append(giftCard(item, edge, start + localIdx)));
