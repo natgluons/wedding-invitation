@@ -384,7 +384,7 @@
       <div id="photosPanel" role="tabpanel" aria-labelledby="photosTab">
         <label class="dropzone" id="dropzone" for="fileInput">
           <span class="dropzone-title">Add photos</span>
-          <span class="dropzone-note">JPEG, PNG or WebP · up to 12 MB each.</span>
+          <span class="dropzone-note">JPEG, PNG or WebP · automatically resized to 1280px for fast loading.</span>
         </label>
         <p id="albumState" class="state"></p>
         <input id="fileInput" type="file" accept="image/jpeg,image/png,image/webp" multiple hidden />
@@ -784,6 +784,32 @@
       // Worker has no image decoder of its own.
       const IMAGE_MAX_EDGE = 900;
       const IMAGE_QUALITY = 0.82;
+      const ALBUM_PHOTO_MAX_EDGE = 1280;
+      const ALBUM_PHOTO_QUALITY = 0.78;
+
+      async function resizeAlbumPhoto(file) {
+        try {
+          const bitmap = await createImageBitmap(file);
+          const longest = Math.max(bitmap.width, bitmap.height);
+          const scale = Math.min(1, ALBUM_PHOTO_MAX_EDGE / longest);
+          const width = Math.max(1, Math.round(bitmap.width * scale));
+          const height = Math.max(1, Math.round(bitmap.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const context = canvas.getContext('2d');
+          context.drawImage(bitmap, 0, 0, width, height);
+          bitmap.close?.();
+          let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', ALBUM_PHOTO_QUALITY));
+          let type = 'image/webp';
+          if (!blob) {
+            blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+            type = 'image/jpeg';
+          }
+          if (blob && (scale < 1 || blob.size < file.size)) return {blob, type};
+        } catch {}
+        return {blob: file, type: file.type};
+      }
 
       async function shrinkImage(blob) {
         const bitmap = await createImageBitmap(blob);
@@ -2295,13 +2321,14 @@
             continue;
           }
           try {
-            row.textContent = `${file.name} — uploading…`;
+            row.textContent = `${file.name} — resizing & uploading…`;
+            const prepared = await resizeAlbumPhoto(file);
             await api('/camera/admin/upload', {
               method: 'POST',
-              headers: { 'Content-Type': file.type },
-              body: file
+              headers: { 'Content-Type': prepared.type },
+              body: prepared.blob
             });
-            row.textContent = `${file.name} — added`;
+            row.textContent = `${file.name} — added (${Math.max(1, Math.round(prepared.blob.size / 1024))} KB)`;
             row.dataset.kind = 'done';
             added++;
           } catch (error) {

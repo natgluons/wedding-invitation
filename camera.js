@@ -231,6 +231,32 @@
       if (delay) revealTimer = setTimeout(() => { state().catch(() => {}); }, Math.min(delay, 2147483647));
     }
   }
+  const PHOTO_MAX_EDGE = 1280;
+  const PHOTO_QUALITY = 0.78;
+  async function resizePhotoForAlbum(file) {
+    if (typeof createImageBitmap !== 'function') return file;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const longest = Math.max(bitmap.width, bitmap.height);
+      const scale = Math.min(1, PHOTO_MAX_EDGE / longest);
+      const width = Math.max(1, Math.round(bitmap.width * scale));
+      const height = Math.max(1, Math.round(bitmap.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width; canvas.height = height;
+      canvas.getContext('2d').drawImage(bitmap, 0, 0, width, height);
+      bitmap.close?.();
+      let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/webp', PHOTO_QUALITY));
+      let type = 'image/webp';
+      if (!blob) {
+        blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+        type = 'image/jpeg';
+      }
+      if (blob && (scale < 1 || blob.size < file.size)) {
+        return new File([blob], `wedding-${Date.now()}.${type === 'image/webp' ? 'webp' : 'jpg'}`, {type});
+      }
+    } catch {}
+    return file;
+  }
   async function queueFile(file) {
     if (!file) return;
     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024) { setStatus('Choose a JPEG, PNG or WebP photo under 12 MB.'); return; }
@@ -238,7 +264,8 @@
     if (!unlocked) { setStatus('Your film roll is ready. It opens before the celebration.'); return; }
     if (closed) { setStatus('The camera is closed.'); return; }
     if (!unlimited && used + (await allQueued()).length >= exposureLimit) { setStatus('Your film roll is full.'); return; }
-    await transact('readwrite', store => store.add({code:queueCode,blob:file,type:file.type,createdAt:Date.now()}));
+    const prepared = await resizePhotoForAlbum(file);
+    await transact('readwrite', store => store.add({code:queueCode,blob:prepared,type:prepared.type,createdAt:Date.now()}));
     await drawQueue(); setStatus('Photo saved on this device. Uploading when there is a connection…'); await flushQueue();
   }
   async function flushQueue() {
@@ -298,12 +325,15 @@
     if (!stream) return;
     const track = stream.getVideoTracks()[0];
     const settings = track?.getSettings?.() || {};
-    const width = settings.width || preview.videoWidth || 1280;
-    const height = settings.height || preview.videoHeight || 720;
+    const rawW = settings.width || preview.videoWidth || 1280;
+    const rawH = settings.height || preview.videoHeight || 720;
+    const scale = Math.min(1, PHOTO_MAX_EDGE / Math.max(rawW, rawH));
+    const width = Math.max(1, Math.round(rawW * scale));
+    const height = Math.max(1, Math.round(rawH * scale));
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
     canvas.getContext('2d').drawImage(preview, 0, 0, width, height);
-    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.9));
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
     stopStream();
     if (!blob) { setStatus('Could not capture that frame. Try again.'); return; }
     await queueFile(new File([blob], `wedding-${Date.now()}.jpg`, {type:'image/jpeg'}));
