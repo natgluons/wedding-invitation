@@ -752,12 +752,13 @@
       let rhView = 'responded';
       let rhSubFilter = 'all';
       const PAGE_SIZE = 20;
+      const COMPACT_PAGE_SIZE = 10;
       let photosPage = 1;
       let wishlistPage = 1;
       let wishesPage = 1;
       let gbPage = 1;
       let rhPage = 1;
-      const WISHES_PAGE = PAGE_SIZE;
+      const WISHES_PAGE = COMPACT_PAGE_SIZE;
       let wishes = [];
       let wishesSource = 'sheet';
       let wishesTotal = 0;
@@ -802,16 +803,16 @@
         for (const url of objectUrls) URL.revokeObjectURL(url);
         objectUrls.clear();
       };
-      function renderPager(container, page, totalItems, onPage) {
+      function renderPager(container, page, totalItems, onPage, pageSize = PAGE_SIZE) {
         if (!totalItems) {
           container.hidden = true;
           container.replaceChildren();
           return {page: 1, start: 0, end: 0, totalPages: 1};
         }
-        const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+        const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
         const current = Math.max(1, Math.min(page, totalPages));
-        const start = (current - 1) * PAGE_SIZE;
-        const end = Math.min(start + PAGE_SIZE, totalItems);
+        const start = (current - 1) * pageSize;
+        const end = Math.min(start + pageSize, totalItems);
         const prevBtn = document.createElement('button');
         prevBtn.type = 'button';
         prevBtn.className = 'ghost';
@@ -2188,9 +2189,9 @@
           const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
             rhPage = next;
             renderRsvpHistory();
-          });
+          }, COMPACT_PAGE_SIZE);
           rhPage = page;
-          rhSummary.textContent = rows.length > PAGE_SIZE
+          rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
             ? `Showing ${start + 1}–${end} of ${rows.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`
             : `Showing ${rows.length} of ${stats.responded.length} RSVP'd parties (${pct(stats.responded.length, stats.totalParties)} of invited) · ${paxShown} confirmed guests`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(item => {
@@ -2229,9 +2230,9 @@
           const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
             rhPage = next;
             renderRsvpHistory();
-          });
+          }, COMPACT_PAGE_SIZE);
           rhPage = page;
-          rhSummary.textContent = rows.length > PAGE_SIZE
+          rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
             ? `Showing ${start + 1}–${end} of ${rows.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`
             : `Showing ${rows.length} of ${stats.pending.length} parties who haven't RSVP'd (${pct(stats.pending.length, stats.totalParties)} of invited) · ${seatsShown} seats awaiting reply`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(g => {
@@ -2273,9 +2274,9 @@
           const {page, start, end} = renderPager(rhPager, rhPage, rows.length, next => {
             rhPage = next;
             renderRsvpHistory();
-          });
+          }, COMPACT_PAGE_SIZE);
           rhPage = page;
-          rhSummary.textContent = rows.length > PAGE_SIZE
+          rhSummary.textContent = rows.length > COMPACT_PAGE_SIZE
             ? `Showing ${start + 1}–${end} of ${rows.length} RSVP history entries`
             : `Showing ${rows.length} of ${stats.visibleHistory.length} RSVP history entries`;
           rhTableBody.replaceChildren(...rows.slice(start, end).map(h => {
