@@ -401,7 +401,7 @@
               <option value="reception">Reception only</option>
             </select>
           </label>
-          <label for="gbHost">Whose guest (optional)
+          <label for="gbHost">Host (optional)
             <input id="gbHost" name="gbHost" maxlength="60" list="guestBookHosts" placeholder="e.g. Nat, Richard" />
           </label>
           <label for="gbLang">Lang
@@ -439,7 +439,7 @@
                 <th>Phone</th>
                 <th>Guests</th>
                 <th>Invited to</th>
-                <th>Whose guest</th>
+                <th>Host</th>
                 <th>WhatsApp</th>
               </tr>
             </thead>
@@ -1308,7 +1308,7 @@
         eventsSelect.value = item.events || 'both';
         tdEvents.append(eventsSelect);
 
-        // 6. Whose guest (host)
+        // 6. Host
         const tdHost = document.createElement('td');
         tdHost.className = 'gb-cell-host';
         const hostInput = document.createElement('input');
@@ -1317,7 +1317,7 @@
         hostInput.placeholder = 'Optional';
         hostInput.maxLength = 60;
         hostInput.setAttribute('list', 'guestBookHosts');
-        hostInput.setAttribute('aria-label', `Whose guest for ${item.name}`);
+        hostInput.setAttribute('aria-label', `Host for ${item.name}`);
         tdHost.append(hostInput);
 
         const currentValues = () => ({
