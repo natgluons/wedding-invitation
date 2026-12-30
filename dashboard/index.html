@@ -212,7 +212,6 @@
     .wish-admin-badge { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--paper-deep); color: var(--red-dark); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
     .wish-admin-actions { display: flex; gap: 6px; justify-content: flex-end; }
     .wish-admin-actions button { padding: 6px 12px; font-size: .78rem; }
-    #wishesMore { display: block; margin: 18px auto 0; }
     .gb-form { display: grid; grid-template-columns: minmax(170px, 1.5fr) minmax(135px, 1.1fr) 74px minmax(175px, 1.15fr) minmax(105px, .85fr) 78px auto; gap: 10px; align-items: end; margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
     .gb-form label { display: grid; gap: 5px; font-size: .72rem; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .06em; text-transform: uppercase; }
     .gb-label-text { display: inline-flex; align-items: baseline; gap: 3px; }
@@ -724,7 +723,7 @@
       let wishesPage = 1;
       let gbPage = 1;
       let rhPage = 1;
-      const WISHES_PAGE = COMPACT_PAGE_SIZE;
+      const WISHES_PAGE = 8;
       let wishes = [];
       let wishesSource = 'sheet';
       let wishesTotal = 0;
