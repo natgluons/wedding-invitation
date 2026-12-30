@@ -325,6 +325,67 @@ async function guestByCode(env,code) {
 function safeWishMessage(value) {
   return String(value??'').trim().slice(0,300);
 }
+function safeGuestBookEvents(value) {
+  return value==='holy-matrimony'||value==='reception' ? value : 'both';
+}
+function safeGuestBookLang(value) {
+  return value==='id' ? 'id' : 'en';
+}
+function safeGuestBookPhone(value) {
+  return String(value??'').trim().replace(/[^\d+\-\s()]/g,'').slice(0,32);
+}
+function safeGuestBookCode(value) {
+  const code=String(value??'').trim();
+  return /^[a-zA-Z0-9]{4,64}$/.test(code) ? code : '';
+}
+function safeGuestBookCount(value) {
+  const n=Number.parseInt(String(value??''),10);
+  return Number.isInteger(n)&&n>=1&&n<=100 ? n : 2;
+}
+function generateGuestCode() {
+  const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes=new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  let out='';
+  for(const b of bytes) out+=alphabet[b%alphabet.length];
+  return out;
+}
+async function pushGuestBookToSheet(env,action,guest) {
+  const endpoint=String(env.RSVP_ENDPOINT||'').trim();
+  const secret=String(env.SYNC_SECRET||'').trim();
+  if(!endpoint||!secret) return {synced:false,reason:'unconfigured'};
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),12000);
+  try {
+    const response=await fetch(endpoint,{
+      method:'POST',redirect:'follow',signal:controller.signal,
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body:JSON.stringify({type:'guestbook',secret,action,guest})
+    });
+    const text=await response.text();
+    let parsed=null;
+    try{parsed=JSON.parse(text);}catch{}
+    if(response.ok&&parsed&&parsed.ok===true) return {synced:true};
+    return {synced:false,reason:(parsed&&parsed.error)||`HTTP ${response.status}`};
+  } catch(error) {
+    return {synced:false,reason:error?.name==='AbortError'?'timeout':'network'};
+  } finally { clearTimeout(timer); }
+}
+function guestBookRow(row) {
+  return {
+    id:row.id,
+    name:row.name,
+    phone:row.phone||'',
+    maxGuests:Number(row.max_guests)||2,
+    events:safeGuestBookEvents(row.events),
+    host:row.host||'',
+    language:safeGuestBookLang(row.language),
+    code:row.code||'',
+    invited:Boolean(row.invited),
+    invitedAt:row.invited_at?new Date(row.invited_at).toISOString():null,
+    createdAt:row.created_at||0
+  };
+}
 export async function sha256(value) {
   return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value))), b=>b.toString(16).padStart(2,'0')).join('');
 }
@@ -353,6 +414,7 @@ export function validateSnapshot(body) {
     // sync must not read that as "the couple deleted every wish".
     wishesSent: Array.isArray(body.wishes),
     wishes: Array.isArray(body.wishes) ? sanitizeWishes(body.wishes) : null,
+    guestBook: Array.isArray(body.guestBook) ? body.guestBook.slice(0,2000) : null,
     camera: parseSchedule(body.camera)
   };
 }
@@ -750,6 +812,42 @@ export default {
         // Pictures only orphan when a gift row actually went away; scanning for
         // them on every push was 28 row reads per sync for nothing.
         if(dropped) await pruneWishlistImages(env);
+        // Mirror the Guests tab into guest_book when the sheet includes it,
+        // preserving phone numbers and sent checkmarks already saved from /dashboard.
+        if(Array.isArray(data.guestBook)&&data.guestBook.length) {
+          try {
+            const now=Date.now();
+            const gbStmts=[];
+            for(let i=0;i<data.guestBook.length;i++) {
+              const item=data.guestBook[i];
+              const name=String(item?.name||'').trim().slice(0,120);
+              if(!name) continue;
+              const code=safeGuestBookCode(item.code);
+              const id=(code?`csv-${code.toLowerCase()}`:`csv-${i+1}-${wishlistId(name)||'guest'}`).slice(0,64);
+              const phone=safeGuestBookPhone(item.phone);
+              const maxGuests=safeGuestBookCount(item.maxGuests);
+              const events=safeGuestBookEvents(item.events);
+              const host=String(item.host||'').trim().slice(0,60);
+              const language=safeGuestBookLang(item.language);
+              const invited=item.invited===true?1:0;
+              gbStmts.push(env.DB.prepare(`INSERT INTO guest_book(id,name,phone,max_guests,events,host,language,code,invited,invited_at,created_at,updated_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+                ON CONFLICT(id) DO UPDATE SET name=excluded.name,
+                  phone=CASE WHEN excluded.phone<>'' THEN excluded.phone ELSE guest_book.phone END,
+                  max_guests=excluded.max_guests,
+                  events=CASE WHEN excluded.events<>'both' THEN excluded.events ELSE guest_book.events END,
+                  host=CASE WHEN excluded.host<>'' THEN excluded.host ELSE guest_book.host END,
+                  language=excluded.language,code=excluded.code,
+                  invited=CASE WHEN guest_book.invited=1 THEN 1 ELSE excluded.invited END,
+                  invited_at=COALESCE(guest_book.invited_at,excluded.invited_at),
+                  updated_at=excluded.updated_at`)
+                .bind(id,name,phone,maxGuests,events,host,language,code,invited,invited?now:null,now-i*1000,now));
+            }
+            for(let offset=0;offset<gbStmts.length;offset+=80) {
+              await env.DB.batch(gbStmts.slice(offset,offset+80));
+            }
+          } catch { /* Missing guest_book table on an un-migrated DB must not break /sync. */ }
+        }
         return reply({ok:true,count:rows.length,wishlist:wishlist?'edge':'sheet',wishes:wishesOwner,applied:{guests:applyGuests,content:applyContent,camera:applyCamera,statements:statements.length}});
       }
       if(path==='/validate' && request.method==='POST') {
@@ -1013,6 +1111,117 @@ export default {
           // a takeover must stop mirroring even when the tab never changed.
           try {await env.DB.prepare("UPDATE wishes_digest SET mode='' WHERE id=1").run();} catch {}
           return reply({ok:true,source});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      // Private Guest Book (dashboard): track guest names, phone numbers, party
+      // sizes, invited events, hosts, personal invite codes and WhatsApp send status.
+      if(path==='/guestbook/admin' && request.method==='GET') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        try {
+          const rows=await env.DB.prepare(`SELECT id,name,phone,max_guests,events,host,language,code,invited,invited_at,created_at
+            FROM guest_book ORDER BY created_at DESC, name ASC`).all();
+          return reply({ok:true,items:(rows.results||[]).map(guestBookRow)});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      if(path==='/guestbook/admin/save' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        const name=String(body?.name||'').trim().slice(0,120);
+        if(!body||!name) return reply({ok:false,error:'A guest needs a name'},400);
+        const rawId=String(body.id||'').trim();
+        const phone=safeGuestBookPhone(body.phone);
+        const maxGuests=safeGuestBookCount(body.maxGuests);
+        const events=safeGuestBookEvents(body.events);
+        const host=String(body.host||'').trim().slice(0,60);
+        const language=safeGuestBookLang(body.language);
+        const now=Date.now();
+        try {
+          const existing=/^[a-zA-Z0-9_-]{4,64}$/.test(rawId)
+            ? await env.DB.prepare('SELECT id,code,invited,invited_at,created_at FROM guest_book WHERE id=?').bind(rawId).first()
+            : null;
+          const code=safeGuestBookCode(body.code)||existing?.code||generateGuestCode();
+          const id=existing?.id||(/^[a-zA-Z0-9_-]{4,64}$/.test(rawId)?rawId:`csv-${code.toLowerCase()}`);
+          const invited=typeof body.invited==='boolean'?(body.invited?1:0):(existing?Number(existing.invited):0);
+          const invitedAt=invited?(existing?.invited_at||now):null;
+          const createdAt=existing?.created_at||now;
+          await env.DB.prepare(`INSERT INTO guest_book(id,name,phone,max_guests,events,host,language,code,invited,invited_at,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name,phone=excluded.phone,max_guests=excluded.max_guests,
+              events=excluded.events,host=excluded.host,language=excluded.language,code=excluded.code,
+              invited=excluded.invited,invited_at=excluded.invited_at,updated_at=excluded.updated_at`)
+            .bind(id,name,phone,maxGuests,events,host,language,code,invited,invitedAt,createdAt,now).run();
+          const saved=guestBookRow(await env.DB.prepare('SELECT id,name,phone,max_guests,events,host,language,code,invited,invited_at,created_at FROM guest_book WHERE id=?').bind(id).first());
+          const sheet=await pushGuestBookToSheet(env,'save',saved);
+          return reply({ok:true,item:saved,sheetSynced:sheet.synced,sheetError:sheet.synced?'':sheet.reason});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      if(path==='/guestbook/admin/toggle' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        const id=String(body?.id||'').trim();
+        if(!/^[a-zA-Z0-9_-]{4,64}$/.test(id)) return reply({ok:false,error:'Invalid guest'},400);
+        try {
+          const existing=await env.DB.prepare('SELECT invited,invited_at FROM guest_book WHERE id=?').bind(id).first();
+          if(!existing) return reply({ok:false,error:'Guest not found'},404);
+          const invited=typeof body.invited==='boolean'?(body.invited?1:0):(existing.invited?0:1);
+          const now=Date.now();
+          const invitedAt=invited?(existing.invited_at||now):null;
+          await env.DB.prepare('UPDATE guest_book SET invited=?,invited_at=?,updated_at=? WHERE id=?').bind(invited,invitedAt,now,id).run();
+          const saved=guestBookRow(await env.DB.prepare('SELECT id,name,phone,max_guests,events,host,language,code,invited,invited_at,created_at FROM guest_book WHERE id=?').bind(id).first());
+          const sheet=await pushGuestBookToSheet(env,'toggle',saved);
+          return reply({ok:true,item:saved,sheetSynced:sheet.synced,sheetError:sheet.synced?'':sheet.reason});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      if(path==='/guestbook/admin/remove' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        const id=String(body?.id||'').trim();
+        if(!/^[a-zA-Z0-9_-]{4,64}$/.test(id)) return reply({ok:false,error:'Invalid guest'},400);
+        try {
+          const existing=await env.DB.prepare('SELECT id,name,code FROM guest_book WHERE id=?').bind(id).first();
+          await env.DB.prepare('DELETE FROM guest_book WHERE id=?').bind(id).run();
+          const sheet=existing?await pushGuestBookToSheet(env,'remove',{id:existing.id,name:existing.name,code:existing.code}):{synced:true};
+          return reply({ok:true,sheetSynced:sheet.synced,sheetError:sheet.synced?'':sheet.reason});
+        } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
+      }
+      if(path==='/guestbook/admin/import' && request.method==='POST') {
+        if(!await adminAuthorized(request,env)) return reply({ok:false,error:'Unauthorized'},401);
+        const body=await request.json().catch(()=>null);
+        if(!body||!Array.isArray(body.items)||body.items.length>2000) return reply({ok:false,error:'Invalid import list'},400);
+        const now=Date.now();
+        const stmts=[];
+        let count=0;
+        for(let i=0;i<body.items.length;i++) {
+          const item=body.items[i];
+          const name=String(item?.name||'').trim().slice(0,120);
+          if(!name) continue;
+          const code=safeGuestBookCode(item.code);
+          const rawId=String(item.id||'').trim();
+          const id=/^[a-zA-Z0-9_-]{4,64}$/.test(rawId)?rawId:(code?`csv-${code.toLowerCase()}`:`csv-${i+1}-${wishlistId(name)||'guest'}`).slice(0,64);
+          const phone=safeGuestBookPhone(item.phone);
+          const maxGuests=safeGuestBookCount(item.maxGuests);
+          const events=safeGuestBookEvents(item.events);
+          const host=String(item.host||'').trim().slice(0,60);
+          const language=safeGuestBookLang(item.language);
+          const invited=item.invited===true?1:0;
+          const createdAt=Number.isFinite(Number(item.createdAt))?Number(item.createdAt):(now-i);
+          stmts.push(env.DB.prepare(`INSERT INTO guest_book(id,name,phone,max_guests,events,host,language,code,invited,invited_at,created_at,updated_at)
+            VALUES(?,?,?,?,?,?,?,?,?,?,?,?)
+            ON CONFLICT(id) DO UPDATE SET name=excluded.name,
+              phone=CASE WHEN guest_book.phone<>'' THEN guest_book.phone ELSE excluded.phone END,
+              max_guests=excluded.max_guests,events=excluded.events,host=excluded.host,
+              language=excluded.language,code=excluded.code,
+              invited=CASE WHEN guest_book.invited=1 THEN 1 ELSE excluded.invited END,
+              invited_at=COALESCE(guest_book.invited_at,excluded.invited_at),
+              updated_at=excluded.updated_at`)
+            .bind(id,name,phone,maxGuests,events,host,language,code,invited,invited?now:null,createdAt,now));
+          count++;
+        }
+        try {
+          for(let offset=0;offset<stmts.length;offset+=80) {
+            await env.DB.batch(stmts.slice(offset,offset+80));
+          }
+          return reply({ok:true,imported:count});
         } catch { return reply({ok:false,error:'Run the updated schema.sql first'},503); }
       }
       if(path==='/wishlist/admin/reorder' && request.method==='POST') {

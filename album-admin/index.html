@@ -45,7 +45,7 @@
       font-family: var(--font-body);
       line-height: 1.55;
     }
-    .shell { width: min(960px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0 72px; }
+    .shell { width: min(1140px, calc(100% - 32px)); margin: 0 auto; padding: 48px 0 72px; }
     .masthead { max-width: 720px; margin: 0 auto 30px; text-align: center; }
     .eyebrow {
       margin: 0 0 8px;
@@ -160,7 +160,7 @@
     .status { min-height: 1.5em; margin: 18px 0 0; color: var(--muted); font-size: .88rem; text-align: center; }
     .status[data-kind="error"] { color: var(--red); }
     .status[data-kind="ok"] { color: var(--green); }
-    .tabs { display: flex; justify-content: center; gap: 6px; margin: 0 0 24px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(243, 232, 214, .5); }
+    .tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0 0 24px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: rgba(243, 232, 214, .5); }
     .tab { border-radius: 999px; padding: 9px 22px; background: transparent; color: var(--muted); font-weight: 600; }
     .tab:hover { background: rgba(255, 253, 248, .8); color: var(--ink); }
     .tab[aria-selected="true"] { background: var(--red); color: #fff9f0; }
@@ -216,10 +216,54 @@
     .wish-admin-actions { display: flex; gap: 6px; justify-content: flex-end; }
     .wish-admin-actions button { padding: 6px 12px; font-size: .78rem; }
     #wishesMore { display: block; margin: 18px auto 0; }
+    .gb-form { display: grid; grid-template-columns: minmax(170px, 1.5fr) minmax(135px, 1.1fr) 74px minmax(165px, 1.1fr) minmax(105px, .85fr) 72px auto; gap: 10px; align-items: end; margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .gb-form label { display: grid; gap: 5px; font-size: .72rem; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .06em; text-transform: uppercase; }
+    .gb-form input, .gb-form select { width: 100%; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: .88rem; font-weight: 400; letter-spacing: normal; text-align: left; text-transform: none; }
+    .gb-form input[type="number"] { text-align: center; }
+    .gb-form button[type="submit"] { min-height: 40px; padding: 8px 18px; white-space: nowrap; }
+    .gb-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 14px; }
+    .gb-filters { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+    .gb-filter { border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; background: #fffdf8; color: var(--muted); font-size: .8rem; font-weight: 600; }
+    .gb-filter:hover { background: var(--paper-deep); color: var(--ink); }
+    .gb-filter[aria-pressed="true"] { border-color: var(--red); background: var(--red); color: #fff9f0; }
+    .gb-search-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; flex: 1; justify-content: flex-end; min-width: 220px; }
+    .gb-search-group input, .gb-search-group select { min-height: 36px; padding: 6px 11px; border: 1px solid var(--line); border-radius: 999px; background: #fffdf8; color: var(--ink); font: inherit; font-size: .82rem; text-align: left; }
+    .gb-search-group input { width: min(240px, 100%); }
+    .gb-search-group select { width: auto; }
+    .gb-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .gb-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+    .gb-table th { padding: 10px 10px; border-bottom: 1px solid var(--line); background: rgba(243, 232, 214, .55); color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: left; white-space: nowrap; }
+    .gb-table td { padding: 8px 8px; border-bottom: 1px solid rgba(216, 197, 166, .55); vertical-align: middle; }
+    .gb-table tr:last-child td { border-bottom: 0; }
+    .gb-table tr.is-invited { background: rgba(95, 115, 69, .06); }
+    .gb-table input, .gb-table select { width: 100%; min-height: 34px; padding: 5px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--ink); font: inherit; font-size: .84rem; text-align: left; }
+    .gb-table input:hover, .gb-table select:hover, .gb-table input:focus, .gb-table select:focus { border-color: var(--line); background: #fff; }
+    .gb-table input[type="number"] { width: 58px; text-align: center; }
+    .gb-cell-name { min-width: 175px; }
+    .gb-cell-phone { min-width: 132px; }
+    .gb-cell-events { min-width: 155px; }
+    .gb-cell-host { min-width: 96px; }
+    .gb-code-pill { display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 6px; background: var(--paper-deep); color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .68rem; }
+    .gb-check { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: transparent; font-size: .95rem; font-weight: 700; line-height: 1; }
+    .gb-check:hover { border-color: var(--green); background: #f2f7ec; color: rgba(95, 115, 69, .45); }
+    .gb-check[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #fff; }
+    .gb-check[aria-pressed="true"]:hover { background: #4c5e36; }
+    .gb-row-actions { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+    .gb-wa { display: inline-flex; align-items: center; gap: 5px; padding: 6px 11px; border-radius: 999px; background: #25854b; color: #fff; font-size: .78rem; font-weight: 700; text-decoration: none; }
+    .gb-wa:hover { background: #1e6c3d; }
+    .gb-wa svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+    .gb-row-actions button.ghost, .gb-row-actions button.remove { padding: 6px 9px; font-size: .76rem; }
+    @media (max-width: 900px) {
+      .gb-form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .gb-form button[type="submit"] { grid-column: 1 / -1; }
+    }
     @media (max-width: 640px) {
       .shell { padding-top: 30px; }
       .photo-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
       .wishlist-form { grid-template-columns: 1fr; }
+      .gb-form { grid-template-columns: 1fr; }
+      .gb-search-group { justify-content: stretch; }
+      .gb-search-group input, .gb-search-group select { width: 100%; }
       .gift-card { grid-template-columns: auto 52px minmax(0, 1fr); }
       .gift-thumb { width: 52px; height: 52px; }
       .gift-actions { grid-column: 1 / -1; justify-content: flex-start; }
@@ -257,6 +301,7 @@
         <button id="photosTab" type="button" class="tab" role="tab" aria-controls="photosPanel" aria-selected="true" data-panel="photosPanel">Photos</button>
         <button id="wishlistTab" type="button" class="tab" role="tab" aria-controls="wishlistPanel" aria-selected="false" data-panel="wishlistPanel">Wishlist</button>
         <button id="wishesTab" type="button" class="tab" role="tab" aria-controls="wishesPanel" aria-selected="false" data-panel="wishesPanel">Wishes</button>
+        <button id="guestBookTab" type="button" class="tab" role="tab" aria-controls="guestBookPanel" aria-selected="false" data-panel="guestBookPanel">Guest Book</button>
       </nav>
 
       <div id="photosPanel" role="tabpanel" aria-labelledby="photosTab">
@@ -336,6 +381,72 @@
         <p id="wishesEmpty" class="empty" hidden>No wishes yet.</p>
         <ul id="wishFeed" class="wish-admin-list"></ul>
         <button id="wishesMore" type="button" class="ghost" hidden>Show more</button>
+      </div>
+
+      <div id="guestBookPanel" role="tabpanel" aria-labelledby="guestBookTab" hidden>
+        <form class="gb-form" id="guestBookForm">
+          <label for="gbName">Name
+            <input id="gbName" name="gbName" maxlength="120" placeholder="Guest name" required />
+          </label>
+          <label for="gbPhone">Phone (WhatsApp)
+            <input id="gbPhone" name="gbPhone" type="tel" maxlength="32" placeholder="0812… or +62…" />
+          </label>
+          <label for="gbGuests">Guests
+            <input id="gbGuests" name="gbGuests" type="number" min="1" max="100" value="2" required />
+          </label>
+          <label for="gbEvents">Invited to
+            <select id="gbEvents" name="gbEvents">
+              <option value="both" selected>Holy Matrimony &amp; Reception</option>
+              <option value="holy-matrimony">Holy Matrimony only</option>
+              <option value="reception">Reception only</option>
+            </select>
+          </label>
+          <label for="gbHost">Whose guest (optional)
+            <input id="gbHost" name="gbHost" maxlength="60" list="guestBookHosts" placeholder="e.g. Nat, Richard" />
+          </label>
+          <label for="gbLang">Lang
+            <select id="gbLang" name="gbLang">
+              <option value="en" selected>EN</option>
+              <option value="id">ID</option>
+            </select>
+          </label>
+          <button type="submit" id="gbAddButton">Add guest</button>
+        </form>
+        <datalist id="guestBookHosts"></datalist>
+
+        <div class="gb-controls">
+          <div class="gb-filters" role="group" aria-label="Filter by invitation status">
+            <button type="button" class="gb-filter" data-gb-filter="all" aria-pressed="true">All</button>
+            <button type="button" class="gb-filter" data-gb-filter="invited" aria-pressed="false">Invited</button>
+            <button type="button" class="gb-filter" data-gb-filter="not-invited" aria-pressed="false">Not invited</button>
+          </div>
+          <div class="gb-search-group">
+            <select id="gbHostFilter" aria-label="Filter by host">
+              <option value="">All hosts</option>
+            </select>
+            <input id="gbSearch" type="search" placeholder="Search name, phone, host…" aria-label="Search guests" />
+          </div>
+        </div>
+
+        <p id="gbSummary" class="count" style="margin-bottom:10px;"></p>
+        <p id="gbEmpty" class="empty" hidden>No guests match this filter.</p>
+        <div class="gb-table-wrap" id="gbTableWrap" hidden>
+          <table class="gb-table">
+            <thead>
+              <tr>
+                <th title="WhatsApp invitation sent">Sent</th>
+                <th>Name</th>
+                <th>Phone</th>
+                <th>Guests</th>
+                <th>Invited to</th>
+                <th>Whose guest</th>
+                <th>WhatsApp</th>
+              </tr>
+            </thead>
+            <tbody id="gbTableBody"></tbody>
+          </table>
+        </div>
+        <p class="hint">Click <strong>WhatsApp</strong> to open WhatsApp with the invitation message pre-filled and automatically check the guest as invited. Click the check circle anytime to toggle manually. Edits save automatically.</p>
       </div>
     </section>
 
@@ -419,6 +530,23 @@
       const wishesSourceNote = document.getElementById('wishesSourceNote');
       const takeOverWishesButton = document.getElementById('takeOverWishesButton');
       const handBackWishesButton = document.getElementById('handBackWishesButton');
+      const guestBookForm = document.getElementById('guestBookForm');
+      const gbName = document.getElementById('gbName');
+      const gbPhone = document.getElementById('gbPhone');
+      const gbGuests = document.getElementById('gbGuests');
+      const gbEvents = document.getElementById('gbEvents');
+      const gbHost = document.getElementById('gbHost');
+      const gbLang = document.getElementById('gbLang');
+      const gbHostList = document.getElementById('guestBookHosts');
+      const gbHostFilter = document.getElementById('gbHostFilter');
+      const gbSearch = document.getElementById('gbSearch');
+      const gbSummary = document.getElementById('gbSummary');
+      const gbEmpty = document.getElementById('gbEmpty');
+      const gbTableWrap = document.getElementById('gbTableWrap');
+      const gbTableBody = document.getElementById('gbTableBody');
+      const gbFilterButtons = Array.from(document.querySelectorAll('[data-gb-filter]'));
+      let guestBook = [];
+      let gbFilter = 'all';
       const WISHES_PAGE = 50;
       let wishes = [];
       let wishesSource = 'sheet';
@@ -1063,12 +1191,317 @@
         }
       }
 
+      // ---- Guest Book ----------------------------------------------------
+      // Manages the couple's invitation list, phone numbers, invited events,
+      // WhatsApp pre-filled deep links and sent checkmarks.
+      function normalizeWhatsAppPhone(phone) {
+        let digits = String(phone || '').replace(/\D/g, '');
+        if (!digits) return '';
+        if (digits.startsWith('0')) digits = '62' + digits.slice(1);
+        return digits;
+      }
+
+      function buildGuestLink(item) {
+        const origin = 'https://wedding-natasha.richardputra.com';
+        const lang = item.language === 'id' ? 'id' : 'en';
+        if (item.code) {
+          return `${origin}/?code=${encodeURIComponent(item.code)}&lang=${lang}&name=${encodeURIComponent(item.name)}`;
+        }
+        return lang === 'id' ? `${origin}/dear-beloved-guest?lang=id` : `${origin}/dear-beloved-guest`;
+      }
+
+      function buildWhatsAppMessage(item) {
+        const timeLine = item.events === 'holy-matrimony'
+          ? '🕐 13.00 WIB (Holy Matrimony)'
+          : item.events === 'reception'
+            ? '🕖 19.00 WIB (Reception)'
+            : '🕐 13.00 WIB (Holy Matrimony) & 19.00 WIB (Reception)';
+        const link = buildGuestLink(item);
+        const rsvpParagraph = item.code
+          ? '\n\nPlease note that RSVP is mandatory by 3 January 2027 to secure your place. We can strictly only accommodate guests who have confirmed their attendance in advance, and we will unfortunately not be able to accommodate unconfirmed guests or walk-ins.'
+          : '';
+        return `Dear ${item.name},\n\nWith love and joy, we would like to invite you to celebrate our wedding day with us.\n\n🗓️ Sunday, 17 January 2027\n${timeLine}\n📍 Grand Mercure Jakarta Kemayoran, Magnolia Ballroom\n\nPlease find the event details and RSVP information through our digital invitation below:\n\n${link}${rsvpParagraph}\n\nIt would mean so much to us to have you there as we begin this new chapter together.\n\nWith love,\nRichard & Natasha`;
+      }
+
+      function buildWhatsAppUrl(item) {
+        const digits = normalizeWhatsAppPhone(item.phone);
+        const text = encodeURIComponent(buildWhatsAppMessage(item));
+        return digits ? `https://wa.me/${digits}?text=${text}` : `https://wa.me/?text=${text}`;
+      }
+
+      function syncGuestBookHosts() {
+        const hosts = Array.from(new Set(guestBook.map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
+        gbHostList.replaceChildren(...hosts.map(host => {
+          const opt = document.createElement('option');
+          opt.value = host;
+          return opt;
+        }));
+        const current = gbHostFilter.value;
+        gbHostFilter.replaceChildren(new Option('All hosts', ''), ...hosts.map(host => new Option(host, host)));
+        if (hosts.includes(current)) gbHostFilter.value = current;
+      }
+
+      function guestBookRowElement(item) {
+        const tr = document.createElement('tr');
+        tr.dataset.id = item.id;
+        tr.classList.toggle('is-invited', Boolean(item.invited));
+
+        // 1. Sent / Check button
+        const tdCheck = document.createElement('td');
+        const checkBtn = document.createElement('button');
+        checkBtn.type = 'button';
+        checkBtn.className = 'gb-check';
+        checkBtn.setAttribute('aria-pressed', String(Boolean(item.invited)));
+        checkBtn.setAttribute('aria-label', item.invited ? `Mark ${item.name} as not invited` : `Mark ${item.name} as invited`);
+        checkBtn.title = item.invited ? 'Invited (click to uncheck)' : 'Not invited yet (click to check)';
+        checkBtn.textContent = '✓';
+        checkBtn.addEventListener('click', () => toggleGuestInvited(item.id, !item.invited));
+        tdCheck.append(checkBtn);
+
+        // 2. Name (+ optional code pill)
+        const tdName = document.createElement('td');
+        tdName.className = 'gb-cell-name';
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = item.name;
+        nameInput.maxLength = 120;
+        nameInput.setAttribute('aria-label', 'Guest name');
+        tdName.append(nameInput);
+        if (item.code) {
+          const pill = document.createElement('span');
+          pill.className = 'gb-code-pill';
+          pill.textContent = `${item.code} · ${(item.language || 'en').toUpperCase()}`;
+          tdName.append(pill);
+        }
+
+        // 3. Phone
+        const tdPhone = document.createElement('td');
+        tdPhone.className = 'gb-cell-phone';
+        const phoneInput = document.createElement('input');
+        phoneInput.type = 'tel';
+        phoneInput.value = item.phone || '';
+        phoneInput.placeholder = '0812…';
+        phoneInput.maxLength = 32;
+        phoneInput.setAttribute('aria-label', `Phone for ${item.name}`);
+        tdPhone.append(phoneInput);
+
+        // 4. Guests count
+        const tdCount = document.createElement('td');
+        const countInput = document.createElement('input');
+        countInput.type = 'number';
+        countInput.min = '1';
+        countInput.max = '100';
+        countInput.value = String(item.maxGuests || 2);
+        countInput.setAttribute('aria-label', `Number of guests for ${item.name}`);
+        tdCount.append(countInput);
+
+        // 5. Invited to (events)
+        const tdEvents = document.createElement('td');
+        tdEvents.className = 'gb-cell-events';
+        const eventsSelect = document.createElement('select');
+        eventsSelect.setAttribute('aria-label', `Invited events for ${item.name}`);
+        eventsSelect.append(
+          new Option('Holy Matrimony & Reception', 'both'),
+          new Option('Holy Matrimony only', 'holy-matrimony'),
+          new Option('Reception only', 'reception')
+        );
+        eventsSelect.value = item.events || 'both';
+        tdEvents.append(eventsSelect);
+
+        // 6. Whose guest (host)
+        const tdHost = document.createElement('td');
+        tdHost.className = 'gb-cell-host';
+        const hostInput = document.createElement('input');
+        hostInput.type = 'text';
+        hostInput.value = item.host || '';
+        hostInput.placeholder = 'Optional';
+        hostInput.maxLength = 60;
+        hostInput.setAttribute('list', 'guestBookHosts');
+        hostInput.setAttribute('aria-label', `Whose guest for ${item.name}`);
+        tdHost.append(hostInput);
+
+        const currentValues = () => ({
+          ...item,
+          name: nameInput.value.trim() || item.name,
+          phone: phoneInput.value.trim(),
+          maxGuests: Math.max(1, Math.min(100, Number.parseInt(countInput.value, 10) || 2)),
+          events: eventsSelect.value,
+          host: hostInput.value.trim()
+        });
+
+        const commitInline = async () => {
+          const next = currentValues();
+          if (
+            next.name === item.name &&
+            next.phone === (item.phone || '') &&
+            next.maxGuests === (item.maxGuests || 2) &&
+            next.events === (item.events || 'both') &&
+            next.host === (item.host || '')
+          ) return;
+          await saveGuestBookEntry(next, true);
+        };
+        for (const field of [nameInput, phoneInput, countInput, hostInput]) {
+          field.addEventListener('change', commitInline);
+        }
+        eventsSelect.addEventListener('change', commitInline);
+
+        // 7. Actions: WhatsApp Send + Copy + Remove
+        const tdActions = document.createElement('td');
+        const actions = document.createElement('div');
+        actions.className = 'gb-row-actions';
+
+        const waButton = document.createElement('button');
+        waButton.type = 'button';
+        waButton.className = 'gb-wa';
+        waButton.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.1c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-2-.1-.5-.2-1.1-.4-1.9-.7-3.3-1.4-5.4-4.7-5.6-4.9-.2-.2-1.3-1.8-1.3-3.4s.8-2.4 1.1-2.7c.3-.3.7-.4.9-.4h.7c.2 0 .5-.1.8.6.3.7 1 2.4 1.1 2.6.1.2.1.4 0 .6-.1.2-.2.4-.4.6l-.5.6c-.2.2-.3.4-.1.7.2.3.9 1.5 2 2.4 1.4 1.2 2.5 1.6 2.8 1.8.3.1.5.1.7-.1.2-.2.8-1 1-1.3.2-.3.4-.3.7-.2.3.1 1.9.9 2.2 1.1.3.2.6.2.6.4.1.2.1 1-.1 1.7Z"/></svg><span>Send WA</span>';
+        waButton.addEventListener('click', async () => {
+          const latest = currentValues();
+          window.open(buildWhatsAppUrl(latest), '_blank', 'noopener,noreferrer');
+          if (!latest.invited || latest.phone !== (item.phone || '') || latest.events !== (item.events || 'both') || latest.name !== item.name || latest.maxGuests !== item.maxGuests || latest.host !== (item.host || '')) {
+            await saveGuestBookEntry({...latest, invited: true}, true);
+          }
+        });
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.className = 'ghost';
+        copyBtn.textContent = 'Copy';
+        copyBtn.title = 'Copy WhatsApp message';
+        copyBtn.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(buildWhatsAppMessage(currentValues()));
+            setStatus(`Copied invitation message for ${currentValues().name}.`, 'ok');
+          } catch {
+            setStatus('Could not copy to clipboard.', 'error');
+          }
+        });
+
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'remove';
+        removeBtn.textContent = '×';
+        removeBtn.setAttribute('aria-label', `Remove ${item.name}`);
+        removeBtn.title = 'Remove guest';
+        removeBtn.addEventListener('click', () => removeGuestBookEntry(item));
+
+        actions.append(waButton, copyBtn, removeBtn);
+        tdActions.append(actions);
+
+        tr.append(tdCheck, tdName, tdPhone, tdCount, tdEvents, tdHost, tdActions);
+        return tr;
+      }
+
+      function renderGuestBook() {
+        const total = guestBook.length;
+        const invitedCount = guestBook.filter(g => g.invited).length;
+        const notInvitedCount = total - invitedCount;
+        for (const btn of gbFilterButtons) {
+          const kind = btn.dataset.gbFilter;
+          btn.setAttribute('aria-pressed', String(kind === gbFilter));
+          if (kind === 'all') btn.textContent = `All (${total})`;
+          else if (kind === 'invited') btn.textContent = `Invited (${invitedCount})`;
+          else btn.textContent = `Not invited (${notInvitedCount})`;
+        }
+        const query = gbSearch.value.trim().toLowerCase();
+        const hostFilter = gbHostFilter.value;
+        const filtered = guestBook.filter(item => {
+          if (gbFilter === 'invited' && !item.invited) return false;
+          if (gbFilter === 'not-invited' && item.invited) return false;
+          if (hostFilter && (item.host || '') !== hostFilter) return false;
+          if (query) {
+            const hay = `${item.name} ${item.phone} ${item.host} ${item.code}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        });
+        const totalPeople = filtered.reduce((sum, item) => sum + (Number(item.maxGuests) || 2), 0);
+        gbSummary.textContent = `Showing ${filtered.length} of ${total} guests · ${totalPeople} people invited`;
+        gbTableBody.replaceChildren(...filtered.map(guestBookRowElement));
+        gbEmpty.hidden = filtered.length > 0;
+        gbTableWrap.hidden = filtered.length === 0;
+      }
+
+      async function refreshGuestBook() {
+        try {
+          const data = await api('/guestbook/admin');
+          guestBook = data.items || [];
+          syncGuestBookHosts();
+          renderGuestBook();
+        } catch (error) {
+          if (error.status === 401) throw error;
+          guestBook = [];
+          gbSummary.textContent = error.message;
+          gbTableWrap.hidden = true;
+          gbEmpty.hidden = true;
+        }
+      }
+
+      async function saveGuestBookEntry(entry, quiet = false) {
+        try {
+          if (!quiet) setStatus('Saving guest…');
+          const data = await api('/guestbook/admin/save', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(entry)
+          });
+          const saved = data.item;
+          const idx = guestBook.findIndex(g => g.id === saved.id);
+          if (idx >= 0) guestBook[idx] = saved;
+          else guestBook.unshift(saved);
+          syncGuestBookHosts();
+          renderGuestBook();
+          const suffix = data.sheetSynced ? ' & synced to Google Sheet' : (data.sheetError ? ` (sheet: ${data.sheetError})` : '');
+          setStatus(quiet ? `Saved ${saved.name}${suffix}.` : `Added ${saved.name}${suffix}.`, data.sheetSynced === false && data.sheetError ? '' : 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function toggleGuestInvited(id, invited) {
+        try {
+          const data = await api('/guestbook/admin/toggle', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id, invited})
+          });
+          const idx = guestBook.findIndex(g => g.id === id);
+          if (idx >= 0 && data.item) guestBook[idx] = data.item;
+          renderGuestBook();
+          const suffix = data.sheetSynced ? ' & synced to Google Sheet' : '';
+          setStatus((invited ? 'Marked as invited' : 'Marked as not invited') + suffix + '.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
+      async function removeGuestBookEntry(item) {
+        if (!confirm(`Remove “${item.name}” from the guest book?`)) return;
+        try {
+          setStatus('Removing guest…');
+          const data = await api('/guestbook/admin/remove', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({id: item.id})
+          });
+          guestBook = guestBook.filter(g => g.id !== item.id);
+          syncGuestBookHosts();
+          renderGuestBook();
+          setStatus(data.sheetSynced ? 'Guest removed & synced to Google Sheet.' : 'Guest removed.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
       async function signIn(password) {
         authorization = basicAuth(password);
         try {
           await refresh(true);
           await refreshWishlist();
           await refreshWishes();
+          await refreshGuestBook();
         } catch (error) {
           authorization = '';
           if (error.status === 401) {
@@ -1167,7 +1600,34 @@
         });
         refreshWishlist().catch(() => {});
         refreshWishes().catch(() => {});
+        refreshGuestBook().catch(() => {});
       });
+      guestBookForm.addEventListener('submit', async event => {
+        event.preventDefault();
+        const name = gbName.value.trim();
+        if (!name) return;
+        await saveGuestBookEntry({
+          name,
+          phone: gbPhone.value.trim(),
+          maxGuests: Math.max(1, Math.min(100, Number.parseInt(gbGuests.value, 10) || 2)),
+          events: gbEvents.value || 'both',
+          host: gbHost.value.trim(),
+          language: gbLang.value === 'id' ? 'id' : 'en'
+        });
+        guestBookForm.reset();
+        gbGuests.value = '2';
+        gbEvents.value = 'both';
+        gbLang.value = 'en';
+        gbName.focus();
+      });
+      for (const btn of gbFilterButtons) {
+        btn.addEventListener('click', () => {
+          gbFilter = btn.dataset.gbFilter;
+          renderGuestBook();
+        });
+      }
+      gbSearch.addEventListener('input', renderGuestBook);
+      gbHostFilter.addEventListener('change', renderGuestBook);
       for (const tab of document.querySelectorAll('.tabs .tab')) {
         tab.addEventListener('click', () => {
           for (const other of document.querySelectorAll('.tabs .tab')) {

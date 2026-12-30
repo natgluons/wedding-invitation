@@ -7,10 +7,10 @@
 Open `index.html` in a browser (or serve the repo root with any static server). Tap the wax seal / **Open the letter** button. The envelope has a separately animated flap, front pocket, emerging letter, wax seal, and tassel. The invitation then shows a couple hero, event details, story, RSVP, gift details and closing. The background song starts when the letter is opened, and the note button in the bottom-right pauses or resumes it.
 
 Local testing:
-`python -m http.server 8000`
-`http://localhost:8000/?code=HDUQCDH404&lang=en&name=testing`
+`python3 -m http.server 8080`
+`http://localhost:8080/?code=HDUQCDH404&lang=en&name=testing`
 
-(`http://localhost:8000/testing` now rediects to `http://localhost:8000/?code=HDUQCDH404&lang=en&name=testing`)
+(`http://localhost:8080/testing` now rediects to `http://localhost:8080/?code=HDUQCDH404&lang=en&name=testing`)
 
 Prod:
 `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`.
@@ -26,22 +26,22 @@ before the first automated deployment:
 (`https://wedding-natasha.richardputra.com/testing` now rediects to `https://wedding-natasha.richardputra.com/?code=HDUQCDH404&lang=en&name=testing`)
 
 Open guest invitation (no RSVP, camera enabled without RSVP):
-- Local: <http://localhost:8000/dear-beloved-guest>
+- Local: <http://localhost:8080/dear-beloved-guest>
 - Prod: <https://wedding-natasha.richardputra.com/dear-beloved-guest>
 
 Redirects to `/?guest=beloved` (`Dear Beloved Guest` / `Kepada Tamu Undangan`). Hides the RSVP section and wish form, loads public gift transfer details and the public Words of Love feed from the Worker (`/public-content`), and connects the **Through Your Eyes** camera to the existing Worker backend (`/camera/public/*`) without requiring an RSVP (following the configured camera open/reveal/close schedule).
 
 Standalone open camera & album page (for anyone, album open immediately):
-- Local: <http://localhost:8000/upload-photograph>
+- Local: <http://localhost:8080/upload-photograph>
 - Prod: <https://wedding-natasha.richardputra.com/upload-photograph>
 
 Shows only the **Through Your Eyes** camera + Wedding Album section and the **Thank You** closing footer. Connects to the existing Worker backend (`/camera/public/state?open=1`, `/camera/public/upload?open=1`, `/camera/public/photo/:id?open=1`) so anyone can upload photos into the same shared R2/D1 album (visible in `/album-admin`) and open the Wedding Album immediately. Both public routes assign each browser a server-signed device token (stored in IndexedDB) enforced server-side at **12 photos per device** (configurable via `PUBLIC_CAMERA_LIMIT`) plus a **2,000-photo global cap** (`PUBLIC_CAMERA_GLOBAL_LIMIT`). After updating `validation-worker/src.mjs`, deploy the Worker with `npx wrangler deploy --config validation-worker/wrangler.jsonc` (no `schema.sql` migration is needed).
 
-Dashboard:
-`http://localhost:8000/album-admin`
-`https://wedding-natasha.richardputra.com/album-admin`
+Dashboard (Photos, Wishlist, Wishes & Guest Book):
+- Local: <http://localhost:8080/dashboard> (same as <http://localhost:8080/album-admin>)
+- Prod: <https://wedding-natasha.richardputra.com/dashboard> (same as <https://wedding-natasha.richardputra.com/album-admin>)
 
-Credentials: the dashboard uses the built-in `admin` / `password` pair hardcoded in `validation-worker/src.mjs`; no Cloudflare Worker secrets are needed. See the dashboard instructions below to change them.
+Credentials: the dashboard uses the built-in `admin` / `password` pair hardcoded in `validation-worker/src.mjs`; no Cloudflare Worker secrets are needed. See the dashboard instructions below to change them. The **Guest Book** tab manages guest names, WhatsApp phone numbers, party sizes (default `2`), invited events (default both Holy Matrimony & Reception), optional host labels, one-click pre-filled WhatsApp send buttons, invited checkmarks, and All / Invited / Not invited filters. Every add, edit, sent toggle, and removal writes to **both** D1 (`guest_book`) and the Google Sheet's `Guests` tab (via `rsvp-backend/Code.gs`, auto-generating a 10-character invitation code and link). Paste the updated `rsvp-backend/Code.gs` into Apps Script, redeploy the existing web app to a new version, and run `syncInvitationWorker()` once to populate existing spreadsheet guests automatically (or run `node tools/import-guests-csv.mjs` for an immediate CSV import).
 
 ## Current invitation
 
@@ -377,7 +377,7 @@ The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the 
 
 ## Wedding dashboard
 
-Open the dashboard locally at <http://localhost:8000/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python -m http.server 8000` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has two tabs: **Photos** and **Wishlist**.
+Open the dashboard locally at <http://localhost:8080/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python3 -m http.server 8080` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has two tabs: **Photos** and **Wishlist**.
 
 The dashboard signs in with a fixed `admin` user and `password` password hardcoded as `ADMIN_USER` and `ADMIN_PASSWORD` in `validation-worker/src.mjs`. No `CAMERA_ADMIN_USER` / `CAMERA_ADMIN_PASSWORD` Worker secrets or `.dev.vars` entries are needed — edit those two constants to rotate the pair. The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 

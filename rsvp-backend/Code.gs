@@ -373,6 +373,21 @@ function doPost(e) {
     lock.waitLock(10000);
     const data = parseBody_(e);
 
+    // Dashboard Guest Book two-way write: authenticated with the shared Worker
+    // sync secret so adding, editing, checking Shared?, or removing a guest in
+    // /dashboard immediately updates the Guests tab and triggers a mirror sync.
+    if (String(data.type || '') === 'guestbook') {
+      const secret = String(PropertiesService.getScriptProperties().getProperty('INVITE_WORKER_SYNC_SECRET') || '');
+      if (!secret || String(data.secret || '') !== secret) {
+        return json_({ok: false, error: 'Unauthorized'});
+      }
+      const result = handleGuestBookWrite_(data);
+      if (result.ok) {
+        try { syncInvitationWorker({force: true}); } catch (error) { /* The timer will retry. */ }
+      }
+      return json_(result);
+    }
+
     const key = receiptKey_(data.code, data.requestId);
     findGuest_(data.code);
     const cache = CacheService.getScriptCache();
@@ -819,6 +834,154 @@ function cameraScheduleSnapshot_() {
   return {openAt: new Date(open).toISOString(), revealAt: new Date(reveal).toISOString(), closeAt: new Date(closeSetting).toISOString()};
 }
 
+function findGuestHeader_(headers, candidates) {
+  const normalized = headers.map(value => String(value || '').trim().toLowerCase());
+  for (const name of candidates) {
+    const idx = normalized.indexOf(name.toLowerCase());
+    if (idx >= 0) return idx;
+  }
+  return -1;
+}
+
+function ensureGuestBookColumns_(sheet) {
+  const lastCol = Math.max(sheet.getLastColumn(), 1);
+  const rawHeaders = sheet.getRange(1, 1, 1, lastCol).getValues()[0];
+  const headers = rawHeaders.map(value => String(value || '').trim());
+  const additions = [];
+  if (findGuestHeader_(headers, ['Phone', 'Phone number', 'WhatsApp']) < 0) additions.push('Phone');
+  if (findGuestHeader_(headers, ['Invited to', 'Events']) < 0) additions.push('Invited to');
+  if (findGuestHeader_(headers, ['Tamu siapa?', 'Host', 'Whose guest']) < 0) additions.push('Tamu siapa?');
+  if (findGuestHeader_(headers, ['Language', 'Lang']) < 0) additions.push('Language');
+  if (findGuestHeader_(headers, ['Shared?', 'Shared', 'Invited']) < 0) additions.push('Shared?');
+  if (additions.length) {
+    sheet.getRange(1, headers.length + 1, 1, additions.length).setValues([additions]);
+    headers.push(...additions);
+  }
+  return headers;
+}
+
+function guestInviteUrl_(code, lang, name) {
+  const base = 'https://wedding-natasha.richardputra.com/';
+  const safeLang = lang === 'id' ? 'id' : 'en';
+  return base + '?code=' + encodeURIComponent(code) + '&lang=' + safeLang + '&name=' + encodeURIComponent(name);
+}
+
+function handleGuestBookWrite_(data) {
+  const action = String(data.action || 'save');
+  const guest = data.guest || {};
+  const sheet = getSheet_(GUESTS_SHEET, GUEST_HEADERS);
+  const headers = ensureGuestBookColumns_(sheet);
+  const colName = findGuestHeader_(headers, ['Name']);
+  const colMax = findGuestHeader_(headers, ['Max guests']);
+  const colRevoke = findGuestHeader_(headers, ['Revoke']);
+  const colCode = findGuestHeader_(headers, ['Code']);
+  const colLink = findGuestHeader_(headers, ['Invitation link']);
+  const colHost = findGuestHeader_(headers, ['Tamu siapa?', 'Host', 'Whose guest']);
+  const colLang = findGuestHeader_(headers, ['Language', 'Lang']);
+  const colShared = findGuestHeader_(headers, ['Shared?', 'Shared', 'Invited']);
+  const colPhone = findGuestHeader_(headers, ['Phone', 'Phone number', 'WhatsApp']);
+  const colEvents = findGuestHeader_(headers, ['Invited to', 'Events']);
+
+  const code = String(guest.code || '').trim();
+  const name = clean_(guest.name || '', 120);
+  const lastRow = sheet.getLastRow();
+  let targetRow = 0;
+  if (lastRow >= 2) {
+    const values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
+    if (code && colCode >= 0) {
+      for (let i = 0; i < values.length; i++) {
+        if (String(values[i][colCode] || '').trim() === code) { targetRow = i + 2; break; }
+      }
+    }
+    if (!targetRow && name && colName >= 0) {
+      for (let i = 0; i < values.length; i++) {
+        if (String(values[i][colName] || '').trim().toLowerCase() === name.toLowerCase()) { targetRow = i + 2; break; }
+      }
+    }
+  }
+
+  if (action === 'remove') {
+    if (targetRow >= 2) sheet.deleteRow(targetRow);
+    return {ok: true, action: 'remove', row: targetRow};
+  }
+
+  if (action === 'toggle') {
+    if (targetRow < 2) return {ok: false, error: 'Guest row not found in Guests sheet'};
+    if (colShared >= 0) sheet.getRange(targetRow, colShared + 1).setValue(Boolean(guest.invited));
+    return {ok: true, action: 'toggle', row: targetRow};
+  }
+
+  if (!name) return {ok: false, error: 'Missing guest name'};
+  const maxGuests = Math.max(1, Math.min(100, Number.parseInt(String(guest.maxGuests || 2), 10) || 2));
+  const lang = guest.language === 'id' ? 'id' : 'en';
+  const host = clean_(guest.host || '', 60);
+  const phone = clean_(guest.phone || '', 32);
+  const events = ['both', 'holy-matrimony', 'reception'].includes(String(guest.events || '')) ? String(guest.events) : 'both';
+  const invited = Boolean(guest.invited);
+  const link = code ? guestInviteUrl_(code, lang, name) : '';
+
+  if (targetRow >= 2) {
+    if (colName >= 0) sheet.getRange(targetRow, colName + 1).setValue(name);
+    if (colMax >= 0) sheet.getRange(targetRow, colMax + 1).setValue(maxGuests);
+    if (colHost >= 0) sheet.getRange(targetRow, colHost + 1).setValue(host);
+    if (colLang >= 0) sheet.getRange(targetRow, colLang + 1).setValue(lang);
+    if (colShared >= 0) sheet.getRange(targetRow, colShared + 1).setValue(invited);
+    if (colPhone >= 0) sheet.getRange(targetRow, colPhone + 1).setValue(phone);
+    if (colEvents >= 0) sheet.getRange(targetRow, colEvents + 1).setValue(events);
+    if (colCode >= 0 && code) sheet.getRange(targetRow, colCode + 1).setValue(code);
+    if (colLink >= 0 && link) sheet.getRange(targetRow, colLink + 1).setValue(link);
+    return {ok: true, action: 'update', row: targetRow};
+  }
+
+  const rowValues = headers.map(() => '');
+  if (colName >= 0) rowValues[colName] = name;
+  if (colMax >= 0) rowValues[colMax] = maxGuests;
+  if (colRevoke >= 0) rowValues[colRevoke] = false;
+  if (colCode >= 0) rowValues[colCode] = code;
+  if (colLink >= 0) rowValues[colLink] = link;
+  if (colHost >= 0) rowValues[colHost] = host;
+  if (colLang >= 0) rowValues[colLang] = lang;
+  if (colShared >= 0) rowValues[colShared] = invited;
+  if (colPhone >= 0) rowValues[colPhone] = phone;
+  if (colEvents >= 0) rowValues[colEvents] = events;
+  sheet.appendRow(rowValues);
+  return {ok: true, action: 'create', row: sheet.getLastRow()};
+}
+
+function guestBookSnapshot_() {
+  const sheet = getSheet_(GUESTS_SHEET, GUEST_HEADERS);
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(value => String(value || '').trim());
+  const colName = findGuestHeader_(headers, ['Name']);
+  const colMax = findGuestHeader_(headers, ['Max guests']);
+  const colRevoke = findGuestHeader_(headers, ['Revoke']);
+  const colCode = findGuestHeader_(headers, ['Code']);
+  const colHost = findGuestHeader_(headers, ['Tamu siapa?', 'Host', 'Whose guest']);
+  const colLang = findGuestHeader_(headers, ['Language', 'Lang']);
+  const colShared = findGuestHeader_(headers, ['Shared?', 'Shared', 'Invited']);
+  const colPhone = findGuestHeader_(headers, ['Phone', 'Phone number', 'WhatsApp']);
+  const colEvents = findGuestHeader_(headers, ['Invited to', 'Events']);
+  const items = [];
+  for (let i = 1; i < values.length; i++) {
+    const row = values[i];
+    const name = colName >= 0 ? String(row[colName] || '').trim() : '';
+    if (!name || name.toUpperCase() === 'TOTAL') continue;
+    if (colRevoke >= 0 && isTrue_(row[colRevoke])) continue;
+    const code = colCode >= 0 ? String(row[colCode] || '').trim() : '';
+    const maxGuests = Math.max(1, Math.min(100, Number.parseInt(String(colMax >= 0 ? row[colMax] : ''), 10) || 2));
+    const rawHost = colHost >= 0 ? String(row[colHost] || '').trim() : '';
+    const host = rawHost === '-' ? '' : rawHost;
+    const language = colLang >= 0 && String(row[colLang] || '').trim().toLowerCase() === 'id' ? 'id' : 'en';
+    const invited = colShared >= 0 && isTrue_(row[colShared]);
+    const phone = colPhone >= 0 ? String(row[colPhone] || '').trim() : '';
+    const rawEvents = colEvents >= 0 ? String(row[colEvents] || '').trim().toLowerCase() : '';
+    const events = ['both', 'holy-matrimony', 'reception'].includes(rawEvents) ? rawEvents : 'both';
+    items.push({name: name.slice(0, 120), phone: phone.slice(0, 32), maxGuests, events, host: host.slice(0, 60), language, code, invited});
+  }
+  return items;
+}
+
 function validationSnapshot_() {
   const sheet = getSheet_(GUESTS_SHEET, GUEST_HEADERS);
   const values = sheet.getDataRange().getValues();
@@ -931,9 +1094,11 @@ function syncSnapshot_(syncOptions) {
   // ignored and D1 is the guestbook.
   const wishes = wishesSnapshot_();
   const camera = cameraScheduleSnapshot_();
+  let guestBook = null;
+  try { guestBook = guestBookSnapshot_(); } catch (error) { guestBook = null; }
   const response = UrlFetchApp.fetch(url + '/sync', {
     method:'post', contentType:'application/json', headers:{Authorization:'Bearer ' + secret},
-    payload:JSON.stringify({version,guests,gifts,wishlist,wishes,...(camera ? {camera} : {})}), muteHttpExceptions:true
+    payload:JSON.stringify({version,guests,gifts,wishlist,wishes,...(guestBook ? {guestBook} : {}),...(camera ? {camera} : {})}), muteHttpExceptions:true
   });
   const status = response.getResponseCode();
   if (status === 409) return 'A newer guest-list sync is already active.';

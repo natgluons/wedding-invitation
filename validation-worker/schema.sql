@@ -98,6 +98,24 @@ CREATE TABLE IF NOT EXISTS wishes_digest (
   wishes TEXT NOT NULL DEFAULT '',
   mode TEXT NOT NULL DEFAULT ''
 );
+-- Couple's private guest book for tracking invitations, phone numbers, invited
+-- events, hosts and WhatsApp send status from /dashboard and /album-admin.
+-- Separate from `guests` so sheet syncs never overwrite phone numbers or send checks.
+CREATE TABLE IF NOT EXISTS guest_book (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL DEFAULT '',
+  max_guests INTEGER NOT NULL DEFAULT 2 CHECK(max_guests BETWEEN 1 AND 100),
+  events TEXT NOT NULL DEFAULT 'both' CHECK(events IN ('both','holy-matrimony','reception')),
+  host TEXT NOT NULL DEFAULT '',
+  language TEXT NOT NULL DEFAULT 'en' CHECK(language IN ('en','id')),
+  code TEXT NOT NULL DEFAULT '',
+  invited INTEGER NOT NULL DEFAULT 0 CHECK(invited IN (0,1)),
+  invited_at INTEGER,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS guest_book_order ON guest_book(created_at DESC, name);
 CREATE TABLE IF NOT EXISTS camera_state (
   id INTEGER PRIMARY KEY CHECK(id = 1),
   revealed INTEGER NOT NULL DEFAULT 0 CHECK(revealed IN (0,1)),

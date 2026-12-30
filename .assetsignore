@@ -16,3 +16,4 @@ tests/**
 tools/**
 validation-worker/**
 rsvp-backend/**
+assets/others/**
