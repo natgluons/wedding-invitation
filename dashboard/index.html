@@ -268,10 +268,11 @@
     .gb-wa:hover { background: #1e6c3d; }
     .gb-wa svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
     .gb-row-actions button.ghost, .gb-row-actions button.remove { padding: 6px 9px; font-size: .76rem; }
-    .rh-topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 16px; }
-    .rh-toggle { display: inline-flex; align-items: center; gap: 7px; color: var(--muted); font-size: .8rem; font-weight: 600; cursor: pointer; text-transform: none; letter-spacing: normal; }
-    .rh-toggle input { width: auto; min-height: auto; margin: 0; accent-color: var(--red); cursor: pointer; }
-    .rh-sheet-link { display: inline-flex; align-items: center; gap: 5px; padding: 6px 13px; border: 1px solid var(--line); border-radius: 999px; background: #fffdf8; color: var(--ink); font-size: .78rem; font-weight: 600; text-decoration: none; }
+    .rh-topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start; margin: 0 0 16px; }
+    .rh-host-control { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+    .rh-host-control select { min-height: 36px; padding: 6px 34px 6px 12px; border: 1px solid var(--line); border-radius: 999px; background-color: #fffdf8; color: var(--ink); font: inherit; font-size: .84rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
+    .rh-footer-actions { display: flex; justify-content: center; margin-top: 16px; }
+    .rh-sheet-link { display: inline-flex; align-items: center; gap: 5px; padding: 7px 15px; border: 1px solid var(--line); border-radius: 999px; background: #fffdf8; color: var(--ink); font-size: .8rem; font-weight: 600; text-decoration: none; }
     .rh-sheet-link:hover { background: var(--paper-deep); }
     .rh-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 18px; }
     .rh-kpi { padding: 16px 16px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; text-align: left; }
@@ -529,11 +530,11 @@
 
       <div id="rsvpHistoryPanel" role="tabpanel" aria-labelledby="rsvpHistoryTab" hidden>
         <div class="rh-topbar">
-          <label class="rh-toggle">
-            <input id="rhIncludeTest" type="checkbox" />
-            Include test account (“testing”)
+          <label class="rh-host-control" for="rhHostFilter">Host
+            <select id="rhHostFilter" aria-label="Filter RSVP history by host">
+              <option value="">All hosts</option>
+            </select>
           </label>
-          <a class="rh-sheet-link" href="https://docs.google.com/spreadsheets/d/1VU4vJkH8tRVbrXcJOosjkiE_TcQ7WOTJfOZcwdzlpUM/edit" target="_blank" rel="noopener noreferrer">Open Google Sheet ↗</a>
         </div>
 
         <div class="rh-kpis" id="rhKpis"></div>
@@ -589,9 +590,6 @@
             <button type="button" class="gb-filter" data-rh-view="log" aria-pressed="false">History Log</button>
           </div>
           <div class="gb-search-group">
-            <select id="rhHostFilter" aria-label="Filter RSVP list by host">
-              <option value="">All hosts</option>
-            </select>
             <input id="rhSearch" type="search" placeholder="Search guest name, code, host…" aria-label="Search RSVP list" />
           </div>
         </div>
@@ -606,6 +604,9 @@
           </table>
         </div>
         <p class="hint">Synced with the Google Sheet’s <strong>RSVP History</strong> and <strong>RSVP</strong> tabs. Recording an RSVP here writes to both the dashboard and Google Sheets.</p>
+        <div class="rh-footer-actions">
+          <a class="rh-sheet-link" href="https://docs.google.com/spreadsheets/d/1VU4vJkH8tRVbrXcJOosjkiE_TcQ7WOTJfOZcwdzlpUM/edit" target="_blank" rel="noopener noreferrer">Open Google Sheet ↗</a>
+        </div>
       </div>
     </section>
 
@@ -704,7 +705,6 @@
       const gbTableWrap = document.getElementById('gbTableWrap');
       const gbTableBody = document.getElementById('gbTableBody');
       const gbFilterButtons = Array.from(document.querySelectorAll('[data-gb-filter]'));
-      const rhIncludeTest = document.getElementById('rhIncludeTest');
       const rhKpis = document.getElementById('rhKpis');
       const rhDonutChart = document.getElementById('rhDonutChart');
       const rhHostChart = document.getElementById('rhHostChart');
@@ -1659,9 +1659,21 @@
       }
 
       function computeRsvpAnalytics() {
-        const includeTest = Boolean(rhIncludeTest && rhIncludeTest.checked);
-        const visibleGuests = guestBook.filter(g => includeTest || !isTestEntry(g.name, g.code));
-        const visibleHistory = rsvpHistory.filter(h => includeTest || !isTestEntry(h.name, h.guestCode));
+        const selectedHost = (rhHostFilter.value || '').trim();
+        const allGuests = guestBook.filter(g => !isTestEntry(g.name, g.code));
+        const allGuestByCode = new Map();
+        for (const g of allGuests) {
+          if (g.code) allGuestByCode.set(g.code.toUpperCase(), g);
+        }
+        const visibleGuests = selectedHost
+          ? allGuests.filter(g => (g.host || '').trim() === selectedHost)
+          : allGuests;
+        const visibleHistory = rsvpHistory.filter(h => {
+          if (isTestEntry(h.name, h.guestCode)) return false;
+          if (!selectedHost) return true;
+          const g = allGuestByCode.get((h.guestCode || '').toUpperCase());
+          return Boolean(g && (g.host || '').trim() === selectedHost);
+        });
         const guestByCode = new Map();
         for (const g of visibleGuests) {
           if (g.code) guestByCode.set(g.code.toUpperCase(), g);
@@ -1818,18 +1830,21 @@
       function renderRsvpHostChart(stats) {
         const byHost = new Map();
         const touch = rawHost => {
-          const key = (rawHost || '').trim() || 'Unassigned';
+          const key = (rawHost || '').trim();
+          if (!key || key === '-') return null;
           if (!byHost.has(key)) byHost.set(key, {host: key, total: 0, att: 0, no: 0, pax: 0});
           return byHost.get(key);
         };
         for (const r of stats.responded) {
           const b = touch(r.host);
+          if (!b) continue;
           b.total++;
           if (r.rsvp.attendance === 'attending') { b.att++; b.pax += Number(r.rsvp.guests) || 0; }
           else b.no++;
         }
         for (const g of stats.pending) {
           const b = touch(g.host);
+          if (!b) continue;
           b.total++;
         }
         const rows = Array.from(byHost.values()).sort((a, b) => b.total - a.total || a.host.localeCompare(b.host));
@@ -1905,7 +1920,7 @@
 
         const attTotal = stats.attending.length;
         const eventRows = [
-          {label: 'Reception only', parties: stats.receptionOnlyParties, pax: stats.receptionOnlyPax, color: '#9d4146'},
+          {label: 'Reception only', parties: stats.receptionOnlyParties, pax: stats.receptionOnlyPax, color: '#4f6d8a'},
           {label: 'Holy Matrimony + Reception', parties: stats.bothParties, pax: stats.bothPax, color: '#5f7345'},
           {label: 'Holy Matrimony only', parties: stats.holyOnlyParties, pax: stats.holyOnlyPax, color: '#b08952'}
         ];
@@ -1927,13 +1942,14 @@
       }
 
       function syncRsvpSelects() {
-        const hosts = Array.from(new Set(guestBook.map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
+        const realGuests = guestBook.filter(g => !isTestEntry(g.name, g.code));
+        const hosts = Array.from(new Set(realGuests.map(g => (g.host || '').trim()).filter(h => h && h !== '-'))).sort((a, b) => a.localeCompare(b));
         const prevHost = rhHostFilter.value;
         rhHostFilter.replaceChildren(new Option('All hosts', ''), ...hosts.map(h => new Option(h, h)));
         if (hosts.includes(prevHost)) rhHostFilter.value = prevHost;
 
         const prevGuest = rhRecGuest.value;
-        const sortedGuests = [...guestBook].filter(g => g.code).sort((a, b) => a.name.localeCompare(b.name));
+        const sortedGuests = [...realGuests].filter(g => g.code).sort((a, b) => a.name.localeCompare(b.name));
         rhRecGuest.replaceChildren(
           new Option('Select guest…', ''),
           ...sortedGuests.map(g => new Option(`${g.name} (${g.code} · max ${g.maxGuests})`, g.code))
@@ -2374,7 +2390,6 @@
         refreshGuestBook().catch(() => {});
         refreshRsvpHistory().catch(() => {});
       });
-      rhIncludeTest.addEventListener('change', renderRsvpHistory);
       rhHostFilter.addEventListener('change', renderRsvpHistory);
       rhSearch.addEventListener('input', renderRsvpHistory);
       for (const btn of rhViewButtons) {
