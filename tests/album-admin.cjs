@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 
-const page = fs.readFileSync('album-admin/index.html', 'utf8');
+const page = fs.readFileSync('dashboard/index.html', 'utf8');
 const worker = fs.readFileSync('validation-worker/src.mjs', 'utf8');
 
 // The page is now a dashboard, not just the album.
@@ -14,6 +14,11 @@ assert.match(page, /id="wishlistTab"/);
 assert.match(page, /id="photosPanel"/);
 assert.match(page, /id="wishlistPanel"/);
 assert.match(page, /aria-controls="wishlistPanel"/);
+assert.match(page, /id="photosPanel"[\s\S]*id="dropzone"[\s\S]*id="albumState"/, 'album schedule sits under Add photos inside Photos tab');
+assert.ok(page.indexOf('id="rsvpHistoryTab"') < page.indexOf('id="wishlistTab"'), 'Wishlist tab is positioned at the rightmost end');
+assert.ok(page.indexOf('id="giftGrid"') < page.indexOf('id="wishlistSource"'), 'Wishlist hand-back card sits at the bottom');
+assert.ok(page.indexOf('id="wishFeed"') < page.indexOf('id="wishesSource"'), 'Wishes hand-back card sits at the bottom');
+assert.ok(!fs.existsSync('album-admin/index.html'), '/album-admin route is removed');
 // The photo tools must not have been lost in the restructure.
 assert.match(page, /id="dropzone"/);
 assert.match(page, /id="photoGrid"/);

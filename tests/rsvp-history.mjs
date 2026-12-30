@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import worker from '../validation-worker/src.mjs';
 
 // 1. Dashboard markup checks for RSVP History tab & charts.
-const page = readFileSync('album-admin/index.html', 'utf8');
+const page = readFileSync('dashboard/index.html', 'utf8');
 assert.match(page, /id="guestBookTab"[\s\S]{0,220}id="rsvpHistoryTab"/, 'RSVP History tab sits right next to Guest Book');
 assert.match(page, /id="rsvpHistoryPanel"/);
 assert.match(page, /id="rhKpis"/);

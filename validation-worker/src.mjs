@@ -699,7 +699,7 @@ export default {
       // server-enforced per-device photo roll (default 12), plus a global cap.
       // Uploads land in the exact same D1 table and R2 bucket under
       // ALBUM_ADMIN_OWNER with `public/<deviceHash>/<id>` keys so they work
-      // without a D1 schema migration and appear in /album-admin and the album.
+      // without a D1 schema migration and appear in /dashboard and the album.
       if(path==='/camera/public/state'&&request.method==='GET'){
         const url=new URL(request.url);
         const openAll=url.searchParams.get('open')==='1';

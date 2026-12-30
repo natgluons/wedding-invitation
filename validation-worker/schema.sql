@@ -99,7 +99,7 @@ CREATE TABLE IF NOT EXISTS wishes_digest (
   mode TEXT NOT NULL DEFAULT ''
 );
 -- Couple's private guest book for tracking invitations, phone numbers, invited
--- events, hosts and WhatsApp send status from /dashboard and /album-admin.
+-- events, hosts and WhatsApp send status from /dashboard.
 -- Separate from `guests` so sheet syncs never overwrite phone numbers or send checks.
 CREATE TABLE IF NOT EXISTS guest_book (
   id TEXT PRIMARY KEY,

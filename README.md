@@ -35,11 +35,11 @@ Standalone open camera & album page (for anyone, album open immediately):
 - Local: <http://localhost:8080/upload-photograph>
 - Prod: <https://wedding-natasha.richardputra.com/upload-photograph>
 
-Shows only the **Through Your Eyes** camera + Wedding Album section and the **Thank You** closing footer. Connects to the existing Worker backend (`/camera/public/state?open=1`, `/camera/public/upload?open=1`, `/camera/public/photo/:id?open=1`) so anyone can upload photos into the same shared R2/D1 album (visible in `/album-admin`) and open the Wedding Album immediately. Both public routes assign each browser a server-signed device token (stored in IndexedDB) enforced server-side at **12 photos per device** (configurable via `PUBLIC_CAMERA_LIMIT`) plus a **2,000-photo global cap** (`PUBLIC_CAMERA_GLOBAL_LIMIT`). After updating `validation-worker/src.mjs`, deploy the Worker with `npx wrangler deploy --config validation-worker/wrangler.jsonc` (no `schema.sql` migration is needed).
+Shows only the **Through Your Eyes** camera + Wedding Album section and the **Thank You** closing footer. Connects to the existing Worker backend (`/camera/public/state?open=1`, `/camera/public/upload?open=1`, `/camera/public/photo/:id?open=1`) so anyone can upload photos into the same shared R2/D1 album (visible in `/dashboard`) and open the Wedding Album immediately. Both public routes assign each browser a server-signed device token (stored in IndexedDB) enforced server-side at **12 photos per device** (configurable via `PUBLIC_CAMERA_LIMIT`) plus a **2,000-photo global cap** (`PUBLIC_CAMERA_GLOBAL_LIMIT`). After updating `validation-worker/src.mjs`, deploy the Worker with `npx wrangler deploy --config validation-worker/wrangler.jsonc` (no `schema.sql` migration is needed).
 
 Dashboard (Photos, Wishlist, Wishes, Guest Book & RSVP History):
-- Local: <http://localhost:8080/dashboard> (same as <http://localhost:8080/album-admin>)
-- Prod: <https://wedding-natasha.richardputra.com/dashboard> (same as <https://wedding-natasha.richardputra.com/album-admin>)
+- Local: <http://localhost:8080/dashboard>
+- Prod: <https://wedding-natasha.richardputra.com/dashboard>
 
 Credentials: the dashboard uses the built-in `admin` / `password` pair hardcoded in `validation-worker/src.mjs`; no Cloudflare Worker secrets are needed. See the dashboard instructions below to change them. The **Guest Book** tab manages guest names, WhatsApp numbers, party sizes (default `2`), invited events (default both Holy Matrimony & Reception), optional host labels, one-click pre-filled WhatsApp send buttons, invited checkmarks, and All / Invited / Not invited filters. The **RSVP History** tab next to it tracks response percentages, SVG graphs (status donut, breakdown by host, cumulative timeline, event split), lists of who has and hasn't RSVP'd, and the chronological audit log. Every Guest Book and RSVP write goes to **both** D1 (`guest_book` / `rsvp_history`) and the Google Sheet (`Guests`, `RSVP`, and `RSVP History` tabs via `rsvp-backend/Code.gs`). Paste the updated `rsvp-backend/Code.gs` into Apps Script, redeploy the existing web app to a new version, and run `syncInvitationWorker()` once (or run `node tools/import-guests-csv.mjs` and `node tools/import-rsvp-history-csv.mjs` for an immediate CSV import).
 
@@ -167,7 +167,7 @@ The **Words of Love** section above the closing screen lets guests leave a wish.
 - `404.html`: forwards pretty links such as `/alice` on GitHub Pages
 - `testing/index.html`: explicit `/testing` invitation redirect
 - `config.js`: RSVP endpoint, published site URL, WhatsApp fallback
-- `album-admin/index.html`: private dashboard for album photos and the wishlist (add, edit, hide, release claims, take the list over from the sheet)
+- `dashboard/index.html`: private dashboard for album photos, wishes, guest book, RSVP history, and the wishlist (add, edit, hide, release claims, take the list over from the sheet)
 - `rsvp-backend/Code.gs`: Google Apps Script backend for the RSVP sheet
 - `tools/generate-links.js`: builds personalised links from a guest CSV
 - `guests.example.csv`: guest list template (`name,seats`)
@@ -377,7 +377,7 @@ The opening now uses a deployed Cloudflare Worker and D1 mirror, preserving the 
 
 ## Wedding dashboard
 
-Open the dashboard locally at <http://localhost:8080/album-admin> or in production at **<https://wedding-natasha.richardputra.com/album-admin>**. Start `python3 -m http.server 8080` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has two tabs: **Photos** and **Wishlist**.
+Open the dashboard locally at <http://localhost:8080/dashboard> or in production at **<https://wedding-natasha.richardputra.com/dashboard>**. Start `python3 -m http.server 8080` from the repository root for local preview. The page uses the Worker endpoint in `config.js` and has tabs for **Photos**, **Wishes**, **Guest Book**, **RSVP History**, and **Wishlist**.
 
 The dashboard signs in with a fixed `admin` user and `password` password hardcoded as `ADMIN_USER` and `ADMIN_PASSWORD` in `validation-worker/src.mjs`. No `CAMERA_ADMIN_USER` / `CAMERA_ADMIN_PASSWORD` Worker secrets or `.dev.vars` entries are needed — edit those two constants to rotate the pair. The long-lived `CAMERA_ADMIN_SECRET` bearer still works for scripts, and the browser keeps a successful login only in `sessionStorage` for the current tab.
 
@@ -413,11 +413,11 @@ npx wrangler deploy --config validation-worker/wrangler.jsonc
 
 Those two steps are the whole migration. The next scheduled sync (or a manual `syncInvitationWorker()`) fills the local wishlist copy, and **Take over the wishlist** in the dashboard finishes the cutover. Nothing has to be typed by hand, and until that click the sheet is still in charge.
 
-The site deploy after that publishes the dashboard at `/album-admin`.
+The site deploy after that publishes the dashboard at `/dashboard`.
 
 ## Staging
 
-**<https://staging-wedding-natasha.richardputra.com>** is the preview copy. It serves the same files, but keeps its own Worker, D1 database (`wedding-invitation-validation-staging`) and R2 bucket (`wedding-invitation-photos-staging`), so photos, claims and wishlist edits made there never reach the real album or guest list. `config.js` picks the staging endpoints from the hostname, so nothing has to be edited to switch; the dashboard is at `/album-admin` on the same host with the same sign-in.
+**<https://staging-wedding-natasha.richardputra.com>** is the preview copy. It serves the same files, but keeps its own Worker, D1 database (`wedding-invitation-validation-staging`) and R2 bucket (`wedding-invitation-photos-staging`), so photos, claims and wishlist edits made there never reach the real album or guest list. `config.js` picks the staging endpoints from the hostname, so nothing has to be edited to switch; the dashboard is at `/dashboard` on the same host with the same sign-in.
 
 The one shared piece is the Apps Script lookup. On staging `rsvpEndpoint` points at the staging Worker's `/rsvp`, which forwards read-only GET queries and refuses writes: a guest lookup shows the real person and their saved answer, while an RSVP or wish submitted on staging is not saved. A bar across the bottom of every staging page says so, and the pages carry `noindex`.
 

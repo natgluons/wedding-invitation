@@ -3,11 +3,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker from '../validation-worker/src.mjs';
 
-// 1. Static dashboard & /dashboard alias checks.
-const dashboardRedirect = readFileSync('dashboard/index.html', 'utf8');
-assert.match(dashboardRedirect, /\/album-admin/, '/dashboard routes to the Wedding Dashboard');
-
-const page = readFileSync('album-admin/index.html', 'utf8');
+// 1. Static dashboard checks (served directly at /dashboard).
+const page = readFileSync('dashboard/index.html', 'utf8');
 assert.match(page, /id="guestBookTab"[^>]*aria-controls="guestBookPanel"/);
 assert.match(page, /id="guestBookPanel"/);
 assert.match(page, /Name <span class="gb-required"[^>]*>\*<\/span>/, 'Name field has a required asterisk');
