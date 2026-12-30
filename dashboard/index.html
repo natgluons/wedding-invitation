@@ -231,6 +231,12 @@
     .gb-form select { padding-right: 34px; }
     .gb-form input[type="number"] { text-align: center; }
     .gb-form button[type="submit"] { min-height: 40px; padding: 8px 18px; white-space: nowrap; }
+    .wa-template-editor { margin: 0 0 18px; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; text-align: left; }
+    .wa-template-editor label { display: block; margin-bottom: 6px; color: var(--ink); font-size: .82rem; font-weight: 700; }
+    .wa-template-editor textarea { width: 100%; min-height: 210px; resize: vertical; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: .86rem; line-height: 1.45; }
+    .wa-template-help { margin: 7px 0 10px; color: var(--muted); font-size: .76rem; line-height: 1.45; }
+    .wa-template-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .wa-template-status { color: var(--muted); font-size: .76rem; }
     .gb-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin: 0 0 14px; }
     .gb-filters { display: inline-flex; flex-wrap: wrap; gap: 6px; }
     .gb-filter { border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; background: #fffdf8; color: var(--muted); font-size: .8rem; font-weight: 600; }
@@ -484,6 +490,17 @@
         <p class="hint" style="margin:-8px 0 14px;text-align:left;">Tip: If <strong>WhatsApp Number</strong> is left empty, clicking <strong>Send WA</strong> opens WhatsApp’s “Send to” contact list with the message pre-filled so you can simply type the guest’s name.</p>
         <datalist id="guestBookHosts"></datalist>
 
+        <div class="wa-template-editor">
+          <label for="waTemplate">WhatsApp invitation template</label>
+          <textarea id="waTemplate" spellcheck="true"></textarea>
+          <p class="wa-template-help">Use <code>{{name}}</code>, <code>{{link}}</code>, <code>{{event_time}}</code>, and <code>{{rsvp_note}}</code>. These placeholders are replaced for each guest when you send or copy the message.</p>
+          <div class="wa-template-actions">
+            <button id="waTemplateSave" type="button">Save template</button>
+            <button id="waTemplateReset" type="button" class="ghost">Reset to default</button>
+            <span id="waTemplateStatus" class="wa-template-status" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+
         <div class="gb-controls">
           <div class="gb-filters" role="group" aria-label="Filter by invitation status">
             <button type="button" class="gb-filter" data-gb-filter="all" aria-pressed="true">All</button>
@@ -696,6 +713,10 @@
       const gbTableWrap = document.getElementById('gbTableWrap');
       const gbTableBody = document.getElementById('gbTableBody');
       const gbFilterButtons = Array.from(document.querySelectorAll('[data-gb-filter]'));
+      const waTemplate = document.getElementById('waTemplate');
+      const waTemplateSave = document.getElementById('waTemplateSave');
+      const waTemplateReset = document.getElementById('waTemplateReset');
+      const waTemplateStatus = document.getElementById('waTemplateStatus');
       const rhKpis = document.getElementById('rhKpis');
       const rhDonutChart = document.getElementById('rhDonutChart');
       const rhHostChart = document.getElementById('rhHostChart');
@@ -1433,17 +1454,88 @@
         return lang === 'id' ? `${origin}/dear-beloved-guest?lang=id` : `${origin}/dear-beloved-guest`;
       }
 
+      const WA_TEMPLATE_KEY = 'wedding-invitation-whatsapp-template';
+      const DEFAULT_WA_TEMPLATE = `Dear {{name}},
+
+With love and joy, we would like to invite you to celebrate our wedding day with us.
+
+Sunday, 17 January 2027
+{{event_time}}
+Grand Mercure Jakarta Kemayoran, Magnolia Ballroom
+
+Please find the event details and RSVP information through our digital invitation below:
+
+{{link}}{{rsvp_note}}
+
+It would mean so much to us to have you there as we begin this new chapter together.
+
+With love,
+Richard & Natasha`;
+
+      function replaceTemplatePlaceholders(template, values) {
+        return Object.entries(values).reduce(
+          (message, [key, value]) => message.split(`{{${key}}}`).join(String(value ?? '')),
+          template
+        );
+      }
+
+      function removeTemplateEmoji(text) {
+        return String(text || '')
+          .replace(/\uFFFD/g, '')
+          .replace(/[0-9#*]\uFE0F?\u20E3/gu, '')
+          .replace(/[\uFE0F\u20E3]/gu, '')
+          .replace(/\p{Extended_Pictographic}/gu, '')
+          .replace(/[\u{1F1E6}-\u{1F1FF}]/gu, '');
+      }
+
+      function loadWhatsAppTemplate() {
+        let saved = '';
+        try {
+          saved = localStorage.getItem(WA_TEMPLATE_KEY) || '';
+        } catch {
+          waTemplateStatus.textContent = 'Template could not be loaded from this browser.';
+          return;
+        }
+        waTemplate.value = saved ? removeTemplateEmoji(saved) : DEFAULT_WA_TEMPLATE;
+      }
+
+      function saveWhatsAppTemplate() {
+        try {
+          waTemplate.value = removeTemplateEmoji(waTemplate.value);
+          localStorage.setItem(WA_TEMPLATE_KEY, waTemplate.value);
+          waTemplateStatus.textContent = 'Template saved.';
+        } catch {
+          waTemplateStatus.textContent = 'Template could not be saved in this browser.';
+        }
+      }
+
+      loadWhatsAppTemplate();
+      waTemplateSave.addEventListener('click', saveWhatsAppTemplate);
+      waTemplateReset.addEventListener('click', () => {
+        waTemplate.value = DEFAULT_WA_TEMPLATE;
+        saveWhatsAppTemplate();
+        waTemplateStatus.textContent = 'Default template restored and saved.';
+      });
+      waTemplate.addEventListener('input', () => {
+        waTemplateStatus.textContent = '';
+      });
+
       function buildWhatsAppMessage(item) {
         const timeLine = item.events === 'holy-matrimony'
-          ? '🕐 13.00 WIB (Holy Matrimony)'
+          ? '13.00 WIB (Holy Matrimony)'
           : item.events === 'reception'
-            ? '🕖 19.00 WIB (Reception)'
-            : '🕐 13.00 WIB (Holy Matrimony) & 19.00 WIB (Reception)';
+            ? '19.00 WIB (Reception)'
+            : '13.00 WIB (Holy Matrimony) & 19.00 WIB (Reception)';
         const link = buildGuestLink(item);
         const rsvpParagraph = item.code
           ? '\n\nPlease note that RSVP is mandatory by 3 January 2027 to secure your place. We can strictly only accommodate guests who have confirmed their attendance in advance, and we will unfortunately not be able to accommodate unconfirmed guests or walk-ins.'
           : '';
-        return `Dear ${item.name},\n\nWith love and joy, we would like to invite you to celebrate our wedding day with us.\n\n🗓️ Sunday, 17 January 2027\n${timeLine}\n📍 Grand Mercure Jakarta Kemayoran, Magnolia Ballroom\n\nPlease find the event details and RSVP information through our digital invitation below:\n\n${link}${rsvpParagraph}\n\nIt would mean so much to us to have you there as we begin this new chapter together.\n\nWith love,\nRichard & Natasha`;
+        return replaceTemplatePlaceholders(removeTemplateEmoji(waTemplate.value || DEFAULT_WA_TEMPLATE), {
+          name: item.name,
+          link,
+          event_time: timeLine,
+          rsvp_note: rsvpParagraph
+        });
       }
 
       function buildWhatsAppUrl(item) {

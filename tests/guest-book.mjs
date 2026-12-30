@@ -22,6 +22,13 @@ assert.match(page, /const visible = guestBook\.filter\(g => !isTestEntry\(g\.nam
 assert.match(page, /invitation\$\{[^}]*\}/, 'Guest Book summary labels counts as invitations');
 assert.match(page, /new Option\('Unassigned', '__unassigned__'\)/, 'Guest Book host filter offers Unassigned');
 assert.match(page, /WhatsApp Number<\/strong> is left empty/, 'Guest Book explains empty WhatsApp Number Send WA behavior');
+assert.match(page, /id="waTemplate"[^>]*spellcheck="true"/, 'Guest Book includes an editable WhatsApp template');
+assert.match(page, /\{\{name\}\}/, 'WhatsApp template supports the guest name placeholder');
+assert.match(page, /\{\{link\}\}/, 'WhatsApp template supports the invitation link placeholder');
+assert.match(page, /const DEFAULT_WA_TEMPLATE/, 'Guest Book has a default WhatsApp template');
+assert.match(page, /localStorage\.setItem\(WA_TEMPLATE_KEY/, 'WhatsApp template save is persistent');
+assert.match(page, /function removeTemplateEmoji/, 'WhatsApp template strips emoji and replacement characters');
+assert.doesNotMatch(page, /🗓️|🕐|🕖|📍/, 'Default WhatsApp template has no emoji');
 
 // 2. Real SQLite + schema.sql test of /guestbook/admin/* routes.
 const sqlite = new DatabaseSync(':memory:');

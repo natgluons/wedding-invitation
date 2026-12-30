@@ -102,7 +102,7 @@ A complete, mobile-first digital wedding invitation experience paired with a pri
 - **Screenshot:** `14-dashboard-guestbook.png`
 - **Features:**
   - Add & inline-edit guests (`Name *`, `WhatsApp Number`, `Guests`, `Invited to`, `Host`, `Lang`), auto-generated unique invite codes & personalized links.
-  - One-click **Send WA** button with pre-filled WhatsApp invitation message (opens WhatsApp's contact picker if number is blank) and automatic **Invited** checkmark.
+  - Editable WhatsApp invitation template with guest/link/event/RSVP placeholders, plus one-click **Send WA** (opens WhatsApp's contact picker if number is blank) and automatic **Invited** checkmark.
   - Filter by **All / Invited / Not invited**, **Host** (including `Unassigned`), search bar, and 20-per-page pagination.
 - **Ad Caption Ideas:**
   - *"Add your own guest list with custom party sizes, languages (EN/ID), and hosts (Bride, Groom, Family)."*
