@@ -479,7 +479,7 @@
             <input id="gbName" name="gbName" maxlength="120" placeholder="Guest name" required />
           </label>
           <label for="gbPhone">WhatsApp Number
-            <input id="gbPhone" name="gbPhone" type="tel" maxlength="32" placeholder="0812… or +62…" />
+            <input id="gbPhone" name="gbPhone" type="tel" maxlength="32" placeholder="08... or +62..." />
           </label>
           <label for="gbGuests">Guests
             <input id="gbGuests" name="gbGuests" type="number" min="1" max="100" value="2" required />
@@ -1592,7 +1592,7 @@
         const phoneInput = document.createElement('input');
         phoneInput.type = 'tel';
         phoneInput.value = item.phone || '';
-        phoneInput.placeholder = '0812… or +62…';
+        phoneInput.placeholder = '08... or +62...';
         phoneInput.maxLength = 32;
         phoneInput.setAttribute('aria-label', `WhatsApp number for ${item.name}`);
         tdPhone.append(phoneInput);
