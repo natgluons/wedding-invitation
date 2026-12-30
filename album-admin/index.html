@@ -165,7 +165,7 @@
     .tab:hover { background: rgba(255, 253, 248, .8); color: var(--ink); }
     .tab[aria-selected="true"] { background: var(--red); color: #fff9f0; }
     .tab[aria-selected="true"]:hover { background: var(--red-dark); }
-    .wishlist-source { margin: 0 0 22px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(243, 232, 214, .35); text-align: center; }
+    .wishlist-source { margin: 26px 0 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: rgba(243, 232, 214, .35); text-align: center; }
     .wishlist-source h2 { margin: 0 0 6px; }
     .wishlist-source .hint { margin: 0 0 14px; }
     .wishlist-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
@@ -399,15 +399,6 @@
       </div>
 
       <div id="wishlistPanel" role="tabpanel" aria-labelledby="wishlistTab" hidden>
-        <div class="wishlist-source" id="wishlistSource">
-          <h2>Wishlist</h2>
-          <p id="wishlistSourceNote" class="hint"></p>
-          <div class="toolbar-actions">
-            <button id="takeOverButton" type="button">Take over the wishlist</button>
-            <button id="handBackButton" type="button" class="ghost" hidden>Hand it back to the sheet</button>
-          </div>
-        </div>
-
         <form class="wishlist-form" id="wishlistForm">
           <h2 id="wishlistFormTitle">Add a gift</h2>
           <input type="hidden" id="giftId" />
@@ -440,9 +431,26 @@
         <p id="wishlistEmpty" class="empty" hidden>The wishlist is empty.</p>
         <ul id="giftGrid" class="gift-grid"></ul>
         <p class="hint">Gifts can only be claimed using an invitation link with an invite code.</p>
+
+        <div class="wishlist-source" id="wishlistSource">
+          <h2>Wishlist</h2>
+          <p id="wishlistSourceNote" class="hint"></p>
+          <div class="toolbar-actions">
+            <button id="takeOverButton" type="button">Take over the wishlist</button>
+            <button id="handBackButton" type="button" class="ghost" hidden>Hand it back to the sheet</button>
+          </div>
+        </div>
       </div>
 
       <div id="wishesPanel" role="tabpanel" aria-labelledby="wishesTab" hidden>
+        <div class="list-head" style="margin-top:0;">
+          <h2>Wishes</h2>
+          <p id="wishesCount" class="count"></p>
+        </div>
+        <p id="wishesEmpty" class="empty" hidden>No wishes yet.</p>
+        <ul id="wishFeed" class="wish-admin-list"></ul>
+        <button id="wishesMore" type="button" class="ghost" hidden>Show more</button>
+
         <div class="wishlist-source" id="wishesSource">
           <h2>Words of Love</h2>
           <p id="wishesSourceNote" class="hint"></p>
@@ -451,14 +459,6 @@
             <button id="handBackWishesButton" type="button" class="ghost" hidden>Hand it back to the sheet</button>
           </div>
         </div>
-
-        <div class="list-head">
-          <h2>Wishes</h2>
-          <p id="wishesCount" class="count"></p>
-        </div>
-        <p id="wishesEmpty" class="empty" hidden>No wishes yet.</p>
-        <ul id="wishFeed" class="wish-admin-list"></ul>
-        <button id="wishesMore" type="button" class="ghost" hidden>Show more</button>
       </div>
 
       <div id="guestBookPanel" role="tabpanel" aria-labelledby="guestBookTab" hidden>
