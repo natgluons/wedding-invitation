@@ -241,6 +241,7 @@
     .gb-search-group input { width: min(240px, 100%); }
     .gb-search-group select { width: auto; padding-right: 34px; }
     .gb-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; }
+    .gb-table-note { margin: 0; padding: 10px 14px; border-bottom: 1px solid var(--line); background: rgba(243, 232, 214, .28); color: var(--muted); font-size: .8rem; text-align: left; }
     .gb-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
     .gb-table th { padding: 10px 10px; border-bottom: 1px solid var(--line); background: rgba(243, 232, 214, .55); color: var(--muted); font-size: .72rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: left; white-space: nowrap; }
     .gb-table td { padding: 8px 8px; border-bottom: 1px solid rgba(216, 197, 166, .55); vertical-align: middle; }
@@ -497,10 +498,10 @@
           </div>
         </div>
 
-        <p id="gbSummary" class="count" style="margin-bottom:8px;"></p>
-        <p class="hint" style="margin:0 0 12px;text-align:left;">Note: Click <strong>Send WA</strong> to open WhatsApp with the invitation message pre-filled and automatically check the guest as invited. Click the check circle anytime to toggle manually. Edits save automatically.</p>
+        <p id="gbSummary" class="count" style="margin-bottom:10px;"></p>
         <p id="gbEmpty" class="empty" hidden>No guests match this filter.</p>
         <div class="gb-table-wrap" id="gbTableWrap" hidden>
+          <p class="gb-table-note">Note: Click <strong>Send WA</strong> to open WhatsApp with the invitation message pre-filled and automatically check the guest as invited. Click the check circle anytime to toggle manually. Edits save automatically.</p>
           <table class="gb-table">
             <thead>
               <tr>
