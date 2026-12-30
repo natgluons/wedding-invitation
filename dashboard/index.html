@@ -257,6 +257,7 @@
     .gb-cell-host { min-width: 96px; }
     .gb-code-pill { display: inline-block; margin-top: 2px; padding: 1px 6px; border-radius: 6px; background: var(--paper-deep); color: var(--muted); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .68rem; }
     .gb-check { display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border-radius: 50%; border: 1.5px solid var(--line); background: #fff; color: transparent; font-size: .95rem; font-weight: 700; line-height: 1; }
+    .gb-check svg { width: 16px; height: 16px; display: block; }
     .gb-check:hover { border-color: var(--green); background: #f2f7ec; color: rgba(95, 115, 69, .45); }
     .gb-check[aria-pressed="true"] { border-color: var(--green); background: var(--green); color: #fff; }
     .gb-check[aria-pressed="true"]:hover { background: #4c5e36; }
@@ -265,6 +266,31 @@
     .gb-wa:hover { background: #1e6c3d; }
     .gb-wa svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
     .gb-row-actions button.ghost, .gb-row-actions button.remove { padding: 6px 9px; font-size: .76rem; }
+    .gb-template { margin: 0 0 16px; border: 1px solid var(--line); border-radius: 14px; background: #fffdf8; overflow: hidden; text-align: left; }
+    .gb-template summary { padding: 11px 16px; color: var(--ink); font-size: .86rem; font-weight: 700; cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .gb-template summary::-webkit-details-marker { display: none; }
+    .gb-template summary::after { content: "+"; font-size: 1.1rem; color: var(--red); font-weight: 700; margin-left: auto; }
+    .gb-template[open] summary::after { content: "−"; }
+    .gb-template-summary-left { display: inline-flex; align-items: center; gap: 8px; }
+    .gb-template-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--paper-deep); color: var(--muted); font-size: .7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+    .gb-template-badge.is-custom { background: rgba(95, 115, 69, .14); color: #42542c; }
+    .gb-template-body { padding: 0 16px 16px; display: grid; gap: 10px; }
+    .gb-placeholders { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: .76rem; color: var(--muted); }
+    .gb-placeholder-btn { border: 1px solid var(--line); border-radius: 999px; padding: 3px 9px; background: #fff; color: var(--ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .72rem; font-weight: 600; cursor: pointer; }
+    .gb-placeholder-btn:hover { background: var(--paper-deep); border-color: var(--muted); }
+    .gb-template-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 12px; align-items: stretch; }
+    .gb-template-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .gb-template-fields label { display: grid; gap: 4px; font-size: .7rem; font-weight: 700; color: var(--muted); text-align: left; letter-spacing: .06em; text-transform: uppercase; }
+    .gb-template-fields input { width: 100%; min-height: 36px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 9px; background: #fff; color: var(--ink); font: inherit; font-size: .82rem; text-align: left; }
+    .gb-template-fields input:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    .gb-template-input { width: 100%; min-height: 220px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: .84rem; line-height: 1.48; resize: vertical; text-align: left; }
+    .gb-template-input:focus-visible { outline: 3px solid rgba(158, 43, 37, .28); outline-offset: 2px; }
+    .gb-template-preview-wrap { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: #faf5eb; }
+    .gb-template-preview-label { font-size: .7rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+    .gb-template-preview { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; font-size: .8rem; line-height: 1.45; color: var(--ink); flex: 1; }
+    .gb-template-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .gb-template-actions button { padding: 8px 16px; font-size: .82rem; }
+    .gb-template-hint { color: var(--muted); font-size: .78rem; }
     .rh-topbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-start; margin: 0 0 16px; }
     .rh-host-control { display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: .78rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
     .rh-host-control select { min-height: 36px; padding: 6px 34px 6px 12px; border: 1px solid var(--line); border-radius: 999px; background-color: #fffdf8; color: var(--ink); font: inherit; font-size: .84rem; font-weight: 600; letter-spacing: normal; text-transform: none; }
@@ -342,6 +368,11 @@
       .gb-form { grid-template-columns: 1fr; }
       .rh-kpis { grid-template-columns: 1fr; }
       .rh-record-form { grid-template-columns: 1fr; }
+      .gb-template-grid { grid-template-columns: 1fr; }
+      .gb-template-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 600px) {
+      .gb-template-fields { grid-template-columns: 1fr; }
       .gb-search-group { justify-content: stretch; }
       .gb-search-group input, .gb-search-group select { width: 100%; }
       .gift-card { grid-template-columns: auto 52px minmax(0, 1fr); }
@@ -483,6 +514,52 @@
         </form>
         <p class="hint" style="margin:-8px 0 14px;text-align:left;">Tip: If <strong>WhatsApp Number</strong> is left empty, clicking <strong>Send WA</strong> opens WhatsApp’s “Send to” contact list with the message pre-filled so you can simply type the guest’s name.</p>
         <datalist id="guestBookHosts"></datalist>
+
+        <details class="gb-template" id="gbTemplateBox">
+          <summary>
+            <span class="gb-template-summary-left">WhatsApp Invitation Template <span class="gb-template-badge" id="gbTemplateBadge">Default</span></span>
+          </summary>
+          <div class="gb-template-body">
+            <div class="gb-template-fields">
+              <label for="gbTplDate">Date
+                <input id="gbTplDate" type="text" maxlength="120" placeholder="Sunday, 17 January 2027" />
+              </label>
+              <label for="gbTplHolyTime">Holy Matrimony Time
+                <input id="gbTplHolyTime" type="text" maxlength="120" placeholder="13.00 WIB (Holy Matrimony)" />
+              </label>
+              <label for="gbTplReceptionTime">Reception Time
+                <input id="gbTplReceptionTime" type="text" maxlength="120" placeholder="19.00 WIB (Reception)" />
+              </label>
+              <label for="gbTplLocation" style="grid-column: span 2;">Location
+                <input id="gbTplLocation" type="text" maxlength="200" placeholder="Grand Mercure Jakarta Kemayoran, Magnolia Ballroom" />
+              </label>
+              <label for="gbTplDeadline">RSVP Deadline
+                <input id="gbTplDeadline" type="text" maxlength="120" placeholder="3 January 2027" />
+              </label>
+            </div>
+            <div class="gb-placeholders" id="gbPlaceholders">
+              <span>Insert placeholder:</span>
+              <button type="button" class="gb-placeholder-btn" data-placeholder="{name}" title="Guest name">{name}</button>
+              <button type="button" class="gb-placeholder-btn" data-placeholder="{date}" title="Wedding date">{date}</button>
+              <button type="button" class="gb-placeholder-btn" data-placeholder="{time}" title="Event time based on invited events">{time}</button>
+              <button type="button" class="gb-placeholder-btn" data-placeholder="{location}" title="Wedding venue">{location}</button>
+              <button type="button" class="gb-placeholder-btn" data-placeholder="{link}" title="Personal invitation link">{link}</button>
+              <button type="button" class="gb-placeholder-btn" data-placeholder="{rsvp_deadline}" title="RSVP deadline date">{rsvp_deadline}</button>
+            </div>
+            <div class="gb-template-grid">
+              <textarea id="gbTemplateInput" class="gb-template-input" rows="10" maxlength="3200" aria-label="WhatsApp invitation message template"></textarea>
+              <div class="gb-template-preview-wrap">
+                <span class="gb-template-preview-label">Preview</span>
+                <pre class="gb-template-preview" id="gbTemplatePreview"></pre>
+              </div>
+            </div>
+            <div class="gb-template-actions">
+              <button type="button" id="gbTemplateSave">Save template</button>
+              <button type="button" id="gbTemplateReset" class="ghost">Reset to default</button>
+              <span class="gb-template-hint" id="gbTemplateHint"></span>
+            </div>
+          </div>
+        </details>
 
         <div class="gb-controls">
           <div class="gb-filters" role="group" aria-label="Filter by invitation status">
@@ -690,6 +767,18 @@
       const gbHostList = document.getElementById('guestBookHosts');
       const gbHostFilter = document.getElementById('gbHostFilter');
       const gbSearch = document.getElementById('gbSearch');
+      const gbTemplateInput = document.getElementById('gbTemplateInput');
+      const gbTplDate = document.getElementById('gbTplDate');
+      const gbTplHolyTime = document.getElementById('gbTplHolyTime');
+      const gbTplReceptionTime = document.getElementById('gbTplReceptionTime');
+      const gbTplLocation = document.getElementById('gbTplLocation');
+      const gbTplDeadline = document.getElementById('gbTplDeadline');
+      const gbTemplatePreview = document.getElementById('gbTemplatePreview');
+      const gbTemplateBadge = document.getElementById('gbTemplateBadge');
+      const gbTemplateSave = document.getElementById('gbTemplateSave');
+      const gbTemplateReset = document.getElementById('gbTemplateReset');
+      const gbTemplateHint = document.getElementById('gbTemplateHint');
+      const gbPlaceholders = document.getElementById('gbPlaceholders');
       const gbSummary = document.getElementById('gbSummary');
       const gbEmpty = document.getElementById('gbEmpty');
       const gbTableWrap = document.getElementById('gbTableWrap');
@@ -1432,17 +1521,130 @@
         return lang === 'id' ? `${origin}/dear-beloved-guest?lang=id` : `${origin}/dear-beloved-guest`;
       }
 
-      function buildWhatsAppMessage(item) {
+      const WA_TEMPLATE_STORAGE_KEY = 'wedding.dashboard.waInviteTemplate';
+      const DEFAULT_WA_CONFIG = {
+        date: 'Sunday, 17 January 2027',
+        holyTime: '13.00 WIB (Holy Matrimony)',
+        receptionTime: '19.00 WIB (Reception)',
+        location: 'Grand Mercure Jakarta Kemayoran, Magnolia Ballroom',
+        rsvpDeadline: '3 January 2027',
+        template: `Dear {name},
+
+With love and joy, we would like to invite you to celebrate our wedding day with us.
+
+Date: {date}
+Time: {time}
+Location: {location}
+
+Please find the event details and RSVP information through our digital invitation below:
+
+{link}
+
+Please note that RSVP is mandatory by {rsvp_deadline} to secure your place. We can strictly only accommodate guests who have confirmed their attendance in advance, and we will unfortunately not be able to accommodate unconfirmed guests or walk-ins.
+
+It would mean so much to us to have you there as we begin this new chapter together.
+
+With love,
+Richard & Natasha`
+      };
+
+      function parseWhatsAppConfig(raw) {
+        if (!raw || typeof raw !== 'string' || !raw.trim()) return {...DEFAULT_WA_CONFIG};
+        try {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            return {
+              date: typeof parsed.date === 'string' && parsed.date.trim() ? parsed.date.trim() : DEFAULT_WA_CONFIG.date,
+              holyTime: typeof parsed.holyTime === 'string' && parsed.holyTime.trim() ? parsed.holyTime.trim() : DEFAULT_WA_CONFIG.holyTime,
+              receptionTime: typeof parsed.receptionTime === 'string' && parsed.receptionTime.trim() ? parsed.receptionTime.trim() : DEFAULT_WA_CONFIG.receptionTime,
+              location: typeof parsed.location === 'string' && parsed.location.trim() ? parsed.location.trim() : DEFAULT_WA_CONFIG.location,
+              rsvpDeadline: typeof parsed.rsvpDeadline === 'string' && parsed.rsvpDeadline.trim() ? parsed.rsvpDeadline.trim() : DEFAULT_WA_CONFIG.rsvpDeadline,
+              template: typeof parsed.template === 'string' && parsed.template.trim() ? parsed.template.replace(/\r\n/g, '\n') : DEFAULT_WA_CONFIG.template
+            };
+          }
+        } catch {}
+        return {...DEFAULT_WA_CONFIG, template: raw.replace(/\r\n/g, '\n')};
+      }
+
+      function serializeWhatsAppConfig(cfg) {
+        const isDefault =
+          cfg.date === DEFAULT_WA_CONFIG.date &&
+          cfg.holyTime === DEFAULT_WA_CONFIG.holyTime &&
+          cfg.receptionTime === DEFAULT_WA_CONFIG.receptionTime &&
+          cfg.location === DEFAULT_WA_CONFIG.location &&
+          cfg.rsvpDeadline === DEFAULT_WA_CONFIG.rsvpDeadline &&
+          cfg.template === DEFAULT_WA_CONFIG.template;
+        return isDefault ? '' : JSON.stringify(cfg);
+      }
+
+      let savedWaConfig = (() => {
+        try { return parseWhatsAppConfig(localStorage.getItem(WA_TEMPLATE_STORAGE_KEY) || ''); }
+        catch { return {...DEFAULT_WA_CONFIG}; }
+      })();
+
+      function draftWhatsAppConfig() {
+        return {
+          date: gbTplDate.value.trim() || DEFAULT_WA_CONFIG.date,
+          holyTime: gbTplHolyTime.value.trim() || DEFAULT_WA_CONFIG.holyTime,
+          receptionTime: gbTplReceptionTime.value.trim() || DEFAULT_WA_CONFIG.receptionTime,
+          location: gbTplLocation.value.trim() || DEFAULT_WA_CONFIG.location,
+          rsvpDeadline: gbTplDeadline.value.trim() || DEFAULT_WA_CONFIG.rsvpDeadline,
+          template: gbTemplateInput.value.replace(/\r\n/g, '\n') || DEFAULT_WA_CONFIG.template
+        };
+      }
+
+      function renderWhatsAppTemplate(cfg, item) {
         const timeLine = item.events === 'holy-matrimony'
-          ? '🕐 13.00 WIB (Holy Matrimony)'
+          ? cfg.holyTime
           : item.events === 'reception'
-            ? '🕖 19.00 WIB (Reception)'
-            : '🕐 13.00 WIB (Holy Matrimony) & 19.00 WIB (Reception)';
+            ? cfg.receptionTime
+            : `${cfg.holyTime} & ${cfg.receptionTime}`;
         const link = buildGuestLink(item);
-        const rsvpParagraph = item.code
-          ? '\n\nPlease note that RSVP is mandatory by 3 January 2027 to secure your place. We can strictly only accommodate guests who have confirmed their attendance in advance, and we will unfortunately not be able to accommodate unconfirmed guests or walk-ins.'
-          : '';
-        return `Dear ${item.name},\n\nWith love and joy, we would like to invite you to celebrate our wedding day with us.\n\n🗓️ Sunday, 17 January 2027\n${timeLine}\n📍 Grand Mercure Jakarta Kemayoran, Magnolia Ballroom\n\nPlease find the event details and RSVP information through our digital invitation below:\n\n${link}${rsvpParagraph}\n\nIt would mean so much to us to have you there as we begin this new chapter together.\n\nWith love,\nRichard & Natasha`;
+        const replacements = {
+          '{name}': String(item.name || ''),
+          '{date}': cfg.date,
+          '{time}': timeLine,
+          '{location}': cfg.location,
+          '{link}': link,
+          '{rsvp_deadline}': cfg.rsvpDeadline
+        };
+        let result = String(cfg.template || DEFAULT_WA_CONFIG.template);
+        for (const [token, value] of Object.entries(replacements)) {
+          result = result.split(token).join(value);
+        }
+        return result.replace(/\n{3,}/g, '\n\n').trim();
+      }
+
+      function buildWhatsAppMessage(item) {
+        return renderWhatsAppTemplate(savedWaConfig, item);
+      }
+
+      function updateTemplatePreview() {
+        const draft = draftWhatsAppConfig();
+        const isCustom = Boolean(serializeWhatsAppConfig(savedWaConfig));
+        gbTemplateBadge.textContent = isCustom ? 'Custom' : 'Default';
+        gbTemplateBadge.classList.toggle('is-custom', isCustom);
+        const sample = guestBook.find(g => !isTestEntry(g.name, g.code)) || {
+          name: 'Budi Santoso',
+          events: 'both',
+          maxGuests: 2,
+          code: 'SAMPLE1234',
+          host: 'Bride',
+          language: 'en'
+        };
+        gbTemplatePreview.textContent = renderWhatsAppTemplate(draft, sample);
+        const dirty = JSON.stringify(draft) !== JSON.stringify(savedWaConfig);
+        gbTemplateHint.textContent = dirty ? 'Unsaved changes' : '';
+      }
+
+      function syncTemplateEditor() {
+        gbTplDate.value = savedWaConfig.date;
+        gbTplHolyTime.value = savedWaConfig.holyTime;
+        gbTplReceptionTime.value = savedWaConfig.receptionTime;
+        gbTplLocation.value = savedWaConfig.location;
+        gbTplDeadline.value = savedWaConfig.rsvpDeadline;
+        gbTemplateInput.value = savedWaConfig.template;
+        updateTemplatePreview();
       }
 
       function buildWhatsAppUrl(item) {
@@ -1488,7 +1690,7 @@
         checkBtn.setAttribute('aria-pressed', String(Boolean(item.invited)));
         checkBtn.setAttribute('aria-label', item.invited ? `Mark ${item.name} as not invited` : `Mark ${item.name} as invited`);
         checkBtn.title = item.invited ? 'Invited (click to uncheck)' : 'Not invited yet (click to check)';
-        checkBtn.textContent = '✓';
+        checkBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 12.5l4.2 4.2L18.5 7.8" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="square" stroke-linejoin="miter"/></svg>';
         checkBtn.addEventListener('click', () => toggleGuestInvited(item.id, !item.invited));
         tdCheck.append(checkBtn);
 
@@ -1765,7 +1967,9 @@
           bothParties, bothPax,
           holyOnlyParties, holyOnlyPax,
           receptionTotalPax: receptionOnlyPax + bothPax,
-          holyTotalPax: holyOnlyPax + bothPax
+          receptionTotalParties: receptionOnlyParties + bothParties,
+          holyTotalPax: holyOnlyPax + bothPax,
+          holyTotalParties: holyOnlyParties + bothParties
         };
       }
 
@@ -1798,20 +2002,20 @@
           ),
           makeKpi(
             'Attending',
-            `${stats.attending.length} parties`,
-            `${stats.confirmedPax} pax confirmed · ${pct(stats.attending.length, stats.responded.length)} of responses`,
+            `${stats.confirmedPax} pax`,
+            `${stats.attending.length} parties confirmed · ${pct(stats.attending.length, stats.responded.length)} of responses`,
             'is-green'
           ),
           makeKpi(
             'Not Attending',
-            `${stats.notAttending.length} parties`,
-            `${stats.declinedSeats} pax declined · ${pct(stats.notAttending.length, stats.responded.length)} of responses`,
+            `${stats.declinedSeats} pax`,
+            `${stats.notAttending.length} parties declined · ${pct(stats.notAttending.length, stats.responded.length)} of responses`,
             'is-red'
           ),
           makeKpi(
             'Confirmed by Event',
             `${stats.receptionTotalPax} pax · Reception`,
-            `${stats.holyTotalPax} pax · Holy Matrimony · ${stats.bothParties} parties attending both`
+            `${stats.receptionTotalParties} parties · ${stats.holyTotalPax} pax (${stats.holyTotalParties} parties) Holy Matrimony · ${stats.bothPax} pax (${stats.bothParties} parties) both`
           )
         );
       }
@@ -1851,7 +2055,7 @@
           const dot = document.createElement('span'); dot.className = 'rh-dot'; dot.style.background = seg.color;
           left.append(dot, document.createTextNode(seg.label));
           const right = document.createElement('span'); right.className = 'rh-legend-val';
-          right.textContent = `${seg.count} (${pct(seg.count, total)}) · ${seg.sub}`;
+          right.textContent = `${seg.count} parties (${pct(seg.count, total)}) · ${seg.sub}`;
           li.append(left, right);
           legend.append(li);
         }
@@ -1965,7 +2169,7 @@
           const head = document.createElement('div'); head.className = 'rh-bar-head';
           const name = document.createElement('span'); name.className = 'rh-bar-name'; name.textContent = ev.label;
           const meta = document.createElement('span'); meta.className = 'rh-bar-meta';
-          meta.textContent = `${ev.parties} (${pct(ev.parties, attTotal)}) · ${ev.pax} pax`;
+          meta.textContent = `${ev.parties} parties (${pct(ev.parties, attTotal)}) · ${ev.pax} pax`;
           head.append(name, meta);
           const track = document.createElement('div'); track.className = 'rh-bar-track';
           const seg = document.createElement('span'); seg.className = 'rh-bar-seg';
@@ -2264,12 +2468,54 @@
         }
       }
 
+      async function loadWhatsAppTemplate() {
+        syncTemplateEditor();
+        try {
+          const data = await api('/guestbook/admin/template');
+          if (typeof data.template === 'string') {
+            savedWaConfig = parseWhatsAppConfig(data.template);
+            try {
+              if (data.template) localStorage.setItem(WA_TEMPLATE_STORAGE_KEY, data.template);
+              else localStorage.removeItem(WA_TEMPLATE_STORAGE_KEY);
+            } catch {}
+            syncTemplateEditor();
+          }
+        } catch (error) {
+          if (error.status === 401) throw error;
+        }
+      }
+
+      async function saveWhatsAppTemplate(nextConfig) {
+        const normalized = nextConfig ? nextConfig : {...DEFAULT_WA_CONFIG};
+        savedWaConfig = normalized;
+        const serialized = serializeWhatsAppConfig(normalized);
+        try {
+          if (serialized) localStorage.setItem(WA_TEMPLATE_STORAGE_KEY, serialized);
+          else localStorage.removeItem(WA_TEMPLATE_STORAGE_KEY);
+        } catch {}
+        syncTemplateEditor();
+        try {
+          setStatus('Saving invitation template…');
+          await api('/guestbook/admin/template', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({template: serialized})
+          });
+          gbTemplateHint.textContent = 'Saved';
+          setStatus(serialized ? 'Saved WhatsApp invitation template.' : 'Reset WhatsApp invitation template to default.', 'ok');
+        } catch (error) {
+          if (error.status === 401) signOut('Your session expired. Sign in again.');
+          else setStatus(error.message, 'error');
+        }
+      }
+
       async function refreshGuestBook() {
         try {
-          const data = await api('/guestbook/admin');
+          const [data] = await Promise.all([api('/guestbook/admin'), loadWhatsAppTemplate()]);
           guestBook = data.items || [];
           syncGuestBookHosts();
           renderGuestBook();
+          updateTemplatePreview();
         } catch (error) {
           if (error.status === 401) throw error;
           guestBook = [];
@@ -2503,6 +2749,21 @@
       }
       gbSearch.addEventListener('input', () => { gbPage = 1; renderGuestBook(); });
       gbHostFilter.addEventListener('change', () => { gbPage = 1; renderGuestBook(); });
+      for (const field of [gbTemplateInput, gbTplDate, gbTplHolyTime, gbTplReceptionTime, gbTplLocation, gbTplDeadline]) {
+        field.addEventListener('input', updateTemplatePreview);
+      }
+      gbTemplateSave.addEventListener('click', () => saveWhatsAppTemplate(draftWhatsAppConfig()));
+      gbTemplateReset.addEventListener('click', () => saveWhatsAppTemplate(null));
+      gbPlaceholders.addEventListener('click', event => {
+        const btn = event.target.closest('[data-placeholder]');
+        if (!btn) return;
+        const token = btn.dataset.placeholder;
+        const start = gbTemplateInput.selectionStart ?? gbTemplateInput.value.length;
+        const end = gbTemplateInput.selectionEnd ?? start;
+        gbTemplateInput.setRangeText(token, start, end, 'end');
+        gbTemplateInput.focus();
+        updateTemplatePreview();
+      });
       for (const tab of document.querySelectorAll('.tabs .tab')) {
         tab.addEventListener('click', () => {
           for (const other of document.querySelectorAll('.tabs .tab')) {

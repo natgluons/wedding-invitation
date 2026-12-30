@@ -25,6 +25,11 @@ for (const pagerId of ['photosPager', 'wishlistPager', 'wishesPager', 'gbPager',
   assert.match(page, new RegExp(`id="${pagerId}"`), `${pagerId} pagination control exists`);
 }
 assert.match(page, /const PAGE_SIZE = 20;/, 'all dashboard lists paginate at 20 items per page');
+const kpiFn = page.slice(page.indexOf('function renderRsvpKpis'), page.indexOf('function renderRsvpDonut'));
+assert.match(kpiFn, /'Attending',\s*`\$\{stats\.confirmedPax\} pax`/, 'Attending top KPI count uses pax');
+assert.match(kpiFn, /'Not Attending',\s*`\$\{stats\.declinedSeats\} pax`/, 'Not Attending top KPI count uses pax');
+assert.match(kpiFn, /'Confirmed by Event',\s*`\$\{stats\.receptionTotalPax\} pax · Reception`/, 'Confirmed by Event top KPI count uses pax');
+assert.match(kpiFn, /stats\.receptionTotalParties\} parties[\s\S]*stats\.holyTotalPax\} pax \(\$\{stats\.holyTotalParties\} parties\)[\s\S]*stats\.bothPax\} pax \(\$\{stats\.bothParties\} parties\)/, 'Confirmed by Event subtitle clarifies both pax and parties');
 
 // 2. Real SQLite + schema.sql test of /rsvp/admin/* and /sync rsvpHistory mirror.
 const sqlite = new DatabaseSync(':memory:');

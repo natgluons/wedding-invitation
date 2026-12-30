@@ -22,6 +22,13 @@ assert.match(page, /const visible = guestBook\.filter\(g => !isTestEntry\(g\.nam
 assert.match(page, /invitation\$\{[^}]*\}/, 'Guest Book summary labels counts as invitations');
 assert.match(page, /new Option\('Unassigned', '__unassigned__'\)/, 'Guest Book host filter offers Unassigned');
 assert.match(page, /WhatsApp Number<\/strong> is left empty/, 'Guest Book explains empty WhatsApp Number Send WA behavior');
+assert.match(page, /id="gbTemplateBox"/, 'Guest Book has collapsible WhatsApp invitation template editor');
+assert.match(page, /id="gbTemplateInput"/, 'Guest Book has template textarea');
+assert.match(page, /id="gbTemplateSave"/, 'Guest Book has template save button');
+assert.match(page, /id="gbTemplateReset"/, 'Guest Book has template reset button');
+for (const token of ['{name}', '{date}', '{time}', '{location}', '{link}', '{rsvp_deadline}']) {
+  assert.match(page, new RegExp(`data-placeholder="${token.replace(/[{}]/g, '\\$&')}"`), `Template editor offers ${token} placeholder`);
+}
 
 // 2. Real SQLite + schema.sql test of /guestbook/admin/* routes.
 const sqlite = new DatabaseSync(':memory:');
@@ -135,4 +142,19 @@ assert.equal(delRes.status, 200);
 const afterDel = await (await call('/guestbook/admin')).json();
 assert.equal(afterDel.items.length, 2);
 
-console.log('Guest Book checks passed: /dashboard redirect, defaults, WhatsApp links, check toggles, filters, and Worker D1 routes.');
+// WhatsApp invitation template GET/POST persistence.
+assert.equal((await call('/guestbook/admin/template', undefined, false)).status, 401);
+const defaultTpl = await (await call('/guestbook/admin/template')).json();
+assert.equal(defaultTpl.ok, true);
+assert.equal(defaultTpl.template, '');
+const customTpl = 'Hi {{name}}, join us at {{time}}! {{link}}';
+const saveTplRes = await call('/guestbook/admin/template', {template: customTpl});
+assert.equal(saveTplRes.status, 200);
+assert.equal((await saveTplRes.json()).template, customTpl);
+const loadedTpl = await (await call('/guestbook/admin/template')).json();
+assert.equal(loadedTpl.template, customTpl);
+const resetTplRes = await call('/guestbook/admin/template', {template: ''});
+assert.equal(resetTplRes.status, 200);
+assert.equal((await (await call('/guestbook/admin/template')).json()).template, '');
+
+console.log('Guest Book checks passed: /dashboard redirect, defaults, WhatsApp links, template editor, check toggles, filters, and Worker D1 routes.');
